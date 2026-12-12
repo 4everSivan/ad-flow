@@ -46,7 +46,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 
 # ---- 常量 ----
 TOPIC_RE = re.compile(r"<!--\s*@topic:\s*([A-Za-z0-9_]+)\s*-->")

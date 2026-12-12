@@ -6,9 +6,11 @@
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-12
+
 ### Added
 
-- [T05](docs/devel/task/T05.json) 增加按卡上下文、恢复、Git 差异审查、就绪清单与进度视图。交接可记录待决事项和实测基准，支持按码查询与诊断聚合。
+- [T05](https://github.com/4everSivan/ad-flow/blob/v1.9.0/docs/archive/v1.9.0/task/T05.json) 增加按卡上下文、恢复、Git 差异审查、就绪清单与进度视图。交接可记录待决事项和实测基准，支持按码查询与诊断聚合。
 - 支持按预览摘要单次或批量建卡、领取与交还、成功预检后的状态同步及写入中断恢复。写入只协调同一 POSIX 工作树，不代替合并复核或人工验收。
 
 ### Changed
@@ -203,7 +205,8 @@
 - 规范要求将构建产物、运行数据及实测报告收拢至 `local/`，避免生成物进入源码和 Git。
 - 再次调用技能时按目标版本同步项目规则、目录 README 与卡片模板，并保留已有业务设计、卡片及自定义规则。
 
-[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/4everSivan/ad-flow/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/4everSivan/ad-flow/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/4everSivan/ad-flow/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/4everSivan/ad-flow/compare/v1.6.0...v1.7.0

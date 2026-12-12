@@ -1,7 +1,7 @@
 # AGENTS.md
 
-<!-- @ad-flow: initialized v1.8.1 -->
-> MyProject 研发与 AI 协作规范 (ad-flow v1.8.1)。首次初始化后使用项目内文件，仅同步规范时调用 `$ad-flow`。人类说自然语言，Agent 执行命令。
+<!-- @ad-flow: initialized v1.9.0 -->
+> MyProject 研发与 AI 协作规范 (ad-flow v1.9.0)。首次初始化后使用项目内文件，仅同步规范时调用 `$ad-flow`。人类说自然语言，Agent 执行命令。
 
 ## 一、先定位再读取
 

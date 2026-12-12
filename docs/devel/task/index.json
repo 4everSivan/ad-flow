@@ -27,7 +27,7 @@
     },
     "M4": {
       "title": "研发协作与交接",
-      "status": "in_progress",
+      "status": "completed",
       "tasks": [
         "T05"
       ]
@@ -44,21 +44,8 @@
     },
     "AgentWorkflow": {
       "design_doc": "docs/devel/design/03-研发协作与交接.md",
-      "tasks": [
-        "T05"
-      ]
+      "tasks": []
     }
   },
-  "tasks": {
-    "T05": {
-      "status": "in_progress",
-      "file": "docs/devel/task/T05.json",
-      "title": "交付按卡恢复、差异审查与协同写入流程",
-      "branch": "codex/t05-agent-workflow",
-      "version": "v1.9.0",
-      "depends_on": [],
-      "milestone": "M4",
-      "topic": "AgentWorkflow"
-    }
-  }
+  "tasks": {}
 }
