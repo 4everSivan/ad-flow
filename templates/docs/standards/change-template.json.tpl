@@ -8,6 +8,7 @@
   "branch": "fix/C[001~999]-[short-desc]",
   "is_hotfix": false,
 
+  "handoff": {},
   "target": {
     "module": "模块名",
     "component": "组件名",

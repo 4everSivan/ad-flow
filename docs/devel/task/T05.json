@@ -1,0 +1,121 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T05",
+  "title": "交付按卡恢复、差异审查与协同写入流程",
+  "version": "v1.9.0",
+  "milestone": "M4",
+  "status": "in_progress",
+  "branch": "codex/t05-agent-workflow",
+  "depends_on": [],
+  "target": {
+    "module": "研发协作与交接",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "goal": "减少重复读取和手工登记，让新会话可以独立定位当前任务、验证依据与待处理风险。",
+  "precheck": {
+    "description": "检查接手入口",
+    "command": "git grep -q -F -- \"--resume\" scripts/adflow_verify.py",
+    "expected": "命中后复核其余入口",
+    "is_completed": false,
+    "evidence": "修改前未命中，Exit 1"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T05-1",
+      "title": "路由与验收",
+      "capability": "能识别主题、批次、验收和计划歧义，记录真实检查结果",
+      "done": true
+    },
+    {
+      "id": "T05-2",
+      "title": "交接与审查",
+      "capability": "按卡定位下一步、差异、证据和风险，并给出就绪清单和项目进度",
+      "done": true
+    },
+    {
+      "id": "T05-3",
+      "title": "协作写入",
+      "capability": "按预览批量建卡，可协调领取、交还及状态同步，拒绝过期输入并支持恢复",
+      "done": true
+    },
+    {
+      "id": "T05-4",
+      "title": "分发与成本",
+      "capability": "安装保持 24+2，减少常驻文字和重复诊断，回归覆盖新旧调用",
+      "done": true
+    }
+  ],
+  "acceptance": {
+    "result": null,
+    "run_id": "local-20261212-13",
+    "user_quote": "",
+    "signoff": "",
+    "checks": [
+      {
+        "item": "路由与验收",
+        "true_if": "能识别主题、批次、验收和计划歧义，记录真实检查结果",
+        "false_if": "遗漏冲突或错误提升旧卡门槛",
+        "evidence": "漏卡、版本冲突、设计歧义、失败验收及历史门禁记录回归通过。",
+        "result": true
+      },
+      {
+        "item": "交接与审查",
+        "true_if": "按卡定位下一步、差异、证据和风险，并给出就绪清单和项目进度",
+        "false_if": "重复编码、忽略工作区差异或误用旧证据",
+        "evidence": "回放 T04 能定位到提交核对，工作区差异和过期证据测试通过。",
+        "result": true
+      },
+      {
+        "item": "协作写入",
+        "true_if": "按预览批量建卡，可协调领取、交还及状态同步，拒绝过期输入并支持恢复",
+        "false_if": "并发覆盖、误删待办、重试重复建卡或绕过门禁",
+        "evidence": "两个进程应用同一计划只建一张卡，中断恢复和状态同步测试通过。",
+        "result": true
+      },
+      {
+        "item": "分发与成本",
+        "true_if": "安装保持 24+2，减少常驻文字和重复诊断，回归覆盖新旧调用",
+        "false_if": "入口缺失或缩减输出丢失诊断数量与退出码",
+        "evidence": "tools/check.sh 全部 172 项通过，24+2 安装校验通过。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.8.1",
+    "ran_at": "",
+    "exit_code": null
+  },
+  "handoff": {
+    "tested": {
+      "snapshot": "07fbce2c22406a18b9d8810d981f2c2cec2c2974aebde640a88064cad3d82e8d",
+      "run_id": "local-20261212-13",
+      "checks": "d95c61b1a49476b608ac94dee9b4d54edd415518cfc349ed31d639f49d345ef4",
+      "head": "e6f4026b177a50c7276b1f48241fb563c842e055"
+    },
+    "next_action": "收到明确验收意见后记录原话并更新待决定事项。获提交授权并核对实现提交后再做完成预检。",
+    "unverified": [
+      "真实业务项目的模型 token 用量、跨 Agent 接手耗时和审查漏项率尚未实测。"
+    ],
+    "pending_decisions": [
+      "请确认 T05 是否通过人工验收。"
+    ],
+    "checkpoint": {
+      "branch": "codex/t05-agent-workflow",
+      "head": "e6f4026b177a50c7276b1f48241fb563c842e055",
+      "snapshot": "07fbce2c22406a18b9d8810d981f2c2cec2c2974aebde640a88064cad3d82e8d"
+    }
+  }
+}

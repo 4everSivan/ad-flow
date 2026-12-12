@@ -11,7 +11,7 @@
    - 在 `docs/devel/design/` 撰写或修订现行设计方案，确立当前已批准的业务领域规则；未实现能力由下一阶段的 T 卡明确记录，实际交付以代码和验收证据为准；
    - 确保每个核心业务小节标注了概念主题 `<!-- @topic: TopicName -->`；
 3. **待办清空**：
-   - 若功能方向曾登记在 `todo/future.md` 或 `now.md`，立项后立即将对应行物理删除。
+   - 若功能方向曾登记在 `todo/future.md` 或 `now.md`，建卡并完成总账登记后再移出唯一匹配的原行。
 
 ---
 
@@ -24,7 +24,7 @@
    - 运行 `scripts/adflow-verify --scaffold new-card --plan --track task --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> --milestone <里程碑> [--todo <待办文本>] --json`；计划只读，给出卡号与取号依据、模板、设计挂接、总账/主题/待办差异与缺失输入；
    - `executable` 必须为 true；为 false 时先补齐 `missing` 输入再重跑，不得跳过计划直接建卡。
 3. **按计划实例化并补全**：
-   - 按 `writes` 创建 `docs/devel/task/Txx.json` 并在 `docs/devel/task/index.json` 注册（含 `branch`、`milestones` 与 `topics`），按 `todo` 删除待办行；禁止手抄模板或手写登记；
+   - 核对 Exit 0、设计、原行和摘要后，将 `--plan` 换成 `--apply PLAN_ID`，按 `writes` 创建 `docs/devel/task/Txx.json` 并在 `docs/devel/task/index.json` 注册（含 `branch`、`milestones` 与 `topics`），按 `todo` 删除待办行；禁止手抄模板或手写登记；
    - 补全 `precheck`（能力完成预检命令）与 `callback`（`before / after` 脚本钩子）；
    - **聚焦能力交付**：在 `tasks[]` 中拆解具体的 `capability`（如纯函数、数据结构契约、API 路由），严禁在任务卡中写死具体的代码物理文件路径；
    - **声明拓扑依赖**：显式填写 `depends_on: ["T01", ...]`。

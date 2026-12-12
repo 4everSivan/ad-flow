@@ -8,6 +8,7 @@
   "branch": "feat/T[01~99]-[short-desc]",
   "depends_on": [],
 
+  "handoff": {},
   "target": {
     "module": "模块名",
     "design_doc": "docs/devel/design/01-系统核心设计方案.md",

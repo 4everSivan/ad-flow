@@ -9,11 +9,11 @@
 1. **登记与零沉淀移出**：
    - 发现问题时，若已在 `docs/devel/todo/now.md` 登记，读取该行信息，并在建卡后**立即将该行物理删除**；
 2. **建卡只读计划（强制）**：
-   - 运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> --todo <待办行文本> --json`；该计划只读，给出卡号与取号依据、模板、设计挂接、总账/主题/待办差异与缺失输入；
+   - 运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`；该计划只读，给出卡号与取号依据、模板、设计挂接、总账/主题/待办差异与缺失输入；
    - `executable` 必须为 true；为 false 时先补齐 `missing` 输入再重跑，不得跳过计划直接建卡；
    - 卡号全局递增，跨版本不重置；计划卡号与 `--next-id` 都不是原子预占，分支名也不保证跨分支唯一。合入时结合 `ID_DUPLICATE` 和 Git 冲突检查，撞号先修正卡号及引用，不得覆盖另一事项。
 3. **按计划实例化并补全**：
-   - 按 `writes` 创建 `docs/devel/change/Cxxx.json` 并在 `docs/devel/change/index.json` 登记，按 `topics` 追加主题，按 `todo` 删除待办行；禁止手抄模板或手写这些条目；
+   - 核对 Exit 0、设计、原行和摘要后，将 `--plan` 换成 `--apply PLAN_ID`，按 `writes` 创建 `docs/devel/change/Cxxx.json` 并在 `docs/devel/change/index.json` 登记，按 `topics` 追加主题，按 `todo` 删除待办行；禁止手抄模板或手写这些条目；
    - 补全 `target.module`、`target.component`（设计文档与主题已由计划写入；★ **绝对红线**：`design_doc` 必须指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，严禁指向任何 `README.md`）；
    - 填写 `why`（现象、根因、危害）与 `changes`（`before / after / impact`）；
    - 填写 `precheck`（缺陷复现嗅探命令）与 `callback`（`before / after` 脚本）；

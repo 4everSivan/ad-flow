@@ -2,7 +2,7 @@
   "$schema": "adflow-devel-index-v1",
   "project": "ad-flow",
   "created": "2026-11-17",
-  "last_change": "2026-11-22",
+  "last_change": "2026-12-12",
   "status": "active",
   "subsystems": [
     {
@@ -21,6 +21,12 @@
           "topic": "TaskCardCreation",
           "status": "baseline",
           "title": "任务卡建卡流程"
+        },
+        {
+          "file": "docs/devel/design/03-研发协作与交接.md",
+          "topic": "AgentWorkflow",
+          "status": "baseline",
+          "title": "研发协作与交接"
         }
       ]
     },

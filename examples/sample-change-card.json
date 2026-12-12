@@ -7,6 +7,7 @@
   "status": "closed",
   "branch": "fix/C001-tencent-kline-tuple",
   "is_hotfix": false,
+  "handoff": {},
 
   "target": {
     "module": "market",

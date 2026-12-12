@@ -50,7 +50,10 @@ The human communicates in natural language; **the agent runs these commands itse
 | Situation | Command the agent runs | How the agent uses the output |
 |---|---|---|
 | Process or init check | `scripts/adflow-verify --json` | Read `findings[].code` / `msg` / `hint`, group by `summary.codes`, and fix the root cause the hint points to |
-| Unfamiliar code, or need the catalog | `scripts/adflow-verify --list-checks --json` | Look up severity, meaning and default fix; never invent a code or a repair step |
+| Unfamiliar code, or need the catalog | `scripts/adflow-verify --list-checks [--check-code CODE] --json` | Look up severity, meaning and default fix. Use `--json --compact` for grouped process findings, then expand when necessary |
+| Daily work | `scripts/adflow-verify --context ID`, `--resume ID`, `--review ID [--base REF]`, `--ready`, `--board` | Use the project's own views. Check current Git state, evidence freshness, changed criteria and human decisions independently of the ordinary exit code |
+| Apply a checked plan | Replace `--plan` with `--apply PLAN_ID`, keep the exact same input options or `--batch FILE` | Require Exit 0 and a reviewed executable plan. Check the baseline and unique original row. Finish business fields and verify. Inspect any interrupted write manifest before using `--recover DIGEST` |
+| Shared worktree | `--card ID --claim NAME`, `--unclaim NAME`, `--checkpoint FILE`, `--to STATE --sync` | Use `--actor NAME` for owned card checkpoints, records and sync. Sync requires matching successful target preflight and verified evidence. Never infer permission from ownership |
 | Before creating a C or T card | `scripts/adflow-verify --scaffold new-card --plan --track change\|task --design-topic NAME --title TEXT --card-version VER --branch NAME [--design-doc PATH] [--todo TEXT] [--milestone NAME] --json` | Require `executable: true`; if `false`, collect the `missing` inputs and re-plan. Apply exactly the `writes` / `topics` / `todo` diff; the plan itself writes nothing |
 | Card checkpoint | `scripts/adflow-verify --card ID --receipt` | Forward the fixed fact rows; fill only 未覆盖 and 需要你 |
 | Release or archive preflight | `scripts/adflow-verify --release VERSION` | Exit 0 is required before moving cards or tagging |
@@ -60,7 +63,7 @@ The human communicates in natural language; **the agent runs these commands itse
 
 Rules:
 
-- Do not hand-copy a card template, hand-edit a ledger entry, or hand-delete a todo row that the scaffold plan already describes. Re-plan whenever inputs change.
+- Require a milestone on tasks. Direct changes can skip creating a temporary todo. Do not hand-copy a card template, hand-edit a ledger entry, or hand-delete a todo row that the scaffold plan already describes. Re-plan whenever inputs change. The installed documentation center describes batch fields and the local write protocol. Never run daily writes during initialization or upgrade.
 - `hint` is the default repair path. When it points to human evidence, historical archives, real commits or existing-asset disposition, follow it to the named SOP or ask the human; never rewrite evidence.
 - Do not present these commands to the human as a task list. Report the outcome in natural language plus the fixed receipt.
 

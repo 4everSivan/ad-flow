@@ -162,7 +162,7 @@ flowchart TD
             （建卡后即从待办删除 · 卡号全局递增）
 
 [通道 A：变更修复流 (C 卡)]
-  now.md 登记 ─► --scaffold new-card --plan（executable=true）
+  明确需求或已有待办 ─► --scaffold new-card --plan（executable=true）
     ─► 落盘 change/Cxxx.json、登记总账与主题、移出待办
     ─► 补齐 design.rule_diff、precheck 与 callback ─► 复核校验
     ─► 执行 precheck 确认问题存在 ─► callback.before 准备环境
@@ -303,6 +303,21 @@ scripts/adflow-verify --release v0.1.0 --json
 
 ### 参数与退出码
 
+日常用自然语言描述目标，例如「继续 T05」「审查本分支相对 main 的变更」「哪些工作可以并行」。Agent 按需读取目标项目内的规则并运行以下命令。旧项目需显式同步技能包才会获得这些入口。
+
+| 场景 | Agent 选项 | 结果 |
+|---|---|---|
+| 定位与交接 | `--context ID`、`--resume ID` | 设计行号、目标、剩余工作或实际 Git 现场、下一步与证据状态 |
+| 审查 | `--review ID [--base REF]` | 对照实际变更路径、验收判据、正反例和未覆盖项。未指定基准时只看工作区 |
+| 调度 | `--board`、`--ready` | 推导进度与就绪候选，不改变业务状态 |
+| 减少输出 | `--json --compact`、`--list-checks --check-code CODE` | 按本卡、依赖和全局分组，保留完整诊断计数和退出语义。compact 省略建卡模板，工作区路径每组展示前八项 |
+| 建卡 | `--scaffold new-card --apply PLAN_ID` | 核对同一组单卡输入或 `--batch FILE` 后写卡、总账、主题、里程碑和原待办 |
+| 单卡协作 | `--card ID` 加 `--claim NAME`、`--unclaim NAME` 或 `--checkpoint FILE` | 协调执行者并保存不可推导的交接事实，已领取卡记录、交接和同步须带 `--actor NAME` |
+| 状态同步 | `--card ID --to STATE --sync` | 验收后依据匹配的成功预检同步卡与总账，再取回执。不会签字、合入或发布 |
+| 中断恢复 | `--recover DIGEST` | 检查中断清单、文件原值与工作树后补齐剩余写入 |
+
+详见[写入与交接协议](templates/docs/README.md.tpl#5-写入与交接)。显式写入依赖 POSIX 协作锁，保护当前工作树内使用同一工具的写入者。其他工作树、不同机器、外部编辑器仍需协调，合入前必须校验合并结果。
+
 | 参数 | 用途 | 写入行为 |
 |---|---|---|
 | `--json` | 输出工具版本、摘要统计（`summary.codes`）和问题清单（含 `hint`） | 无 |
@@ -331,7 +346,7 @@ scripts/adflow-verify --release v0.1.0 --json
 ### 关键机制说明
 
 * **建卡前置只读计划 (`--scaffold new-card --plan`)**：
-  每次建 C/T 卡前都由 Agent 先运行计划，传入 `--track`（默认 `change`）、`--design-topic`、`--title`、`--card-version`、`--branch`，以及适用的 `--design-doc`、`--todo`（C 匹配 `now.md`，T 匹配 `future.md`）和 `--milestone`（任务卡）。设计挂接会自动排除 `README.md`，只匹配 `docs/devel/design/` 中包含对应 `@topic` 的正文。Agent 根据 `scaffold.executable` 判断能否落盘，缺项按 `missing` 补齐后重跑，落盘后再跑一次普通复核。（本仓库自身的建卡与归档执行规则见 [AGENTS.md](AGENTS.md#本仓库建卡与归档流程)。）
+  单卡计划传入 `--track`（默认 `change`）、`--design-topic`、`--title`、`--card-version`、`--branch`，任务卡还须给 `--milestone`。有歧义时用 `--design-doc` 指定基线，已有待办用 `--todo` 唯一匹配 now.md 或 future.md 中的数据行。核对 `scaffold.executable`、`missing`、当前设计、计划差异与实际退出码，落盘后补全业务事实并复核。源仓库遵循 [AGENTS.md](AGENTS.md#本仓库建卡与归档流程)。
 
 * **回写作用域与状态恢复 (`--card` / `--record`)**：
   `--card ID` 只把 `gate` 回写和 `--to` 预检限定在该卡上，**全项目所有活跃卡与全局规则仍照常参与检查**，因此其他卡或全局违规同样会影响当前退出码。`--record` 会按当前真实前提重算目标卡状态，不会把该卡历史遗留的失败 `gate` 当作新违规——问题修好后重跑即可恢复。总账或归档目录中的归档卡只读解析身份和终态，不按现行规则重验或回写。

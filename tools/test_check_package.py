@@ -225,6 +225,34 @@ class IndependentContentTests(unittest.TestCase):
         self.assertNotIn("grill-me", change_entry.lower())
         self.assertNotIn("grill-me", change_readme.lower())
 
+    def test_installed_workflow_is_self_contained(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            self.materialize(REPO, project)
+            agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+            docs = (project / "docs/README.md").read_text(encoding="utf-8")
+            self.assertLess(len(agents), 4000)
+            self.assertIn("新归档将历史登记移入批次总账", docs)
+            self.assertIn("--recover", docs)
+            (project / "docs/devel/design/01-core.md").write_text(
+                "**status**: baseline\n<!-- @topic: Core -->", encoding="utf-8")
+
+            def cli(*args):
+                result = subprocess.run(["scripts/adflow-verify", "--json", *args], cwd=tmp,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)
+
+            opts = ("--scaffold", "new-card", "--title", "修复排序", "--design-topic", "Core",
+                    "--branch", "fix/sort", "--card-version", "1.0.0")
+            plan = cli(*opts, "--plan", "--compact")["scaffold"]
+            self.assertEqual(cli(*opts, "--apply", plan["plan_id"])["applied"], ["C001"])
+            self.assertEqual(cli("--context", "C001")["context"]["line"], 2)
+            self.assertEqual(cli("--resume", "C001")["resume"]["status"], "draft")
+            self.assertEqual(cli("--review", "C001")["review"]["topic"], "Core")
+            self.assertEqual(cli("--board")["board"]["cards"][0]["id"], "C001")
+            self.assertEqual(cli("--ready")["ready"]["cards"], [])
+
     def test_swapped_templates_are_caught_by_content_anchors(self):
         workflow_root = copy_repo(self)
         assets_template = "templates/docs/assets/README.md.tpl"

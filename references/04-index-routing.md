@@ -99,6 +99,7 @@ $$\text{执行卡片 (C/T)} \longleftrightarrow \text{索引总账 (index.json)}
 ### 路由字段语义：
 - `topics[TopicName].design_doc`: 对应设计方案的仓库根基准路径；主题没有活跃卡时也保留，设计正文的总账链接因此始终可达；
 - `topics[TopicName].changes` / `.tasks`: 本总账中仍活跃的关联卡号；归档时移入批次总账同名主题；
+- 完整检查对采用主题路由的总账核实主主题可达性。若 `TOPIC_ROUTE_MISSING` 出现，按卡核对建议的成员登记，保留其他主题。轻量查询只呈现已登记成员。若 `CARD_VERSION_DRIFT` 出现，先确认本批次范围，核对正文及总账再发版。
 - `cards[CardID].file`: 活跃卡的精确物理路径 `docs/devel/change/Cxxx.json`；
 - 批次总账 `cards` / `tasks`: 条目沿用现行总账字段，`file` 必须指向本批次对应轨道目录（如 `docs/archive/v0.1.0/change/C001.json`）；`topics` 记录本批次卡的主题归属，可一卡多主题；
 - 校验器以 `$schema: adflow-archive-batch-v1` 识别批次总账，对其条目执行与现行总账相同的路由硬检查（路径、存在、身份、状态一致、归档终态），并据此判定撞号与跨版本依赖。未声明该 schema 的批次根文件（如项目自建快照）不按清单解析；

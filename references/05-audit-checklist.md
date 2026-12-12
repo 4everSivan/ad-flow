@@ -69,7 +69,7 @@ Reviewer Agent 必须站在“尝试证伪（Falsify）”的立场审视改动�
 
 ## 四、诊断目录、版本兼容与校验边界
 
-- 诊断码目录以 `scripts/adflow-verify --list-checks [--json]` 为唯一权威来源：列出每个码的默认严重级别、一句话释义与修复提示，当前共 66 个（42 `ERROR` / 6 `WARN` / 18 `ADVISORY`），不依赖目标项目是否已初始化。本清单不再逐码复述，避免两处漂移。
+- 诊断码目录以 `scripts/adflow-verify --list-checks [--json]` 为唯一权威来源：列出每个码的默认严重级别、一句话释义与修复提示，支持用 `--check-code CODE` 限定单项，不依赖目标项目是否已初始化。本清单不再逐码复述，避免两处漂移。
 - 每条 finding 带 `hint`：文本模式显示为「↳ 修复」，`--json` 中为同名字段；调用点可给出比注册表更具体的一条。`--json` 的 `summary.codes` 按码汇总本次最终 findings 的各严重级别条数（先应用 `--warn-only`），无发现时为 `{}`。提示指向根因处理或现有 SOP，不构成写入授权，也不替代人工取证与验收。
 - `ADVISORY` 默认政策不变：新增诊断不改变退出码，不追溯迁移旧卡；`ARCHIVE_NON_TERMINAL` 仍是唯一记录在案的硬门禁例外（1.4.0 起，覆盖总账路由与归档目录中直接存放的卡片）。历史冻结非终态卡按归档 README「历史批次账实修复」由人工定口径处置，升级只报告不改写。`TOOL_VERSION_DRIFT` 仅在 `--mode init` 核对校验器副本与 `docs/index.json.adflow_version` 一致；旧布局的指南与模板路径继续只读兼容，升级不追溯迁移业务记录。
 - 分层总账：归档批次总账 `docs/archive/<version>/index.json`（`adflow-archive-batch-v1`）的条目与现行总账适用同一组路由硬检查，参与撞号与依赖判定。现行总账仍登记归档卡时只报聚合的 `LEDGER_ARCHIVED_ENTRIES`（ADVISORY），旧布局不追溯阻断；`--release` 另以 `RELEASE_STRANDED`（ADVISORY）提示批次早于本次发布、仍滞留活跃区的终态卡。

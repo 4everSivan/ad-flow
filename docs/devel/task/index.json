@@ -1,7 +1,7 @@
 {
   "$schema": "https://ad-flow.org/schemas/task-index.v1.json",
-  "phase": "v1.8.1 建卡流程",
-  "updated_at": "2026-11-22",
+  "phase": "v1.9.0 研发协作与交接",
+  "updated_at": "2026-12-12",
   "milestones": {
     "M1": {
       "title": "轻量查询入口",
@@ -24,6 +24,13 @@
       "tasks": [
         "T04"
       ]
+    },
+    "M4": {
+      "title": "研发协作与交接",
+      "status": "in_progress",
+      "tasks": [
+        "T05"
+      ]
     }
   },
   "topics": {
@@ -34,7 +41,24 @@
     "TaskCardCreation": {
       "design_doc": "docs/devel/design/02-任务卡建卡流程.md",
       "tasks": []
+    },
+    "AgentWorkflow": {
+      "design_doc": "docs/devel/design/03-研发协作与交接.md",
+      "tasks": [
+        "T05"
+      ]
     }
   },
-  "tasks": {}
+  "tasks": {
+    "T05": {
+      "status": "in_progress",
+      "file": "docs/devel/task/T05.json",
+      "title": "交付按卡恢复、差异审查与协同写入流程",
+      "branch": "codex/t05-agent-workflow",
+      "version": "v1.9.0",
+      "depends_on": [],
+      "milestone": "M4",
+      "topic": "AgentWorkflow"
+    }
+  }
 }
