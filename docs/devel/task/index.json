@@ -39,6 +39,12 @@
         "T06",
         "T07"
       ]
+    },
+    "M6": {
+      "status": "pending",
+      "tasks": [
+        "T08"
+      ]
     }
   },
   "topics": {
@@ -59,6 +65,12 @@
       "tasks": [
         "T06",
         "T07"
+      ]
+    },
+    "CommitEvidence": {
+      "design_doc": "docs/devel/design/06-提交证据校验.md",
+      "tasks": [
+        "T08"
       ]
     }
   },
@@ -84,6 +96,16 @@
       "depends_on": [
         "T06"
       ]
+    },
+    "T08": {
+      "status": "completed",
+      "title": "提交证据校验的浅克隆兼容",
+      "version": "v1.10.0",
+      "branch": "feat/T08-commit-evidence",
+      "file": "docs/devel/task/T08.json",
+      "topic": "CommitEvidence",
+      "milestone": "M6",
+      "depends_on": []
     }
   }
 }

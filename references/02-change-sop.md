@@ -62,7 +62,7 @@
 ## 阶段四：合入主干与双向闭环 (Merge & Closure)
 
 0. **合入前检查**：
-   - 在合入已获授权且人工验收完成的前提下，于合并结果上运行 `scripts/adflow-verify`（`git merge --no-commit --no-ff <分支>` 后检查，未通过即 `git merge --abort`）；Exit 4 或出现 `LEDGER_DUPLICATE_KEY` / `ARCHIVE_ID_COLLISION` 时禁止合入。此时验证当前状态，不能提前声称尚未产生的合入提交已经通过祖先检查。
+   - 在合入已获授权且人工验收完成的前提下，于合并结果上运行 `scripts/adflow-verify`（`git merge --no-commit --no-ff <分支>` 后检查，未通过即 `git merge --abort`）；Exit 4 或出现 `LEDGER_DUPLICATE_KEY` / `ARCHIVE_ID_COLLISION` 时禁止合入。此时验证当前状态，不能提前声称尚未产生的合入提交已经通过祖先检查。浅克隆下祖先检查只报 `COMMIT_SHALLOW_UNVERIFIED`（`WARN`，Exit 6）：先取回完整历史再复核，不能据此判定合入通过或失败。
 1. **合入主干**：
    - 提交代码并推送主干，获取 Git Commit Hash（如 `14d108e`）；
 2. **设计方案回写**：

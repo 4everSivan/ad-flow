@@ -39,6 +39,12 @@
           "topic": "VerifierModularization",
           "status": "baseline",
           "title": "校验器模块化重写与性能优化"
+        },
+        {
+          "file": "docs/devel/design/06-提交证据校验.md",
+          "topic": "CommitEvidence",
+          "status": "baseline",
+          "title": "提交证据校验"
         }
       ]
     },

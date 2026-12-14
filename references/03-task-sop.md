@@ -63,6 +63,7 @@ AI Agent 或开发者无需人工猜测下一步该干什么，通过 `task/inde
    - 缺少确认时 `completed` 预检报 `TASK_SIGNOFF_MISSING`，仍有 `tasks[].done` 未完成时报 `TASKS_NOT_ALL_DONE`（均为 ADVISORY，旧卡不追溯阻断）。
 7. **运行收口硬门禁（置 `completed` 前，硬阻断）**：
    - 先将真实提交写入 `sync.commit`，执行 `scripts/adflow-verify --card Txx --to completed --record`，在内存检查 `completed` 的前提（流水号、结果字段、提交祖先、前置卡闭环等），仅回写本卡真实 `gate`；
+   - 浅克隆下提交历史可能不可见：祖先检查报 `COMMIT_SHALLOW_UNVERIFIED`（`WARN`，Exit 6）。先 `git fetch --unshallow` 或取回该提交后重跑，不得改为填写更近的提交或伪造证据；完整历史下对象缺失或非祖先仍是 Exit 4；
    - `--record` 仅忽略本次实际回写卡的旧 `gate.exit_code` 回执，按当前真实结构及全局问题重评；未选卡的旧回执仍参与检查，普通只读校验仍核对旧回执；
    - **Exit 4 严禁置 `completed`**。既有 Exit 6 按事实补证，正式收口仍须 Exit 0；新增 `ADVISORY` 只汇报、不增加硬门槛；
    - Exit 0 后同步卡片与 `task/index.json` 状态为 `completed`，再运行 `scripts/adflow-verify --card Txx --receipt` 复核，并以固定格式的节点回执（见目标项目 `AGENTS.md` 二.3）向人类汇报；
