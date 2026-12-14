@@ -1,0 +1,88 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T07",
+  "title": "优化 next_id 与 workspace 的 Git 子进程开销",
+  "version": "v1.10.0",
+  "milestone": "M5",
+  "status": "completed",
+  "branch": "feat/T06-verifier-modularization",
+  "depends_on": [
+    "T06"
+  ],
+  "handoff": {},
+  "target": {
+    "module": "scripts/adflow/query.py & scripts/adflow/views.py",
+    "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+    "design_topic": "VerifierModularization"
+  },
+  "goal": "优化 next_id() 使用 git for-each-ref --no-merged HEAD 跳过已合入历史分支，并优化 workspace() 使用单次 git status --porcelain=v2 --branch --untracked-files=all -z 合并多次 git 子进程查询，补齐边界单测并记录前后基准对比。",
+  "precheck": {
+    "description": "核对 next_id 与 workspace 尚未启用 --no-merged HEAD 与 porcelain=v2",
+    "command": "grep -E 'no-merged|porcelain=v2' scripts/adflow/query.py scripts/adflow/views.py",
+    "expected": "无匹配（尚未优化）",
+    "is_completed": false,
+    "evidence": "优化前 query.py 使用全量 for-each-ref，views.py 连续触发 8 次 git 子进程"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "./tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T07-1",
+      "title": "优化 next_id() 分支扫描为 --no-merged HEAD",
+      "capability": "在 HEAD 有效时仅扫描未合入分支，无 HEAD/失败时安全回退全分支扫描，保持跨 worktree 扫描与撞号语义",
+      "done": true
+    },
+    {
+      "id": "T07-2",
+      "title": "优化 workspace() 合并 git status --porcelain=v2",
+      "capability": "单次 git status --porcelain=v2 --branch --untracked-files=all -z 解析 head/branch/staged/unstaged/untracked，保持子目录相对路径、空仓与 detached HEAD 语义等价",
+      "done": true
+    },
+    {
+      "id": "T07-3",
+      "title": "补齐边界单测并记录前后性能基准对比",
+      "capability": "新增边界单测覆盖已合入/未合入分支、空仓、detached HEAD、子目录工作区，并在 local/bench/ 记录同条件前后对比数据",
+      "done": true
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261214-1155",
+    "user_quote": "确认，然后合并到主分支，清理所有分支，提交并推送变更",
+    "signoff": "用户本人确认（AI代录）",
+    "checks": [
+      {
+        "item": "边界语义等价与单测覆盖",
+        "true_if": "空仓、detached HEAD、已合入/未合入分支、子目录项目及全部既有单测均通过，./tools/check.sh Exit 0",
+        "false_if": "任一边界行为与优化前不兼容或单测失败",
+        "evidence": "新增 tools/test_git_perf.py 4 项边界单测通过，./tools/check.sh 共 176 项单测全部 Exit 0",
+        "result": true
+      },
+      {
+        "item": "实测性能与子进程数显著改善",
+        "true_if": "15 分支基准下 --next-id/--scaffold --plan 的 git 调用数与耗时显著下降，--resume 的 git 调用数降至 <= 3 次",
+        "false_if": "子进程数未下降或耗时无改善",
+        "evidence": "local/bench/verifier-git-perf-20261214.md：15 分支合成仓 --next-id git 20->4（428.7->186.6ms）、--resume 8->2；真实 Bruce 项目（6分支/310归档）7 项命令 100% 等价且全线提速（--next-id change 663.2->316.5ms，--resume 387.2->282.2ms，git 零写入副作用）",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": "148b9ab"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "563352b2fa89b60a990adc73cbd8363abbea9c2914d6f1a58310a983b377f1f7",
+    "snapshot": "868fb1f4698014fde61b5cb426589b4f1c41f2279deed7899092805193059baf"
+  }
+}

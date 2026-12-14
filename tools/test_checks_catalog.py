@@ -123,25 +123,40 @@ class CliFixture(unittest.TestCase):
                 for p in self.root.rglob("*") if p.is_file()}
 
 
+def verifier_sources():
+    return [TOOL] + sorted((REPO / "scripts" / "adflow").glob("*.py"))
+
+
 class CatalogTests(unittest.TestCase):
     def test_registry_covers_every_emission_point(self):
-        points, dynamic, appends, add_span = emission_scan(TOOL)
+        points, dynamic = [], []
+        for path in verifier_sources():
+            p, d, _, _ = emission_scan(path)
+            points.extend((code, sev, "%s:%d" % (path.relative_to(REPO), ln)) for code, sev, ln in p)
+            dynamic.extend(d)
         self.assertEqual(dynamic, [], "诊断码必须是可枚举的字符串字面量")
         emitted = {code for code, _, _ in points}
         self.assertEqual(emitted, set(av.CHECKS),
                          "发出点与注册表必须双向一致：%r" % (emitted ^ set(av.CHECKS)))
-        for code, severity, lineno in points:
+        for code, severity, loc in points:
             self.assertEqual(av.CHECKS[code][0], severity,
-                             "%s 在 scripts/adflow_verify.py:%d 以 %s 发出，注册表声明 %s"
-                             % (code, lineno, severity, av.CHECKS[code][0]))
+                             "%s 在 %s 以 %s 发出，注册表声明 %s"
+                             % (code, loc, severity, av.CHECKS[code][0]))
 
     def test_findings_are_only_emitted_through_add(self):
-        _, _, appends, add_span = emission_scan(TOOL)
-        self.assertIsNotNone(add_span, "Ctx.add 是唯一发出路径")
-        self.assertEqual(len(appends), 1, "新增的 findings.append 必须改走 add()")
-        start, end = add_span
-        self.assertTrue(start <= appends[0] <= end,
-                        "findings.append 必须位于 Ctx.add 内：%r" % appends)
+        all_appends, add_spans = [], []
+        for path in verifier_sources():
+            _, _, appends, add_span = emission_scan(path)
+            for ln in appends:
+                all_appends.append((path, ln))
+            if add_span is not None:
+                add_spans.append((path, add_span[0], add_span[1]))
+        self.assertEqual(len(add_spans), 1, "Ctx.add 是唯一发出路径")
+        self.assertEqual(len(all_appends), 1, "新增的 findings.append 必须改走 add()")
+        span_path, start, end = add_spans[0]
+        app_path, app_ln = all_appends[0]
+        self.assertTrue(app_path == span_path and start <= app_ln <= end,
+                        "findings.append 必须位于 Ctx.add 内：%r" % all_appends)
 
     def test_registry_entries_are_complete_and_sorted(self):
         self.assertEqual(len(av.CHECKS), 71)

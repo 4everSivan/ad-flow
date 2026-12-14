@@ -273,8 +273,16 @@ pipeline:
         {"dest": "${target_dir}/docs/devel/env/01-环境缓存与依赖清理指南.md", "template": "templates/docs/env/01-环境缓存与依赖清理指南.md.tpl"},
         {"dest": "${target_dir}/docs/guide/01-本地部署指南.md", "template": "templates/docs/guide/01-本地部署指南.md.tpl"},
         {"dest": "${target_dir}/CHANGELOG.md", "template": "templates/docs/changelog.md.tpl"},
-        {"dest": "${target_dir}/scripts/adflow_verify.py", "template": "scripts/adflow_verify.py", "note": "Verbatim copy of the process-discipline gate (stdlib-only); not a .tpl"},
-        {"dest": "${target_dir}/scripts/adflow-verify", "template": "scripts/adflow-verify", "note": "Verbatim copy of the sh wrapper; preserve executable permission"}
+        {"dest": "${target_dir}/scripts/adflow_verify.py", "template": "scripts/adflow_verify.py", "note": "Verbatim copy of the process-discipline gate entrypoint (stdlib-only); not a .tpl"},
+        {"dest": "${target_dir}/scripts/adflow-verify", "template": "scripts/adflow-verify", "note": "Verbatim copy of the sh wrapper; preserve executable permission"},
+        {"dest": "${target_dir}/scripts/adflow/__init__.py", "template": "scripts/adflow/__init__.py", "note": "Verifier package version anchor"},
+        {"dest": "${target_dir}/scripts/adflow/core.py", "template": "scripts/adflow/core.py", "note": "Verifier core constants, Ctx cache, and git wrapper"},
+        {"dest": "${target_dir}/scripts/adflow/catalog.py", "template": "scripts/adflow/catalog.py", "note": "Verifier check registry and report rendering"},
+        {"dest": "${target_dir}/scripts/adflow/audit.py", "template": "scripts/adflow/audit.py", "note": "Verifier process, archive, init, and release checks"},
+        {"dest": "${target_dir}/scripts/adflow/query.py", "template": "scripts/adflow/query.py", "note": "Verifier --next-id and --topic queries"},
+        {"dest": "${target_dir}/scripts/adflow/views.py", "template": "scripts/adflow/views.py", "note": "Verifier workspace snapshot and read-only views"},
+        {"dest": "${target_dir}/scripts/adflow/ops.py", "template": "scripts/adflow/ops.py", "note": "Verifier managed writes, locks, sync, and receipts"},
+        {"dest": "${target_dir}/scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py", "note": "Verifier A6 new-card plan and apply"}
       ]
       # @adflow:manifest-end install-hubs
 
@@ -312,7 +320,18 @@ pipeline:
       base_file_count_minimum: 24
       verifier_files_required:
         # @adflow:manifest-begin verifier-files
-        ["scripts/adflow_verify.py", "scripts/adflow-verify"]
+        [
+          "scripts/adflow_verify.py",
+          "scripts/adflow-verify",
+          "scripts/adflow/__init__.py",
+          "scripts/adflow/core.py",
+          "scripts/adflow/catalog.py",
+          "scripts/adflow/audit.py",
+          "scripts/adflow/query.py",
+          "scripts/adflow/views.py",
+          "scripts/adflow/ops.py",
+          "scripts/adflow/scaffold.py"
+        ]
         # @adflow:manifest-end verifier-files
       required_files_exist:
         # @adflow:manifest-begin required-files
@@ -416,7 +435,15 @@ upgrade_pipeline:
           {"dest": "docs/standards/task-template.json", "template": "templates/docs/standards/task-template.json.tpl"},
           {"dest": "docs/standards/coding.json", "template": "templates/docs/standards/coding.json.tpl", "note": "Compose only if no existing coding document is available; relocate the saved legacy document byte-for-byte and merge docs/index.json.standards"},
           {"dest": "scripts/adflow_verify.py", "template": "scripts/adflow_verify.py"},
-          {"dest": "scripts/adflow-verify", "template": "scripts/adflow-verify"}
+          {"dest": "scripts/adflow-verify", "template": "scripts/adflow-verify"},
+          {"dest": "scripts/adflow/__init__.py", "template": "scripts/adflow/__init__.py"},
+          {"dest": "scripts/adflow/core.py", "template": "scripts/adflow/core.py"},
+          {"dest": "scripts/adflow/catalog.py", "template": "scripts/adflow/catalog.py"},
+          {"dest": "scripts/adflow/audit.py", "template": "scripts/adflow/audit.py"},
+          {"dest": "scripts/adflow/query.py", "template": "scripts/adflow/query.py"},
+          {"dest": "scripts/adflow/views.py", "template": "scripts/adflow/views.py"},
+          {"dest": "scripts/adflow/ops.py", "template": "scripts/adflow/ops.py"},
+          {"dest": "scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py"}
         ]
         # @adflow:manifest-end upgrade-targets
       retire_legacy:

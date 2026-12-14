@@ -262,8 +262,18 @@ def verify(root):
     if verifier - hubs:
         problems.append("verifier_files_required 未出现在 Step 6 映射中: %s"
                         % ", ".join(sorted(verifier - hubs)))
-    if len(verifier) != 2:
-        problems.append("校验器文件应为 2 项，实际 %d 项" % len(verifier))
+    # ---- verifier constants ----
+    try:
+        verifier_module = _load_verifier(root)
+    except Exception as e:  # noqa: BLE001
+        problems.append("无法载入校验器常量: %s" % e)
+        verifier_module = None
+
+    expected_scripts = set(verifier_module.TOOL_FILES) if verifier_module else {
+        "scripts/adflow_verify.py", "scripts/adflow-verify"}
+    if verifier != expected_scripts:
+        problems.append("校验器文件应与 TOOL_FILES 一致，期望 %d 项，实际 %d 项"
+                        % (len(expected_scripts), len(verifier)))
 
     # ---- ownership ----
     def owner(dest):
@@ -281,7 +291,7 @@ def verify(root):
         "docs/standards": {"docs/standards/coding.json",
                            "docs/standards/change-template.json",
                            "docs/standards/task-template.json"},
-        "scripts": {"scripts/adflow_verify.py", "scripts/adflow-verify"},
+        "scripts": expected_scripts,
     }
     for name, expected in expected_owners.items():
         if owners.get(name) != expected:
@@ -356,12 +366,7 @@ def verify(root):
                                                      "docs/devel/task/template.json"]:
         problems.append("upgrade-retire 必须只退役旧的 C/T 模板副本")
 
-    # ---- verifier constants ----
-    try:
-        verifier_module = _load_verifier(root)
-    except Exception as e:  # noqa: BLE001
-        problems.append("无法载入校验器常量: %s" % e)
-        verifier_module = None
+    # ---- verifier constants (cross-check) ----
     if verifier_module is not None:
         expected_governance = set(verifier_module.BASE_FILES) | set(
             verifier_module.STANDARD_FILES.values())

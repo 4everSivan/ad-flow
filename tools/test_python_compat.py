@@ -107,22 +107,28 @@ def scan_python37(source):
 
 class Python37CompatibilityTests(unittest.TestCase):
     def setUp(self):
-        self.source = TOOL.read_text(encoding="utf-8")
+        self.sources = [
+            (p.relative_to(REPO), p.read_text(encoding="utf-8"))
+            for p in [TOOL] + sorted((REPO / "scripts" / "adflow").glob("*.py"))
+        ]
 
     def test_verifier_parses_as_python37(self):
-        try:
-            # feature_version 是 3.8+ 的参数；在真正的 3.7 上原生解析即可完成同等约束。
-            if sys.version_info >= (3, 8):
-                ast.parse(self.source, feature_version=TARGET)
-            else:
-                ast.parse(self.source)
-        except SyntaxError as exc:
-            self.fail("scripts/adflow_verify.py 使用了 Python 3.8+ 语法：%s" % exc)
+        for rel, source in self.sources:
+            try:
+                # feature_version 是 3.8+ 的参数；在真正的 3.7 上原生解析即可完成同等约束。
+                if sys.version_info >= (3, 8):
+                    ast.parse(source, feature_version=TARGET)
+                else:
+                    ast.parse(source)
+            except SyntaxError as exc:
+                self.fail("%s 使用了 Python 3.8+ 语法：%s" % (rel, exc))
 
     def test_verifier_avoids_post_37_stdlib(self):
-        findings = scan_python37(self.source)
-        detail = "\n".join("第 %d 行：%s" % item for item in findings)
-        self.assertEqual(findings, [], "安装校验器需保持 Python 3.7+ 兼容：\n" + detail)
+        all_findings = []
+        for rel, source in self.sources:
+            for ln, msg in scan_python37(source):
+                all_findings.append("%s 第 %d 行：%s" % (rel, ln, msg))
+        self.assertEqual(all_findings, [], "安装校验器需保持 Python 3.7+ 兼容：\n" + "\n".join(all_findings))
 
     def test_guard_detects_post_37_apis(self):
         sample = "\n".join([

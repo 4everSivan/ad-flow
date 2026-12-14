@@ -118,8 +118,10 @@ class VerifyTests(unittest.TestCase):
             self.write(dest, (REPO / "templates" / source).read_text(encoding="utf-8"))
         self.write("AGENTS.md", (self.root / "AGENTS.md").read_text(encoding="utf-8") +
                    "\n<!-- @ad-flow: initialized v%s -->" % VERSION)
-        for name in ("adflow_verify.py", "adflow-verify"):
-            self.write("scripts/" + name, (REPO / "scripts" / name).read_text(encoding="utf-8"))
+        for rel in ["scripts/adflow_verify.py", "scripts/adflow-verify"] + [
+            str(p.relative_to(REPO)) for p in sorted((REPO / "scripts" / "adflow").glob("*.py"))
+        ]:
+            self.write(rel, (REPO / rel).read_text(encoding="utf-8"))
 
     def test_legacy_version_passes_read_only(self):
         self.card()
@@ -647,6 +649,7 @@ class VerifyTests(unittest.TestCase):
         scripts.mkdir()
         for name in ("adflow_verify.py", "adflow-verify"):
             shutil.copy2(REPO / "scripts" / name, scripts / name)
+        shutil.copytree(REPO / "scripts" / "adflow", scripts / "adflow")
         result = subprocess.run([str(scripts / "adflow-verify"), "--json"],
                                 cwd=self.root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -871,7 +874,7 @@ class VerifyTests(unittest.TestCase):
         result = self.run_tool("--next-id", "change")
         self.assertEqual(result["next_id"], "C021")
         self.assertEqual(result["next_id_basis"]["found_in"], ["工作树 %s" % tree])
-        self.assertEqual(result["next_id_basis"]["scanned"], {"branches": 3, "worktrees": 1})
+        self.assertEqual(result["next_id_basis"]["scanned"], {"branches": 2, "worktrees": 1})
         self.assertEqual(before, {k: v for k, v in self.files().items() if not k.startswith(".git")})
         # 文本模式仍只输出卡号，出处另在 stderr 说明。
         text = subprocess.run([sys.executable, str(TOOL), str(self.root), "--next-id", "change"],
@@ -984,12 +987,14 @@ class VerifyTests(unittest.TestCase):
 
         sys.path.insert(0, str(REPO / "scripts"))
         import adflow_verify as av
+        from adflow import audit as av_audit, core as av_core, query as av_query
         from contextlib import redirect_stdout
         from io import StringIO
         from unittest import mock
-        with mock.patch.object(av, "collect_cards", side_effect=AssertionError("full collection")), \
-                mock.patch.object(av, "batch_manifests", side_effect=AssertionError("archive scan")), \
-                mock.patch.object(av, "scan_archive", side_effect=AssertionError("archive scan")):
+        with mock.patch.object(av_audit, "collect_cards", side_effect=AssertionError("full collection")), \
+                mock.patch.object(av_core, "batch_manifests", side_effect=AssertionError("archive scan")), \
+                mock.patch.object(av_query, "batch_manifests", side_effect=AssertionError("archive scan")), \
+                mock.patch.object(av_audit, "scan_archive", side_effect=AssertionError("archive scan")):
             with redirect_stdout(StringIO()):
                 code = av.main([str(self.root), "--topic", "Core", "--scope", "active", "--json"])
         self.assertEqual(code, 0)

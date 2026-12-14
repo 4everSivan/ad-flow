@@ -2,7 +2,7 @@
   "$schema": "adflow-devel-index-v1",
   "project": "ad-flow",
   "created": "2026-11-17",
-  "last_change": "2026-12-12",
+  "last_change": "2026-12-14",
   "status": "active",
   "subsystems": [
     {
@@ -27,6 +27,18 @@
           "topic": "AgentWorkflow",
           "status": "baseline",
           "title": "研发协作与交接"
+        },
+        {
+          "file": "docs/devel/design/04-版本更新检查与清理.md",
+          "topic": "VersionUpdateCheck",
+          "status": "draft",
+          "title": "版本更新检查与清理"
+        },
+        {
+          "file": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+          "topic": "VerifierModularization",
+          "status": "baseline",
+          "title": "校验器模块化重写与性能优化"
         }
       ]
     },
