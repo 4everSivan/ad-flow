@@ -24,7 +24,12 @@ jobs:
             python: "3.7"
     runs-on: ${{ matrix.os }}
     steps:
+      # 必须取全量历史：tools/check.sh 结尾的 adflow-verify 会用
+      # `git merge-base --is-ancestor` 核对终态卡 sync.commit 是否为 HEAD 祖先，
+      # 默认的 fetch-depth: 1 缺少该提交对象，会把真实提交误判为伪造（exit 4）。
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
