@@ -4,7 +4,7 @@
   "title": "提交证据校验的浅克隆兼容",
   "version": "v1.10.0",
   "milestone": "M6",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "feat/T08-commit-evidence",
   "depends_on": [],
   "handoff": {},
@@ -33,57 +33,61 @@
       "id": "T08-1",
       "title": "祖先判定状态模型",
       "capability": "交付 Ctx 级提交证据状态：ancestor / not_ancestor / shallow / unresolved；浅克隆探测按上下文缓存，正常仓库零新增 git 子进程，保持 Python 3.7+ 纯标准库",
-      "done": false
+      "done": true
     },
     {
       "id": "T08-2",
       "title": "诊断码与审计分支",
       "capability": "注册 COMMIT_SHALLOW_UNVERIFIED（WARN），浅克隆对象不可见时提示取回完整历史；非浅克隆对象缺失或非祖先继续 COMMIT_NOT_ANCESTOR（ERROR）",
-      "done": false
+      "done": true
     },
     {
       "id": "T08-3",
       "title": "回归用例与文档同步",
       "capability": "覆盖浅克隆、完整历史对象缺失、真实非祖先三类用例，同步诊断目录计数、审计清单、任务 SOP、SKILL 扩围政策与设计基线",
-      "done": false
+      "done": true
     }
   ],
   "acceptance": {
-    "result": null,
-    "run_id": "",
-    "user_quote": "",
-    "signoff": "",
+    "result": true,
+    "run_id": "local-20261214-1225",
+    "user_quote": "确认，继续完成处理，然后更新所有相关文档",
+    "signoff": "用户本人确认（AI代录）",
     "checks": [
       {
         "item": "语义区分与门禁边界",
         "true_if": "浅克隆且提交对象不可见时仅报 COMMIT_SHALLOW_UNVERIFIED（WARN，Exit 6）；完整历史下真实非祖先或对象缺失仍报 COMMIT_NOT_ANCESTOR（ERROR，Exit 4），退出码语义与 --warn-only 不变",
         "false_if": "浅克隆仍报 Exit 4，或完整历史下的无效/缺失提交被降级为非阻断",
-        "evidence": "",
-        "result": null
+        "evidence": "真实 --depth 1 浅克隆仅报 COMMIT_SHALLOW_UNVERIFIED（WARN，Exit 6，count=2）；完整历史对象缺失与真实非祖先均报 COMMIT_NOT_ANCESTOR（ERROR，Exit 4）",
+        "result": true
       },
       {
         "item": "回归与兼容",
         "true_if": "./tools/check.sh 全绿：新增用例覆盖三类场景，诊断目录计数同步，Python 3.7 AST 与标准库下限守卫通过",
         "false_if": "任一单测、目录计数或 3.7 兼容检查失败",
-        "evidence": "",
-        "result": null
+        "evidence": "./tools/check.sh：179 项单测 OK、version 1.9.0 consistent、package consistent、--board Exit 0；新增 3 个用例覆盖浅克隆/对象缺失/真实非祖先",
+        "result": true
       },
       {
         "item": "文档与契约同步",
         "true_if": "设计 06 登记为 baseline，references/03、references/05、SKILL 扩围政策与 README 边界说明同步浅克隆语义",
         "false_if": "文档仍把浅克隆误报描述为伪造，或诊断政策与实际严重级别不一致",
-        "evidence": "",
-        "result": null
+        "evidence": "设计 06 已登记 baseline；references/02 合入复核、references/03 收口门禁、references/05 §3、SKILL 扩围政策与 README 边界说明均已同步；诊断目录 72 码（43/7/22）",
+        "result": true
       }
     ]
   },
   "sync": {
-    "commit": ""
+    "commit": "2623578"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.9.0",
-    "ran_at": "",
-    "exit_code": null
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "2fdd782df09229e5e426572e0c10b651db1002c26f79a3c903c75cc6e9420298",
+    "snapshot": "f0d8bc0434d99113eac4806c8231e69d95a9bb6cbcb4199519b5e55b51443f4c"
   }
 }

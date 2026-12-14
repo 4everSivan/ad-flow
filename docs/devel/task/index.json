@@ -98,7 +98,7 @@
       ]
     },
     "T08": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "提交证据校验的浅克隆兼容",
       "version": "v1.10.0",
       "branch": "feat/T08-commit-evidence",
