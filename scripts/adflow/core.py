@@ -26,6 +26,8 @@ TERMINAL = {"verified", "closed", "completed"}
 CLOSED = {"closed", "completed"}
 TRACK_TERMINAL = {"change": "closed", "task": "completed"}
 TRANSITIONS = {"change": {"verified", "closed"}, "task": {"completed"}}
+# 验收转入：实测须绑定当前实现。C 卡 verified→closed 的收口写入（CHANGELOG、设计回写）不再判定实测新鲜度。
+ACCEPTANCE_STATE = {"change": "verified", "task": "completed"}
 STATUSES = {"change": {"draft", "pending", "in_progress", "rejected", "verified", "closed"},
             "task": {"pending", "in_progress", "completed"}}
 # 归档批次总账：冻结的归档卡路由随批次存放，现行总账只承载可变的活跃卡。

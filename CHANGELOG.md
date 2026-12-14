@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- [T10](docs/devel/task/T10.json) 交接可用 `ruled_out` 记录已实测排除的假设及依据。其他卡的错误不再阻断本卡检查点与交还；卡号冲突、全局错误和本卡问题仍拒绝写入。设计模板新增决策记录，T 卡讨论需写入可能被重提的否决方案、约束与重议条件。
+
+### Changed
+
+- [T09](docs/devel/task/T09.json) 验收同步（T 卡 `completed`、C 卡 `verified`）要求测试流水已用 `--checkpoint` 的 `evidence_run_id` 绑定，且与当前实现快照一致。同一流水不能改绑到变化后的实现。进行中的卡须在测试通过后补绑定，已收口卡不受影响。`--sync` 拒绝时逐项列出缺口。
+
+### Fixed
+
+- [T09](docs/devel/task/T09.json) 绑定过实测的 C 卡回写 CHANGELOG 与设计后无法同步 `closed`。提交交接后仅 HEAD 变化时，不再把待决定等阶段误判为阻塞。终态卡合入后的分支与快照漂移改为 `notes` 提示，`--resume` 与 `--board` 阶段一致。
+
 ## [1.9.0] - 2026-12-12
 
 ### Added

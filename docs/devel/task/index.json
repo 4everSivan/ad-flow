@@ -45,6 +45,13 @@
       "tasks": [
         "T08"
       ]
+    },
+    "M7": {
+      "status": "pending",
+      "tasks": [
+        "T09",
+        "T10"
+      ]
     }
   },
   "topics": {
@@ -58,7 +65,10 @@
     },
     "AgentWorkflow": {
       "design_doc": "docs/devel/design/03-研发协作与交接.md",
-      "tasks": []
+      "tasks": [
+        "T09",
+        "T10"
+      ]
     },
     "VerifierModularization": {
       "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
@@ -105,6 +115,26 @@
       "file": "docs/devel/task/T08.json",
       "topic": "CommitEvidence",
       "milestone": "M6",
+      "depends_on": []
+    },
+    "T09": {
+      "status": "in_progress",
+      "title": "交接证据判定与恢复视图修正",
+      "version": "v1.10.0",
+      "branch": "feat/T09-handoff-evidence",
+      "file": "docs/devel/task/T09.json",
+      "topic": "AgentWorkflow",
+      "milestone": "M7",
+      "depends_on": []
+    },
+    "T10": {
+      "status": "in_progress",
+      "title": "交接排除记录与决策留存",
+      "version": "v1.10.0",
+      "branch": "feat/T09-handoff-evidence",
+      "file": "docs/devel/task/T10.json",
+      "topic": "AgentWorkflow",
+      "milestone": "M7",
       "depends_on": []
     }
   }

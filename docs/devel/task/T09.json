@@ -1,0 +1,118 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T09",
+  "title": "交接证据判定与恢复视图修正",
+  "version": "v1.10.0",
+  "milestone": "M7",
+  "status": "in_progress",
+  "branch": "feat/T09-handoff-evidence",
+  "depends_on": [],
+  "handoff": {
+    "tested": {
+      "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0",
+      "run_id": "local-20261214-1511",
+      "checks": "0718051a8273e1607bd1fa0aaa3a140b4581b28545cbb33c1685c4eaa51ec1e3",
+      "head": "70921b77d1c2534618831247c89440b123e7a885"
+    },
+    "unverified": [
+      "真实业务项目中的跨 Agent 接手耗时与治理 token 用量仍未实测"
+    ],
+    "checkpoint": {
+      "branch": "feat/T09-handoff-evidence",
+      "head": "70921b77d1c2534618831247c89440b123e7a885",
+      "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0"
+    }
+  },
+  "target": {
+    "module": "scripts/adflow（ops/views）与协作交接文档",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "goal": "实测基准只在验收转入（T→completed、C→verified）时要求 match，C 卡 verified→closed 的收口写入不再被判过期；同一 run_id 不能改绑到新快照；--resume/--review 区分阻塞 reasons 与信息 notes，仅提交卡片/总账或终态卡的工作区漂移不再误报阻塞；同步拒绝时列出具体未满足条件。",
+  "precheck": {
+    "description": "检查恢复视图是否已区分信息性 notes",
+    "command": "grep -q '\"notes\"' scripts/adflow/views.py",
+    "expected": "退出码非 0（尚未区分 notes）",
+    "is_completed": false,
+    "evidence": "开工前 grep 退出码 1（views.py 尚无 notes）；交付后退出码 0"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "./tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T09-1",
+      "title": "按验收转入判定实测新鲜度",
+      "capability": "--sync 至 task→completed 与 change→verified 要求 evidence_state=match；change→closed 不再以实测快照阻断（CHANGELOG 与设计回写属收口必需写入）；终态快照漂移只作提示",
+      "done": true
+    },
+    {
+      "id": "T09-2",
+      "title": "禁止同一流水改绑新快照",
+      "capability": "--checkpoint 的 evidence_run_id 与已绑定 run_id 相同但工作区快照不同时拒绝写入，代码变化后须新的实测流水",
+      "done": true
+    },
+    {
+      "id": "T09-3",
+      "title": "恢复视图区分阻塞与提示",
+      "capability": "--resume/--review 新增 notes：仅 HEAD 变化且分支与非空快照一致、或 verified/closed/completed 卡的分支、门禁快照与实测漂移，记为提示并保留 progress 阶段；其余工作区风险仍进 reasons",
+      "done": true
+    },
+    {
+      "id": "T09-4",
+      "title": "同步拒绝原因与文档",
+      "capability": "--sync 拒绝时逐项列出未满足条件；README、AGENTS、任务/变更 README、SOP、SKILL 与设计 03 同步：测试通过后立即绑定实测，检查点触发时机为测试通过、等待人工与暂停",
+      "done": true
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261214-1511",
+    "user_quote": "",
+    "signoff": "",
+    "checks": [
+      {
+        "item": "验收转入与收口的实测判定",
+        "true_if": "实测未绑定（unknown）或过期（stale）时 T→completed 与 C→verified 的 --sync 被拒；C 卡绑定实测后补 CHANGELOG/设计回写仍可 --sync closed；正常提交不改变快照，T 卡绑定后提交实现仍可完成",
+        "false_if": "unknown 仍能同步 completed/verified，或收口必需写入导致 closed 同步被拒",
+        "evidence": "test_sync_checks_gate_and_input：未绑定时 completed 同步被拒「实测未绑定」，改代码后被拒「实测已过期」，新流水绑定后完成；test_change_must_verify_before_closing：verified 未绑定被拒，绑定后同步，回写设计与 CHANGELOG 并提交后 evidence_state=stale 仍可同步 closed；提交交接后 evidence_state 保持 match",
+        "result": true
+      },
+      {
+        "item": "同一流水改绑防护",
+        "true_if": "已绑定的 run_id 在工作区快照变化后再次绑定被拒（Exit 4，原绑定不变）；记录新的实测流水后可重新绑定为 match",
+        "false_if": "代码变化后用相同 run_id 重新检查点即恢复 match",
+        "evidence": "test_same_run_cannot_rebind_changed_implementation：同快照重复绑定成功；改代码后同 run_id 被拒（Exit 4，文件不变，evidence_state=stale）；记录新 run_id 后绑定为 match",
+        "result": true
+      },
+      {
+        "item": "恢复视图区分阻塞与提示",
+        "true_if": "提交交接后仅 HEAD 变化时 --resume 保持原阶段（如 decision）并在 notes 说明；分支或快照变化仍为 blocked；completed 卡合入后的分支、门禁快照与实测漂移记为 notes，阶段与 --board 一致；同步拒绝消息列出具体缺口",
+        "false_if": "仅 HEAD 变化仍判 blocked，或实现快照变化被降为提示，或终态卡 --resume 与 --board 阶段矛盾",
+        "evidence": "test_committed_handoff_keeps_actionable_phase：仅 HEAD 变化时 phase=decision 且 notes 提示，改实现后 blocked；completed 卡切到 main 后 phase=terminal、reasons 为空、notes 列出分支与实测漂移，--board 同为 terminal；本仓 T06/T08 --resume 由 blocked 变为 terminal；拒绝消息逐项列出缺口",
+        "result": true
+      },
+      {
+        "item": "回归与文档同步",
+        "true_if": "./tools/check.sh 全绿（含 Python 3.7 守卫与安装包一致性），新增用例复现评审实验 A、B、C 卡收口与改绑；README、AGENTS、SOP、SKILL 与设计 03 描述一致",
+        "false_if": "任一用例、兼容检查或安装包一致性失败，或文档仍称无绑定可同步完成",
+        "evidence": "./tools/check.sh：183 项单测 OK（PyYAML 用例跳过 1）、version 1.9.0 consistent、package consistent、--board Exit 0；Python 3.7 AST 守卫通过；新增及更新的 7 个协作用例在旧实现上 5 失败 2 错误、新实现全部通过；README、AGENTS 模板、任务/变更 README、02/03 SOP、SKILL、workflow 与设计 03 已同步",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  },
+  "owner": "claude-code"
+}

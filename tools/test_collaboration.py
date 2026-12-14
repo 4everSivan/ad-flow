@@ -2,6 +2,8 @@
 import json
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 import test_scaffold as fixture
@@ -21,6 +23,18 @@ class CollaborationTests(fixture.ScaffoldFixture):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, expect, result.stdout + result.stderr)
         return json.loads(result.stdout)
+
+    def refused(self, *args):
+        findings = self.cli(*args, expect=4)["findings"]
+        return "；".join(f["msg"] for f in findings if f["code"] == "WRITE_REFUSED")
+
+    def handoff(self, card="T01", actor=None, **fields):
+        """交接输入放在项目外，避免输入文件本身进入实现快照。"""
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        path = Path(outside.name) / "handoff.json"
+        path.write_text(json.dumps(fields, ensure_ascii=False), encoding="utf-8")
+        return ("--card", card, "--checkpoint", str(path)) + (("--actor", actor) if actor else ())
 
     def apply(self, options, key, expect=0):
         return self.cli("--scaffold", "new-card", "--apply", key, *options, expect=expect)
@@ -135,15 +149,19 @@ class CollaborationTests(fixture.ScaffoldFixture):
         self.cli("--card", "T01", "--claim", "bob", expect=4)
         self.cli("--card", "T01", "--unclaim", "bob", expect=4)
         self.write_json("h.json", {"next_action": "测试切换", "unverified": ["现场"],
-                                   "blockers": ["等待环境"]})
+                                   "blockers": ["等待环境"],
+                                   "ruled_out": ["连接池过小 — 加倍后仍复现"]})
         args = ("--card", "T01", "--checkpoint", str(self.root / "h.json"))
         self.cli(*args, expect=4)
+        for bad in ({"ruled_out": [{"hypothesis": "连接池"}]}, {"findings": ["空闲连接未释放"]}):
+            self.assertIn("交接", self.refused(*self.handoff(actor="alice", **bad)))
         self.cli(*args, "--actor", "alice")
         self.cli("--card", "T01", "--unclaim", "alice")
         before = self.snapshot()
         view = self.cli("--resume", "T01")["resume"]
         self.assertEqual(view["phase"], "blocked")
         self.assertEqual(view["handoff"]["unverified"], ["现场"])
+        self.assertEqual(view["handoff"]["ruled_out"], ["连接池过小 — 加倍后仍复现"])
         self.assertIn("未覆盖：现场", self.cli("--card", "T01", "--receipt")["receipt"])
         self.assertIsNone(view["workspace"]["head"])
         self.assertEqual(self.cli("--context", "T01")["context"]["line"], 1)
@@ -172,6 +190,74 @@ class CollaborationTests(fixture.ScaffoldFixture):
         self.assertIn("new.py", review["workspace"]["staged"])
         self.assertIn("new.py", review["workspace"]["unstaged"])
         self.assertIn("temp.py", review["workspace"]["untracked"])
+        self.assertEqual(before, self.snapshot())
+
+    def test_committed_handoff_keeps_actionable_phase(self):
+        self.implemented()
+        self.cli(*self.handoff(actor="agent1", evidence_run_id="123", pending_decisions=["是否发布"]))
+        self.assertEqual(self.cli("--resume", "T01")["resume"]["phase"], "decision")
+        # 交接需要提交才能跨机器；只提交卡片与总账不改变实现快照，不应掩盖待决定事项。
+        self.git("add", ".")
+        self.git("commit", "-qm", "handoff")
+        view = self.cli("--resume", "T01")["resume"]
+        self.assertEqual(view["checkpoint_changed"], ["head"])
+        self.assertEqual((view["phase"], view["evidence_state"]), ("decision", "match"))
+        self.assertIn("上次交接后仅有不含实现变化的提交", view["notes"])
+        self.write("impl.py", "value = 1\n")
+        view = self.cli("--resume", "T01")["resume"]
+        self.assertEqual(view["phase"], "blocked")
+        self.assertIn("上次交接后工作区已变化", view["reasons"])
+
+    def test_same_run_cannot_rebind_changed_implementation(self):
+        self.implemented()
+        bind = self.handoff(actor="agent1", evidence_run_id="123")
+        self.cli(*bind)
+        self.cli(*bind)
+        self.write("impl.py", "value = 2\n")
+        before = self.snapshot()
+        self.assertIn("已绑定其他实现快照", self.refused(*bind))
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(self.cli("--resume", "T01")["resume"]["evidence_state"], "stale")
+        card = self.read(self.rel)
+        card["acceptance"]["run_id"] = "124"
+        self.write_json(self.rel, card)
+        self.cli(*self.handoff(actor="agent1", evidence_run_id="124"))
+        self.assertEqual(self.cli("--resume", "T01")["resume"]["evidence_state"], "match")
+
+    def test_unbound_evidence_is_noted_before_acceptance(self):
+        self.implemented()
+        view = self.cli("--resume", "T01")["resume"]
+        self.assertEqual(view["evidence_state"], "unknown")
+        self.assertTrue(any("evidence_run_id" in n for n in view["notes"]))
+
+    def test_checkpoint_survives_unrelated_card_error(self):
+        self.create()
+        self.define_task()
+        self.cli("--card", "T01", "--claim", "alice")
+        change_idx = "docs/devel/change/index.json"
+        self.write_json(change_idx, {"cards": {"C001": {"file": "docs/devel/change/C001.json",
+                                                        "status": "pending"}}, "topics": {}})
+        self.assertIn("INDEX_FILE_DEAD", self.cli(expect=4)["summary"]["codes"])
+        ledger = self.read(self.idx)
+        note = self.handoff(actor="alice", next_action="修复 C001 登记后继续",
+                            blockers=["C001 登记指向不存在的文件"])
+        result = self.cli(*note, expect=4)
+        self.assertEqual(result["updated"], "T01")
+        self.assertNotIn("WRITE_REFUSED", result["summary"]["codes"])
+        self.assertEqual(self.read(self.rel)["handoff"]["blockers"], ["C001 登记指向不存在的文件"])
+        self.assertEqual(self.read(self.idx), ledger)
+        self.assertIn("先处理全局阻断", self.refused("--card", "T01", "--claim", "bob"))
+        self.assertIn("先处理全局阻断", self.refused("--card", "T01", "--actor", "alice",
+                                                  "--to", "completed", "--sync"))
+        self.assertEqual(self.cli("--card", "T01", "--unclaim", "alice", expect=4)["updated"], "T01")
+        self.assertNotIn("owner", self.read(self.rel))
+        self.write(change_idx, '{"cards":{"C001":{"file":"docs/devel/change/C001.json"},'
+                               '"C001":{"file":"docs/devel/change/C001.json"}},"topics":{}}')
+        self.assertIn("LEDGER_DUPLICATE_KEY", self.refused(*note))
+        self.write_json(change_idx, {"cards": {}, "topics": {}})
+        self.write_json("docs/index.json", {"adflow_version": "0.0.1"})
+        before = self.snapshot()
+        self.assertIn("先处理全局阻断", self.refused(*note))
         self.assertEqual(before, self.snapshot())
 
     def test_context_uses_existing_routes_and_distinguishes_unknown(self):
@@ -205,11 +291,32 @@ class CollaborationTests(fixture.ScaffoldFixture):
         self.cli(*args, "--sync", expect=4)
         self.assertEqual(self.read(self.rel)["status"], "in_progress")
         self.cli(*args, "--record")
+        # 没有实测绑定时，代码变更后重做的预检不能直接完成验收。
+        self.assertIn("实测未绑定", self.refused(*args, "--sync"))
+        self.cli(*self.handoff(actor="agent1", evidence_run_id="123"))
+        self.write("new.py", "pass\nvalue = 2\n")
+        self.cli(*args, "--record")
+        self.assertIn("实测已过期", self.refused(*args, "--sync"))
+        self.assertEqual(self.read(self.rel)["status"], "in_progress")
+        card = self.read(self.rel)
+        card["acceptance"]["run_id"] = "124"
+        self.write_json(self.rel, card)
+        self.cli(*self.handoff(actor="agent1", evidence_run_id="124"))
+        self.cli(*args, "--record")
         self.cli(*args, "--sync")
         self.assertEqual(self.read(self.rel)["status"], "completed")
         self.assertEqual(self.read(self.idx)["tasks"]["T01"]["status"], "completed")
         self.assertNotIn("owner", self.read(self.rel))
         self.assertIn("in_progress → completed", self.cli("--card", "T01", "--receipt")["receipt"])
+        # 合入后的分支与快照漂移只提示，恢复视图与看板阶段一致。
+        self.git("checkout", "-qb", "main")
+        self.write("later.py", "pass\n")
+        view = self.cli("--resume", "T01")["resume"]
+        self.assertEqual(view["phase"], "terminal")
+        self.assertEqual(view["reasons"], [])
+        self.assertIn("声明分支与当前分支不同，核对工作树", view["notes"])
+        self.assertIn("实现、验收条件或证据有变化，重新核验", view["notes"])
+        self.assertEqual(self.cli("--board")["board"]["cards"][0]["phase"], "terminal")
 
     def test_failed_check_cannot_sync_despite_zero_exit(self):
         card = self.implemented()
@@ -326,11 +433,23 @@ class CollaborationTests(fixture.ScaffoldFixture):
         self.assertIn("CLOSURE_GAP", self.cli(*args, "closed", "--record")["summary"]["codes"])
         self.cli(*args, "closed", "--sync", expect=4)
         self.cli(*args, "verified", "--record")
+        self.assertIn("实测未绑定", self.refused(*args, "verified", "--sync"))
+        self.cli(*self.handoff("C001", "alpha", evidence_run_id="123"))
+        self.cli(*args, "verified", "--record")
         self.cli(*args, "verified", "--sync")
         self.assertEqual(self.read(path)["status"], "verified")
+        # 收口必需的设计回写与 CHANGELOG 会改变快照；绑定过实测的卡仍可关闭。
+        self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->\n排序按稳定规则输出\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n- C001 排序\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "close")
         card = self.read(path)
-        card["sync"]["design_pinned"] = True
+        card["sync"].update(commit=self.git("rev-parse", "HEAD"), design_pinned=True)
         self.write_json(path, card)
+        view = self.cli("--resume", "C001")["resume"]
+        self.assertEqual(view["evidence_state"], "stale")
+        self.assertNotEqual(view["phase"], "blocked")
+        self.assertIn("实现、验收条件或证据有变化，重新核验", view["notes"])
         self.cli(*args, "closed", "--record")
         self.cli(*args, "closed", "--sync")
         self.assertEqual(self.read(path)["status"], "closed")

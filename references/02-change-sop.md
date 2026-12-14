@@ -45,6 +45,7 @@
      - 若命中 `false_if` $\rightarrow$ 设置 `result: false`，并在会话中向人类警示，转入异常流；
 2. **记录脱敏流水号**：
    - 获取测试流水号（如 `$GITHUB_RUN_ID` 纯数字或本地运行时间戳 `local-YYYYMMDD-HH`），填入 `verification.run_id`；
+   - 随即执行 `scripts/adflow-verify --card Cxxx --checkpoint FILE`，输入含同值 `evidence_run_id`，绑定当次实现快照。`--to verified --sync` 要求绑定为 match；实现变化后重新测试并记录新流水号，同一流水不能改绑；
 3. **人机对齐汇报**：
    - 运行 `scripts/adflow-verify --card Cxxx --receipt`，以固定格式的节点回执（见目标项目 `AGENTS.md` 二.3）呈报测试事实、修改前后逻辑与关键验证现象：事实行原样转交，只填写「未覆盖」「需要你」两行，并在「需要你」中请求人工确认；
 4. **人类口头确认与 AI 代签依据**：
@@ -77,4 +78,5 @@
      - 记录 `commit` 与当前目标版本 `version`；
      - 将卡号追加到对应 `topics[topic].changes` 列表中；
    - 在 `Cxxx.json` 中将 `sync` 各标志置为 `true`。
+   - 设计回写与 CHANGELOG 会改变实现快照；`closed` 同步不再判定实测新鲜度，`--resume` 只把该漂移列为提示。
    - 同步卡片状态为 `closed`，再运行 `scripts/adflow-verify --card Cxxx --receipt` 确认落盘结果并转交节点回执。保留未通过事实，不手工把 `gate.exit_code` 改为 0。
