@@ -41,13 +41,15 @@
       ]
     },
     "M6": {
-      "status": "pending",
+      "title": "提交证据校验",
+      "status": "completed",
       "tasks": [
         "T08"
       ]
     },
     "M7": {
-      "status": "pending",
+      "title": "交接证据与决策留存",
+      "status": "completed",
       "tasks": [
         "T09",
         "T10"
@@ -118,7 +120,7 @@
       "depends_on": []
     },
     "T09": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "交接证据判定与恢复视图修正",
       "version": "v1.10.0",
       "branch": "feat/T09-handoff-evidence",
@@ -128,7 +130,7 @@
       "depends_on": []
     },
     "T10": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "交接排除记录与决策留存",
       "version": "v1.10.0",
       "branch": "feat/T09-handoff-evidence",

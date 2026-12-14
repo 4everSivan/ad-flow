@@ -4,7 +4,7 @@
   "title": "交接排除记录与决策留存",
   "version": "v1.10.0",
   "milestone": "M7",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "feat/T09-handoff-evidence",
   "depends_on": [],
   "handoff": {
@@ -66,8 +66,8 @@
   "acceptance": {
     "result": true,
     "run_id": "local-20261214-1511",
-    "user_quote": "",
-    "signoff": "",
+    "user_quote": "Accept.",
+    "signoff": "用户本人（AI代录）",
     "checks": [
       {
         "item": "交接排除记录",
@@ -100,13 +100,16 @@
     ]
   },
   "sync": {
-    "commit": ""
+    "commit": "77559ca"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.9.0",
-    "ran_at": "",
-    "exit_code": null
-  },
-  "owner": "claude-code"
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "79d94a9efb8bd1c656643f4d7f856b62af2bf0ca7224f10593a42fab1f3f852e",
+    "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0"
+  }
 }
