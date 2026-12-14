@@ -10,8 +10,9 @@ Reads the "# @adflow:manifest-begin <name>" / "# @adflow:manifest-end <name>" bl
 (JSON values that are also valid YAML values) and asserts:
 
   * every expected block appears exactly once and parses as JSON;
-  * install mappings cover 24 governance files + 2 verifier files with unique,
-    project-relative destinations and existing template sources;
+  * install mappings cover 24 governance files + the 10 verifier files declared
+    in TOOL_FILES with unique, project-relative destinations and existing
+    template sources;
   * no orphan .tpl assets, every JSON asset/example parses;
   * upgrade mappings only touch managed assets with the same sources;
   * verifier constants (BASE_FILES/STANDARD_FILES/TOOL_FILES/LEGACY_FILES) agree;

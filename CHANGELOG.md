@@ -8,14 +8,17 @@
 
 ### Added
 
+- [T06](docs/devel/task/T06.json) 将 2,929 行单文件校验器拆分为薄入口 `scripts/adflow_verify.py` 与纯 Python 3.7+ 标准库模块包 `scripts/adflow/`（core/catalog/audit/query/views/ops/scaffold）。CLI 参数、JSON 字段、退出码与诊断码保持兼容；安装与升级映射同步为 24 个治理文件加 10 个校验器文件。
 - [T10](docs/devel/task/T10.json) 交接可用 `ruled_out` 记录已实测排除的假设及依据。其他卡的错误不再阻断本卡检查点与交还；卡号冲突、全局错误和本卡问题仍拒绝写入。设计模板新增决策记录，T 卡讨论需写入可能被重提的否决方案、约束与重议条件。
 
 ### Changed
 
+- [T07](docs/devel/task/T07.json) `--next-id` 仅扫描未合入 HEAD 的分支，`--resume` 等视图改用单次 `git status --porcelain=v2` 汇总工作区，并补齐空仓、detached HEAD 与子目录边界用例。15 分支基准下 `--next-id` 的 git 调用由 20 次降至 4 次，`--resume` 由 8 次降至 2 次。
 - [T09](docs/devel/task/T09.json) 验收同步（T 卡 `completed`、C 卡 `verified`）要求测试流水已用 `--checkpoint` 的 `evidence_run_id` 绑定，且与当前实现快照一致。同一流水不能改绑到变化后的实现。进行中的卡须在测试通过后补绑定，已收口卡不受影响。`--sync` 拒绝时逐项列出缺口。
 
 ### Fixed
 
+- [T08](docs/devel/task/T08.json) 浅克隆（如 CI 默认 `fetch-depth: 1`）下提交对象不可见不再误报为伪造：降级为 `COMMIT_SHALLOW_UNVERIFIED`（WARN，Exit 6）并提示取回完整历史；完整历史中的真实非祖先或对象缺失仍按 `COMMIT_NOT_ANCESTOR`（ERROR，Exit 4）阻断。
 - [T09](docs/devel/task/T09.json) 绑定过实测的 C 卡回写 CHANGELOG 与设计后无法同步 `closed`。提交交接后仅 HEAD 变化时，不再把待决定等阶段误判为阻塞。终态卡合入后的分支与快照漂移改为 `notes` 提示，`--resume` 与 `--board` 阶段一致。
 
 ## [1.9.0] - 2026-12-12

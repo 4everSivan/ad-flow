@@ -43,7 +43,7 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 
 ![ad-flow 第一次初始化的八格漫画，鲸鱼娘盘点资产、备份旧文档、安装治理规范并运行校验](docs/assets/ad-flow-initialization-comic.png)
 
-初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 创建隔离快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（共 24 + 2 文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
+初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 创建隔离快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（24 个治理文件 + 10 个校验器文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
 
 ### 2. 日常使用
 
@@ -116,7 +116,7 @@ flowchart TD
 
 ## 安装产物
 
-目标项目会获得 **24 个治理文件 + 2 个校验器文件**（`local/` 与 `_adflow_backup/` 按需生成）：
+目标项目会获得 **24 个治理文件 + 10 个校验器文件**（`local/` 与 `_adflow_backup/` 按需生成）：
 
 ```text
 <目标项目根目录>/
@@ -138,8 +138,17 @@ flowchart TD
 │   │   └── env/                      # [22-23/24] README、01-环境缓存与依赖清理指南.md
 │   └── archive/README.md             # [24/24] 历史归档规范与批次修复流程
 └── scripts/                          # 校验器（不计入 24 个治理文件）
-    ├── adflow_verify.py
-    └── adflow-verify
+    ├── adflow_verify.py              # CLI 入口（薄分发层）
+    ├── adflow-verify                 # Shell wrapper
+    └── adflow/                       # 内部模块包（纯标准库）
+        ├── __init__.py
+        ├── core.py
+        ├── catalog.py
+        ├── audit.py
+        ├── query.py
+        ├── views.py
+        ├── ops.py
+        └── scaffold.py
 ```
 
 ---
@@ -218,16 +227,16 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 ```text
 skills/ad-flow/
 ├── SKILL.md                          # Agent 技能入口与命令面约束
-├── workflow.yaml                     # 8 步初始化状态机与 24+2 文件安装/升级映射
+├── workflow.yaml                     # 8 步初始化状态机与 24 个治理文件 + 10 个校验器文件的安装/升级映射
 ├── README.md & AGENTS.md             # 仓库说明与本仓维护约定（不安装到目标项目）
 ├── .github/workflows/ci.yml          # Linux/macOS (Python 3.9/3.12) & Ubuntu 22.04 (3.7) CI
-├── scripts/                          # 安装到目标项目的校验器（adflow_verify.py / adflow-verify）
+├── scripts/                          # 安装到目标项目的校验器（adflow_verify.py / adflow-verify / adflow/ 包）
 ├── templates/                        # 目标项目脚手架模板（含 8 种语言 coding-standards）
 ├── references/                       # 01–07 流程规约与操作手册
 ├── examples/                         # 卡片、总账与设计文档样例
 └── tools/                            # 维护者测试与发版工具（不安装到目标项目）
     ├── check.sh                      # 统一检查入口：单测 + 版本校验 + 包映射 + shell 语法
-    ├── check_package.py              # 校验 workflow.yaml 机器块与 24+2 映射
+    ├── check_package.py              # 校验 workflow.yaml 机器块与 24 + 10 映射
     ├── bump_version.py               # 同步全部版本锚点并切分 CHANGELOG
     └── test_*.py                     # 校验器、诊断目录、包映射、脚手架、命令面、协作与 3.7 兼容测试
 ```

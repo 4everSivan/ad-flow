@@ -1,6 +1,6 @@
 {
   "$schema": "https://ad-flow.org/schemas/task-index.v1.json",
-  "phase": "v1.9.0 研发协作与交接",
+  "phase": "v1.10.0 校验器重构与协作证据",
   "updated_at": "2026-12-14",
   "milestones": {
     "M1": {
