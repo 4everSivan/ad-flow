@@ -23,9 +23,9 @@
 ### 3. 建卡、交接与节点回执
 
 - 设计与主题必须指向含匹配 `@topic` 的具体已批准基线，严禁 README。按[写入与交接](docs/README.md#5-写入与交接)核对可执行计划、Exit 0、卡号和文件，再用相同输入将计划选项换成 `--apply PLAN_ID`。批量用 `--batch FILE`。补全业务内容、预检、回调和验收契约后复核。禁止手抄模板、重复建卡或提前删待办。
-- 并行时单卡单人写入。`--card ID --claim NAME` 领取，`--unclaim NAME` 交还。中断、等待人工或交接时用 `--checkpoint FILE` 记录缺口。已领取卡写入加 `--actor NAME`。发现中断清单先核对再 `--recover DIGEST`。执行预检，已实现也须验收。
+- 并行时单卡单人写入。`--card ID --claim NAME` 领取，`--unclaim NAME` 交还。测试通过后用 `--checkpoint FILE` 绑定同值 `evidence_run_id`，中断、等待人工或交接时记录缺口与已排除的假设。已领取卡写入加 `--actor NAME`。发现中断清单先核对再 `--recover DIGEST`。执行预检，已实现也须验收。
 - 逐项实测，向人类呈报真实结果、失败和未覆盖项。请求验收、驳回、状态同步后均运行 `--card ID --receipt`，即使失败也原样转交事实行，只补「未覆盖」「需要你」。人类明确确认后才记录对应卡的原话和代签人。严禁伪造或把计划批准当验收。
-- 按分轨 README 补齐前提，`--card ID --to STATE --record` 仅回写本卡真实 gate。核对验收与 Exit 0 后以相同卡号和目标将 record 换为 `--sync`，同步卡与总账再复核回执。普通复核不等于目标预检。Exit 4 阻断，6 待研判，正式收口要求 0。ADVISORY 单列。`--warn-only` 仅供观察。升级只读复核含 `--mode init`，不得记录或改旧卡。
+- 按分轨 README 补齐前提，`--card ID --to STATE --record` 仅回写本卡真实 gate。核对验收与 Exit 0 后以相同卡号和目标将 record 换为 `--sync`，同步卡与总账再复核回执。验收同步要求实测绑定为 match。普通复核不等于目标预检。Exit 4 阻断，6 待研判，正式收口要求 0。ADVISORY 单列。`--warn-only` 仅供观察。升级只读复核含 `--mode init`，不得记录或改旧卡。
 
 ## 三、环境与资产
 

@@ -261,11 +261,21 @@ def work_view(ctx, cards, args):
                 checks_passed=sum(c.get("result") is True for c in proof.get("checks") or []),
                 checks_total=len(proof.get("checks") or []),
                 user_quote=proof.get("user_quote"), signoff=proof.get("signoff"), gate=card.get("gate"))
+    # 终态卡的实现已由收口门禁和提交祖先核验，合入后的工作区漂移只提示，不改写看板阶段。
+    terminal = card["status"] in TERMINAL
+    notes = []
+
+    def risk(text, informational=False):
+        (notes if terminal or informational else view["reasons"]).append(text)
+
     saved = handoff_of(card).get("checkpoint")
     if isinstance(saved, dict):
         view["checkpoint_changed"] = [k for k in ("branch", "head", "snapshot") if saved.get(k) != git[k]]
-        if view["checkpoint_changed"]:
-            view["reasons"].append("上次交接后工作区已变化")
+        if view["checkpoint_changed"] == ["head"] and git["snapshot"]:
+            # 快照覆盖卡片与总账以外的全部 Git 可见文件；仅 HEAD 变化说明新提交只含卡片或总账。
+            risk("上次交接后仅有不含实现变化的提交", informational=True)
+        elif view["checkpoint_changed"]:
+            risk("上次交接后工作区已变化")
     checks = proof.get("checks") or []
     view["verification"] = {
         "all_checks_passed": bool(checks) and all(c.get("result") is True for c in checks),
@@ -279,11 +289,14 @@ def work_view(ctx, cards, args):
     view["gate_snapshot_matches"] = (recorded == git["snapshot"]
                                      if recorded and git["snapshot"] else None)
     if view["gate_snapshot_matches"] is False:
-        view["reasons"].append("门禁记录后的实现已变化")
+        risk("门禁记录后的实现已变化")
     if view["branch_match"] is False:
-        view["reasons"].append("声明分支与当前分支不同，核对工作树")
+        risk("声明分支与当前分支不同，核对工作树")
     if view["evidence_state"] == "stale":
-        view["reasons"].append("实现、验收条件或证据有变化，重新核验")
+        risk("实现、验收条件或证据有变化，重新核验")
+    elif view["evidence_state"] == "unknown" and proof.get("run_id") and not terminal:
+        notes.append("实测未绑定当前实现，验收同步前用 --checkpoint 的 evidence_run_id 绑定")
+    view["notes"] = notes
     if view["reasons"]:
         view["phase"] = "blocked"
         view["next"] = "先核对风险，暂停依赖这些条件的操作"

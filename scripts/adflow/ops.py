@@ -15,7 +15,7 @@ from . import VERSION
 from .audit import audit, closure_gaps
 from .catalog import code_counts, report, summarize
 from .core import (
-    CLOSED, Ctx, JOURNAL, TERMINAL, WRITABLE,
+    ACCEPTANCE_STATE, CLOSED, Ctx, JOURNAL, TERMINAL, WRITABLE,
     cell, checks_of, digest, encoded, handoff_of, issue_summary,
     ledger_cards, ledger_rel, mark, mentions, proof_of, runid_ok,
 )
@@ -111,10 +111,54 @@ def write_group(ctx, updates, recover=None):
         journal.unlink()
 
 
-def require_clean(ctx):
-    if summarize(ctx)[2] or any(f["code"] in ("LEDGER_DUPLICATE_KEY", "ARCHIVE_ID_COLLISION")
-                                for f in ctx.findings):
-        raise ValueError("先处理全局阻断或撞号，再重新检查")
+COLLISIONS = ("ID_DUPLICATE", "LEDGER_DUPLICATE_KEY", "ARCHIVE_ID_COLLISION")
+HANDOFF_FIELDS = {"next_action", "blockers", "unverified", "ruled_out", "pending_decisions",
+                  "evidence_run_id"}
+
+
+def require_clean(ctx, cid=None):
+    """状态与总账写入要求全局无阻断。
+
+    cid 仅用于只写本卡的交接与交还：其他卡的错误不阻断记录现场，
+    卡号冲突、全局错误及本卡自身问题仍拒绝写入。
+    """
+    blocking = [f for f in ctx.findings if f["sev"] != "ADVISORY"]
+    if cid is not None:
+        blocking = [f for f in blocking if f["card"] in (None, cid)]
+    collisions = [f for f in ctx.findings if f["code"] in COLLISIONS]
+    if blocking or collisions:
+        codes = sorted({f["code"] for f in blocking + collisions})
+        raise ValueError("先处理全局阻断或撞号，再重新检查：" + "、".join(codes))
+
+
+def sync_gaps(ctx, card, cid, track, target, git):
+    """同步前逐项列出未满足条件，供执行者直接定位缺口。"""
+    proof = proof_of(card, track)
+    checks = proof.get("checks") or []
+    note = handoff_of(card)
+    gaps = []
+    if not git["snapshot"]:
+        gaps.append("工作区快照不可核对")
+    elif target == ACCEPTANCE_STATE[track]:
+        state = evidence_state(card, track, git)
+        if state != "match":
+            gaps.append("实测%s，测试后用 --checkpoint 的 evidence_run_id 绑定当前实现"
+                        % ("已过期" if state == "stale" else "未绑定"))
+    if (not checks or proof.get("result") is not True
+            or any(c.get("result") is not True for c in checks)):
+        gaps.append("验收项或总结果未全部为 true")
+    if not all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff")):
+        gaps.append("缺少人工确认原话或签署人")
+    if track == "task" and not card.get("tasks"):
+        gaps.append("缺少工作项")
+    if note.get("blockers"):
+        gaps.append("存在交接阻塞")
+    if note.get("pending_decisions"):
+        gaps.append("存在待决定事项")
+    codes = sorted({f["code"] for f in ctx.findings if f["card"] == cid and f["sev"] == "ADVISORY"})
+    if codes:
+        gaps.append("本卡提示 " + "、".join(codes))
+    return gaps
 
 
 def gate_digest(ctx, card, git):
@@ -149,9 +193,8 @@ def update_card(ctx, args):
         card["status"] = "in_progress"
     elif args.checkpoint:
         fields = json.loads(Path(args.checkpoint).read_text(encoding="utf-8"))
-        if not isinstance(fields, dict) or not fields or set(fields) - {
-                "next_action", "blockers", "unverified", "pending_decisions", "evidence_run_id"}:
-            raise ValueError("交接仅接收下一步、阻塞、未覆盖、待决定及实测流水")
+        if not isinstance(fields, dict) or not fields or set(fields) - HANDOFF_FIELDS:
+            raise ValueError("交接仅接收下一步、阻塞、未覆盖、已排除、待决定及实测流水")
         note = card.setdefault("handoff", {})
         if not isinstance(note, dict):
             raise ValueError("已有 handoff 与当前结构冲突")
@@ -161,6 +204,9 @@ def update_card(ctx, args):
             proof = proof_of(card, track)
             if not runid_ok(run) or run != proof.get("run_id") or not git["snapshot"]:
                 raise ValueError("记录实测基准需要可核对的工作树及本卡实际测试流水")
+            bound = note.get("tested") if isinstance(note.get("tested"), dict) else {}
+            if bound.get("run_id") == run and bound.get("snapshot") != git["snapshot"]:
+                raise ValueError("该实测流水已绑定其他实现快照；实现变化后须重新测试并记录新的 run_id")
             note["tested"] = dict(snapshot=git["snapshot"], run_id=run,
                                   checks=digest(proof.get("checks")), head=git["head"])
         for key, value in fields.items():
@@ -174,19 +220,13 @@ def update_card(ctx, args):
     elif args.sync:
         gate = card.get("gate") or {}
         git = workspace(ctx)
-        proof = proof_of(card, track)
         if (gate.get("exit_code") != 0 or gate.get("last_failure")
                 or gate.get("from_status") != card["status"] or gate.get("target_status") != args.to
                 or gate.get("input_digest") != gate_digest(ctx, card, git)):
             raise ValueError("缺少匹配当前卡、设计和工作区的成功预检，请重新核对后记录")
-        if (not git["snapshot"] or evidence_state(card, track, git) == "stale"
-                or not proof.get("checks") or proof.get("result") is not True
-                or any(c.get("result") is not True for c in proof["checks"])
-                or not all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff"))
-                or (track == "task" and not card.get("tasks"))
-                or handoff_of(card).get("blockers") or handoff_of(card).get("pending_decisions")
-                or any(f["card"] == cid and f["sev"] == "ADVISORY" for f in ctx.findings)):
-            raise ValueError("本卡验收、交接或证据仍有缺口，不能同步收口")
+        gaps = sync_gaps(ctx, card, cid, track, args.to, git)
+        if gaps:
+            raise ValueError("本卡仍有缺口，不能同步收口：" + "；".join(gaps))
         card["status"] = args.to
         if args.to in CLOSED:
             card.pop("owner", None)

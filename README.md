@@ -100,14 +100,14 @@ flowchart TD
 [C 卡 · 变更修复流]
   明确需求/待办 -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 补全 rule_diff / precheck / callback -> 复核校验
-    -> 施工 + 测试 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
+    -> 施工 + 测试 -> --checkpoint 绑定实测 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
     -> 授权合入、回写基线与 CHANGELOG -> --to closed --record -> --sync -> --receipt
 
 [T 卡 · 阶段任务流]
   按 T 卡推进 -> grill-me 讨论 -> 修订设计基线 (@topic)
     -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 按 DAG 顺序施工（接手用 --resume，审查用 --review，调度用 --ready/--board）
-    -> 满足 DoD -> --receipt 请求人工确认 -> 记录原话
+    -> 满足 DoD -> --checkpoint 绑定实测 -> --receipt 请求人工确认 -> 记录原话
     -> --to completed --record -> --sync -> --receipt
     -> 发版时 --release <ver> 预检 -> 移入 docs/archive/<ver>/ 并冻结批次总账
 ```
@@ -198,7 +198,7 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 | 定位与审查 | `--context ID`、`--resume ID`、`--review ID [--base REF]`、`--board`、`--ready` | 只读；不修改任何业务状态 |
 | 路由查询 | `--next-id change\|task`、`--topic NAME [--scope active\|history]` | 只读独占查询；`--next-id` 覆盖现行、归档与本机其他分支/工作树 |
 | 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--batch FILE]`、`--recover DIGEST` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核 |
-| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；`--sync` 不代签、合入或发布 |
+| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收 `--sync` 要求 `--checkpoint` 绑定的实测与当前快照一致；`--sync` 不代签、合入或发布 |
 | 发版预检 | `--release VERSION` | 核对本批次活跃卡均达终态；多分支合入前建议先 `git merge --no-commit --no-ff` 再跑校验 |
 
 | 退出码 / 级别 | 含义 |

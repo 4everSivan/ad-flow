@@ -1,0 +1,115 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T10",
+  "title": "交接排除记录与决策留存",
+  "version": "v1.10.0",
+  "milestone": "M7",
+  "status": "completed",
+  "branch": "feat/T09-handoff-evidence",
+  "depends_on": [],
+  "handoff": {
+    "tested": {
+      "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0",
+      "run_id": "local-20261214-1511",
+      "checks": "37cf9b8297b91d6c3e2e4458fa3ae4ec5473f9babdcedec7059efaa10977807e",
+      "head": "70921b77d1c2534618831247c89440b123e7a885"
+    },
+    "unverified": [
+      "真实业务项目中的跨 Agent 接手耗时与治理 token 用量仍未实测"
+    ],
+    "checkpoint": {
+      "branch": "feat/T09-handoff-evidence",
+      "head": "70921b77d1c2534618831247c89440b123e7a885",
+      "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0"
+    }
+  },
+  "target": {
+    "module": "scripts/adflow/ops.py、设计模板与任务 README",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "goal": "交接可记录已排除的假设及依据（ruled_out 字符串数组）；无关卡片的全局错误不阻断本卡检查点与交还；设计模板与 grill-me 提示词保留被否决方案、约束与重议条件，并在设计 03 回填本次评审结论。",
+  "precheck": {
+    "description": "检查交接是否已接受 ruled_out",
+    "command": "grep -q ruled_out scripts/adflow/ops.py",
+    "expected": "退出码非 0（尚未支持 ruled_out）",
+    "is_completed": false,
+    "evidence": "开工前 grep 退出码 1（ops.py 尚无 ruled_out）；交付后退出码 0"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "./tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T10-1",
+      "title": "交接排除记录",
+      "capability": "--checkpoint 接受 ruled_out 字符串数组（假设 — 排除依据），校验与其他清单一致，恢复视图原样返回，不新增 findings 字段",
+      "done": true
+    },
+    {
+      "id": "T10-2",
+      "title": "全局错误下的窄写入",
+      "capability": "其他卡的硬错误不阻断本卡 --checkpoint 与 --unclaim；卡号冲突、重复键、中断清单与本卡不在活跃卡池仍拒绝；领取与状态同步仍要求全局无阻断，锁、执行者与写前摘要校验不变",
+      "done": true
+    },
+    {
+      "id": "T10-3",
+      "title": "决策留存",
+      "capability": "设计模板新增决策记录表（决策、约束、否决方案、重议条件），grill-me 提示词要求写入可能被重提的否决方案；设计 03 回填本次评审的决策",
+      "done": true
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261214-1511",
+    "user_quote": "Accept.",
+    "signoff": "用户本人（AI代录）",
+    "checks": [
+      {
+        "item": "交接排除记录",
+        "true_if": "--checkpoint 接受 ruled_out 字符串数组并在 --resume 原样返回；非字符串项与未知字段仍被拒绝",
+        "false_if": "ruled_out 被拒、丢失，或接受对象/未知字段",
+        "evidence": "test_owner_and_checkpoint：ruled_out 写入并由 --resume 原样返回；对象形式的 ruled_out 与未知字段 findings 均被拒绝",
+        "result": true
+      },
+      {
+        "item": "全局错误下的窄写入",
+        "true_if": "其他卡存在硬错误时本卡 --checkpoint 与 --unclaim 成功且只写本卡；--claim 与 --sync 仍被拒；存在卡号冲突或重复键时检查点仍被拒",
+        "false_if": "无关错误仍阻断本卡检查点，或放开后可改状态、写总账或绕过执行者校验",
+        "evidence": "test_checkpoint_survives_unrelated_card_error：C001 登记失效（INDEX_FILE_DEAD）时本卡检查点输出 updated=T01 且总账不变，--unclaim 成功；--claim 与 --sync 被拒；LEDGER_DUPLICATE_KEY 或全局版本错误时检查点被拒且文件不变",
+        "result": true
+      },
+      {
+        "item": "决策留存",
+        "true_if": "设计模板含决策记录表（决策、约束、否决方案、重议条件），grill-me 提示词要求记录可能被重提的否决方案，设计 03 回填本次评审决策",
+        "false_if": "模板或提示词缺少决策记录，或设计 03 未记录否决方案",
+        "evidence": "设计模板新增 4.5 决策记录与「决策可追溯」维护规则，grill-me 提示词要求写入否决方案；设计 03 新增 5 条决策记录；样例设计同步新增决策记录",
+        "result": true
+      },
+      {
+        "item": "回归与兼容",
+        "true_if": "./tools/check.sh 全绿，新增用例覆盖 ruled_out 与全局错误下的窄写入",
+        "false_if": "任一单测、3.7 兼容或安装包一致性失败",
+        "evidence": "./tools/check.sh：183 项单测 OK（PyYAML 用例跳过 1）、version 1.9.0 consistent、package consistent、--board Exit 0；Python 3.7 AST 守卫通过",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": "77559ca"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "79d94a9efb8bd1c656643f4d7f856b62af2bf0ca7224f10593a42fab1f3f852e",
+    "snapshot": "24ca2d274fe4e9b19aa333cd684530c2053a759b910ec867c2acbab5bd3d45c0"
+  }
+}

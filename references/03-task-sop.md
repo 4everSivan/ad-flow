@@ -55,7 +55,7 @@ AI Agent 或开发者无需人工猜测下一步该干什么，通过 `task/inde
 5. **验收完成定义 (DoD)**：
    - 执行自动化测试套件与纯度检测；
    - 比对 `acceptance.checks` 中的 `true_if / false_if`，收集 `evidence` 并置 `result: true`；
-   - 记录无害流水号 `run_id`；
+   - 记录无害流水号 `run_id`，随即以 `--card Txx --checkpoint FILE` 的同值 `evidence_run_id` 绑定当次实现快照；`--to completed --sync` 要求绑定为 match，实现变化后重新测试并记录新流水号；
    - 所有检查项全绿后保持当前状态，准备目标状态预检；不得以结构检查替代实测或人工验收。
 6. **人机对齐与代签**：
    - 运行 `scripts/adflow-verify --card Txx --receipt`，以节点回执呈报验收事实，在「需要你」中请求人工确认；

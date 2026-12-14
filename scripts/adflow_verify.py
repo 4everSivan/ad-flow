@@ -196,7 +196,8 @@ def execute(ctx, args):
             payload = ({key: data}, text + "\n" + issue_summary(ctx, ctx.focus), [])
         if args.edit:
             from adflow.ops import after_write, require_clean, update_card
-            require_clean(ctx)
+            # 交接与交还只写本卡，不因其他卡的错误丢失现场；领取和同步仍要求全局无阻断。
+            require_clean(ctx, args.card if args.checkpoint or args.unclaim else None)
             update_card(ctx, args)
             return after_write(ctx, args, {"updated": args.card}, "已更新 " + args.card)
         if args.record and not any(f["code"] in {"TRANSITION_CARD", "TRANSITION_STATE", "ID_DUPLICATE"}

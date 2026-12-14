@@ -47,7 +47,7 @@ C 卡承载缺陷修复、功能回调、参数或契约调整及重构，记录
 
 1. **建卡登记**：按计划生成卡片，填写目标和验收契约，在 `index.json.cards` 登记路径及同一状态；来自 todo 的事项同时删除原行。
 2. **预检与修复**：在授权范围内运行 `precheck.command`。若已修复，保存证据并跳过重复编码，仍执行后续核验；否则运行适用回调、修复并补针对性回归。
-3. **实测与确认**：逐项比对验收条件，记录命令、实际输出及 `local-YYYYMMDD-HH` 或纯数字 `run_id`。所有业务验收项满足后运行 `scripts/adflow-verify --card <卡号> --receipt`，以节点回执汇报并请求确认；人工明确确认后摘录真实 `user_quote` 与 `signoff`，不得用测试输出代替确认。
+3. **实测与确认**：逐项比对验收条件，记录命令、实际输出及 `local-YYYYMMDD-HH` 或纯数字 `run_id`，随即用 `--checkpoint` 的同值 `evidence_run_id` 绑定当前实现（见[写入与交接](../../README.md#5-写入与交接)）；`verified` 同步要求绑定为 match，合入后的 CHANGELOG 与设计回写不影响 `closed`。所有业务验收项满足后运行 `scripts/adflow-verify --card <卡号> --receipt`，以节点回执汇报并请求确认；人工明确确认后摘录真实 `user_quote` 与 `signoff`，不得用测试输出代替确认。
 4. **预检 `verified`**：保持当前卡片及索引状态，执行下列命令；Exit 0 后再同步两处状态为 `verified`，以节点回执复核。
 
 以下以 `C001` 为例，执行时使用当前真实卡号；命令均在项目根目录运行：
