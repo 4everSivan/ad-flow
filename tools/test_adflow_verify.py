@@ -838,6 +838,64 @@ class VerifyTests(unittest.TestCase):
                                *args], cwd=cwd or self.root, check=True, capture_output=True,
                               text=True).stdout
 
+    def closed_with_commit(self, commit, cid="C001"):
+        card = self.card(cid, status="closed")
+        card.update(sync={"commit": commit}, gate={"exit_code": 0})
+        self.save_card(card)
+        self.write("CHANGELOG.md", cid)
+
+    def test_shallow_clone_reports_commit_as_unverified(self):
+        # 真实浅克隆：HEAD 只保留证据提交，sync.commit 指向的父提交对象不可见。
+        self.git("init", "-q")
+        self.card("C001")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.closed_with_commit(base)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "evidence")
+        clone = Path(self.tmp.name) / "clone"
+        subprocess.run(["git", "clone", "-q", "--depth", "1",
+                        "file://" + str(self.root), str(clone)],
+                       check=True, capture_output=True)
+        self.assertEqual(self.git("rev-parse", "--is-shallow-repository", cwd=clone).strip(), "true")
+        self.root = clone
+        data = self.run_tool(expect=6)
+        codes = [f["code"] for f in data["findings"]]
+        self.assertIn("COMMIT_SHALLOW_UNVERIFIED", codes)
+        self.assertNotIn("COMMIT_NOT_ANCESTOR", codes)
+
+    def test_missing_commit_object_in_full_repo_is_hard(self):
+        self.git("init", "-q")
+        self.card("C001")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.closed_with_commit("0123456789abcdef0123456789abcdef01234567")
+        data = self.run_tool(expect=4)
+        codes = [f["code"] for f in data["findings"]]
+        self.assertIn("COMMIT_NOT_ANCESTOR", codes)
+        self.assertNotIn("COMMIT_SHALLOW_UNVERIFIED", codes)
+        message = [f["msg"] for f in data["findings"] if f["code"] == "COMMIT_NOT_ANCESTOR"][0]
+        self.assertIn("无法解析", message)
+
+    def test_existing_commit_outside_history_is_hard(self):
+        self.git("init", "-q")
+        self.card("C001")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        main = self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        self.git("checkout", "-q", "--orphan", "side")
+        self.git("commit", "-qm", "side")
+        side = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", main)
+        self.closed_with_commit(side)
+        data = self.run_tool(expect=4)
+        codes = [f["code"] for f in data["findings"]]
+        self.assertIn("COMMIT_NOT_ANCESTOR", codes)
+        self.assertNotIn("COMMIT_SHALLOW_UNVERIFIED", codes)
+        message = [f["msg"] for f in data["findings"] if f["code"] == "COMMIT_NOT_ANCESTOR"][0]
+        self.assertIn("非 HEAD 祖先", message)
+
     def test_next_id_sees_other_branches_worktrees_and_remotes(self):
         self.git("init", "-q")
         self.card("C001")

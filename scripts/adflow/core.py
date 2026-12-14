@@ -103,6 +103,7 @@ class Ctx:
         self._text_cache = {}
         self.original = {}  # 写入前按原始字节检查并发变化
         self._git = None            # None=未知, True/False
+        self._shallow = None        # None=未探测；浅克隆判定按上下文缓存
         self.proposed_id = None
         self.record_ids = set()
         self.paths = {}             # 卡号 -> 首个登记路径，供主题查询定位
@@ -180,19 +181,45 @@ class Ctx:
             return r.stdout
         return None
 
-    def is_ancestor(self, commit):
-        """commit 是否为 HEAD 祖先。True/False；无 git 返回 None。"""
-        if not self.git_ok():
-            return None
-        if not commit:
-            return False
+    def is_shallow(self):
+        """仓库是否为浅克隆（历史被截断）。首次探测后按上下文缓存。
+
+        使用 `git rev-parse --is-shallow-repository`（Git 2.15+）；命令不可用时保守
+        视为非浅克隆，维持原有硬阻断，不把环境异常误报成通过。
+        """
+        if self._shallow is None:
+            self._shallow = False
+            if self.git_ok():
+                try:
+                    r = subprocess.run(["git", "rev-parse", "--is-shallow-repository"],
+                                       cwd=self.root, stdout=subprocess.PIPE,
+                                       stderr=subprocess.DEVNULL, universal_newlines=True)
+                    self._shallow = r.returncode == 0 and r.stdout.strip() == "true"
+                except Exception:  # noqa: BLE001
+                    self._shallow = False
+        return self._shallow
+
+    def commit_state(self, commit):
+        """sync.commit 与 HEAD 的关系（调用前须已确认 git 可用）。
+
+        返回 ancestor / not_ancestor / shallow / unresolved：
+        - ancestor：提交为 HEAD 祖先；
+        - not_ancestor：提交存在但不是祖先（git 返回 1）；
+        - shallow：浅克隆缺少该对象，无法核验；
+        - unresolved：完整历史中对象缺失或无法解析。
+        仅当祖先判定返回非 0/1 时才探测浅克隆，正常仓库零额外 git 调用。
+        """
         try:
             r = subprocess.run(["git", "merge-base", "--is-ancestor", str(commit), "HEAD"],
                                cwd=self.root, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL)
-            return r.returncode == 0
         except Exception:  # noqa: BLE001
-            return None
+            return "unresolved"
+        if r.returncode == 0:
+            return "ancestor"
+        if r.returncode == 1:
+            return "not_ancestor"
+        return "shallow" if self.is_shallow() else "unresolved"
 
     # ---- findings ----
     def add(self, sev, code, card, path, msg, hint=None):

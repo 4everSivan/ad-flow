@@ -1,0 +1,89 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T08",
+  "title": "提交证据校验的浅克隆兼容",
+  "version": "v1.10.0",
+  "milestone": "M6",
+  "status": "in_progress",
+  "branch": "feat/T08-commit-evidence",
+  "depends_on": [],
+  "handoff": {},
+  "target": {
+    "module": "scripts/adflow（core/audit/catalog）",
+    "design_doc": "docs/devel/design/06-提交证据校验.md",
+    "design_topic": "CommitEvidence"
+  },
+  "goal": "在终态卡提交证据校验中区分浅克隆历史缺失与无效提交：浅克隆下提交对象不可见时降级为 COMMIT_SHALLOW_UNVERIFIED（WARN，Exit 6）并提示取回历史；完整历史中非祖先或对象缺失仍按 COMMIT_NOT_ANCESTOR（ERROR，Exit 4）硬阻断，伪造门禁不削弱。",
+  "precheck": {
+    "description": "检查诊断目录是否已注册 COMMIT_SHALLOW_UNVERIFIED",
+    "command": "scripts/adflow-verify --list-checks | grep -q COMMIT_SHALLOW_UNVERIFIED",
+    "expected": "退出码非 0（该诊断码尚未注册）",
+    "is_completed": false,
+    "evidence": "开工前 --list-checks 无 COMMIT_SHALLOW_UNVERIFIED；浅克隆复现为 COMMIT_NOT_ANCESTOR（Exit 4）"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "./tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T08-1",
+      "title": "祖先判定状态模型",
+      "capability": "交付 Ctx 级提交证据状态：ancestor / not_ancestor / shallow / unresolved；浅克隆探测按上下文缓存，正常仓库零新增 git 子进程，保持 Python 3.7+ 纯标准库",
+      "done": false
+    },
+    {
+      "id": "T08-2",
+      "title": "诊断码与审计分支",
+      "capability": "注册 COMMIT_SHALLOW_UNVERIFIED（WARN），浅克隆对象不可见时提示取回完整历史；非浅克隆对象缺失或非祖先继续 COMMIT_NOT_ANCESTOR（ERROR）",
+      "done": false
+    },
+    {
+      "id": "T08-3",
+      "title": "回归用例与文档同步",
+      "capability": "覆盖浅克隆、完整历史对象缺失、真实非祖先三类用例，同步诊断目录计数、审计清单、任务 SOP、SKILL 扩围政策与设计基线",
+      "done": false
+    }
+  ],
+  "acceptance": {
+    "result": null,
+    "run_id": "",
+    "user_quote": "",
+    "signoff": "",
+    "checks": [
+      {
+        "item": "语义区分与门禁边界",
+        "true_if": "浅克隆且提交对象不可见时仅报 COMMIT_SHALLOW_UNVERIFIED（WARN，Exit 6）；完整历史下真实非祖先或对象缺失仍报 COMMIT_NOT_ANCESTOR（ERROR，Exit 4），退出码语义与 --warn-only 不变",
+        "false_if": "浅克隆仍报 Exit 4，或完整历史下的无效/缺失提交被降级为非阻断",
+        "evidence": "",
+        "result": null
+      },
+      {
+        "item": "回归与兼容",
+        "true_if": "./tools/check.sh 全绿：新增用例覆盖三类场景，诊断目录计数同步，Python 3.7 AST 与标准库下限守卫通过",
+        "false_if": "任一单测、目录计数或 3.7 兼容检查失败",
+        "evidence": "",
+        "result": null
+      },
+      {
+        "item": "文档与契约同步",
+        "true_if": "设计 06 登记为 baseline，references/03、references/05、SKILL 扩围政策与 README 边界说明同步浅克隆语义",
+        "false_if": "文档仍把浅克隆误报描述为伪造，或诊断政策与实际严重级别不一致",
+        "evidence": "",
+        "result": null
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  }
+}

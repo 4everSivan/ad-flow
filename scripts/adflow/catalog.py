@@ -53,9 +53,13 @@ CHECKS = {
         "ERROR", "终态卡缺少 sync.commit",
         "补 sync.commit，填本次交付的真实提交 SHA（应为当前 HEAD 的祖先）。"),
     "COMMIT_NOT_ANCESTOR": (
-        "ERROR", "sync.commit 不是 HEAD 祖先",
-        "核对实现提交与当前分支：确认该提交属于本次交付且已进入当前历史；"
-        "未合入分支的提交不能作为终态证据。"),
+        "ERROR", "sync.commit 不是 HEAD 祖先或无法解析",
+        "核对实现提交与当前分支：确认该提交真实存在、属于本次交付且已进入当前历史；"
+        "未合入分支或不存在的提交不能作为终态证据。浅克隆先取回完整历史再重验。"),
+    "COMMIT_SHALLOW_UNVERIFIED": (
+        "WARN", "浅克隆缺少提交历史，无法核对 sync.commit 祖先",
+        "先取回完整历史（git fetch --unshallow，或 fetch 该提交）后重跑；"
+        "本项是环境受限的存疑证据，不能当作通过凭据。"),
     "COMMIT_SKIPPED_NO_GIT": (
         "WARN", "无 Git 环境，跳过 commit 祖先校验",
         "在目标项目的 Git 仓库内复核 sync.commit 与交付的关联；本项表示环境跳过，不是通过证据。"),

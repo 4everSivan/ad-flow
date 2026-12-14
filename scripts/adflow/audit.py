@@ -134,15 +134,21 @@ def check_state(ctx, card, cid, rel, track):
             ctx.hard("CHECK_RESULT_MISSING", cid, rel, "存在 result 未裁决的验收项（二值契约必须落 true/false）")
 
     if status in CLOSED:
-        # P8 commit 祖先
+        # P8 commit 祖先（浅克隆历史不可核验时降级为 WARN，见设计 06）
         commit = (card.get("sync", {}) or {}).get("commit")
-        anc = ctx.is_ancestor(commit)
-        if anc is None:
+        if not ctx.git_ok():
             ctx.soft("COMMIT_SKIPPED_NO_GIT", cid, rel, "无 git 环境，跳过 commit 祖先校验")
         elif not commit:
             ctx.hard("COMMIT_MISSING", cid, rel, "终态卡缺少 sync.commit")
-        elif not anc:
-            ctx.hard("COMMIT_NOT_ANCESTOR", cid, rel, "sync.commit 非 HEAD 祖先（疑伪造）: %s" % commit)
+        else:
+            state = ctx.commit_state(commit)
+            if state == "shallow":
+                ctx.soft("COMMIT_SHALLOW_UNVERIFIED", cid, rel,
+                         "浅克隆缺少提交对象，无法核对祖先（非伪造结论）: %s" % commit)
+            elif state != "ancestor":
+                reason = "无法解析为本地提交对象" if state == "unresolved" else "非 HEAD 祖先"
+                ctx.hard("COMMIT_NOT_ANCESTOR", cid, rel,
+                         "sync.commit %s（疑伪造）: %s" % (reason, commit))
         # P9 CHANGELOG 互链（软）
         if status == "closed":
             if not mentions(ctx.read_text("CHANGELOG.md"), cid):
