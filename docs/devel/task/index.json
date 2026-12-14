@@ -34,7 +34,7 @@
     },
     "M5": {
       "title": "校验器模块化重写与 Git 性能优化",
-      "status": "in_progress",
+      "status": "completed",
       "tasks": [
         "T06",
         "T07"
@@ -64,7 +64,7 @@
   },
   "tasks": {
     "T06": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "校验器拆分为 scripts/adflow 模块包",
       "version": "v1.10.0",
       "branch": "feat/T06-verifier-modularization",
@@ -74,7 +74,7 @@
       "depends_on": []
     },
     "T07": {
-      "status": "pending",
+      "status": "completed",
       "title": "优化 next_id 与 workspace 的 Git 子进程开销",
       "version": "v1.10.0",
       "branch": "feat/T06-verifier-modularization",

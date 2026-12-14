@@ -4,7 +4,7 @@
   "title": "校验器拆分为 scripts/adflow 模块包",
   "version": "v1.10.0",
   "milestone": "M5",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "feat/T06-verifier-modularization",
   "depends_on": [],
   "handoff": {},
@@ -51,8 +51,8 @@
   "acceptance": {
     "result": true,
     "run_id": "local-20261214-1155",
-    "user_quote": "",
-    "signoff": "",
+    "user_quote": "确认，然后合并到主分支，清理所有分支，提交并推送变更",
+    "signoff": "用户本人确认（AI代录）",
     "checks": [
       {
         "item": "架构纯度与边界",
@@ -71,12 +71,16 @@
     ]
   },
   "sync": {
-    "commit": ""
+    "commit": "148b9ab"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.9.0",
-    "ran_at": "",
-    "exit_code": null
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "c03533ed8ab0bf18efa340b2b4417780aee256e2876301d3a609e924e5d743e1",
+    "snapshot": "868fb1f4698014fde61b5cb426589b4f1c41f2279deed7899092805193059baf"
   }
 }
