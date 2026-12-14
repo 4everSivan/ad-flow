@@ -1,0 +1,82 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T06",
+  "title": "校验器拆分为 scripts/adflow 模块包",
+  "version": "v1.10.0",
+  "milestone": "M5",
+  "status": "in_progress",
+  "branch": "feat/T06-verifier-modularization",
+  "depends_on": [],
+  "handoff": {},
+  "target": {
+    "module": "scripts/adflow",
+    "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+    "design_topic": "VerifierModularization"
+  },
+  "goal": "将 2,929 行单文件 scripts/adflow_verify.py 重构为薄入口脚本 + 纯标准库 scripts/adflow/ 模块包（core/catalog/audit/query/views/ops/scaffold），同步 workflow.yaml、tools/check_package.py 与 tools/bump_version.py 契约，保持全部 CLI 行为、退出码与回归测试 100% 兼容。",
+  "precheck": {
+    "description": "检查 scripts/adflow/ 包目录是否已存在",
+    "command": "test -d scripts/adflow",
+    "expected": "退出码非 0（尚未拆分）",
+    "is_completed": false,
+    "evidence": "开工前 scripts/adflow 不存在，原 scripts/adflow_verify.py 为 2,929 行单文件"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "./tools/check.sh",
+      "scripts/adflow-verify --json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T06-1",
+      "title": "拆出 scripts/adflow/ 核心与业务子模块",
+      "capability": "建立 scripts/adflow/{__init__,core,catalog,audit,query,views,ops,scaffold}.py，无循环依赖，纯 Python 3.7+ 标准库",
+      "done": true
+    },
+    {
+      "id": "T06-2",
+      "title": "瘦身 scripts/adflow_verify.py 为薄入口与兼容导出层",
+      "capability": "adflow_verify.py 保留 CLI 入口、按命令懒加载分发及对外兼容符号（VERSION/CHECKS/BASE_FILES/TOOL_FILES 等）",
+      "done": true
+    },
+    {
+      "id": "T06-3",
+      "title": "同步安装契约、版本检查与回归测试",
+      "capability": "同步 workflow.yaml、tools/check_package.py、tools/bump_version.py、tools/test_python_compat.py 与工具文件清单，确保 ./tools/check.sh 全绿",
+      "done": true
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261214-1155",
+    "user_quote": "",
+    "signoff": "",
+    "checks": [
+      {
+        "item": "架构纯度与边界",
+        "true_if": "scripts/adflow_verify.py 小于 260 行，scripts/adflow/ 下 8 个模块职责清晰、无循环依赖且全部兼容 Python 3.7+",
+        "false_if": "入口文件仍臃肿或存在循环导入/3.7 不兼容语法",
+        "evidence": "scripts/adflow_verify.py 为 240 行；scripts/adflow/ 下 8 个模块通过 tools/test_python_compat.py（全包 Python 3.7 AST + 标准库兼容扫描）",
+        "result": true
+      },
+      {
+        "item": "契约与全量回归通过",
+        "true_if": "./tools/check.sh 全部单元测试、版本一致性、包映射校验与语法检查全部 Exit 0",
+        "false_if": "任一单测或维护校验失败",
+        "evidence": "./tools/check.sh Exit 0：176 项单测 OK、version 1.9.0 consistent、package consistent、sh -n 通过、--board Exit 0",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  }
+}

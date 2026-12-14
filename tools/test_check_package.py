@@ -80,7 +80,7 @@ class PackageBaselineTests(unittest.TestCase):
         self.assertEqual(upgrade["U4_SYNC_CARD_TEMPLATES"]["retire_legacy"],
                          blocks["upgrade-retire"])
         self.assertEqual(len(blocks["install-readmes"]), 10)
-        self.assertEqual(len(blocks["install-hubs"]), 15)
+        self.assertEqual(len(blocks["install-hubs"]), 23)
         self.assertEqual(len(blocks["required-files"]), 24)
 
     def test_install_graph_is_24_plus_2(self):
@@ -89,8 +89,8 @@ class PackageBaselineTests(unittest.TestCase):
         self.assertEqual(problems, [])
         entries = check_package.install_entries(blocks)
         verifier = set(blocks["verifier-files"])
-        self.assertEqual(len(entries), 26)
-        self.assertEqual(len([e for e in entries if e["dest"] in verifier]), 2)
+        self.assertEqual(len(entries), 34)
+        self.assertEqual(len([e for e in entries if e["dest"] in verifier]), 10)
         self.assertEqual(len([e for e in entries if e["dest"] not in verifier]), 24)
 
 
@@ -287,7 +287,7 @@ class InstalledEntryTests(unittest.TestCase):
         project = Path(tmp.name) / "project"
         project.mkdir()
         written = render_install(project, entries)
-        self.assertEqual(len(written), 26)
+        self.assertEqual(len(written), 34)
         self.assertEqual(len([p for p in written if p.startswith("docs/")]), 22)
         for rel in ("AGENTS.md", "CHANGELOG.md"):
             self.assertIn(rel, written)

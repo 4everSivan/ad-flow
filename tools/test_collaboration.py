@@ -260,14 +260,15 @@ class CollaborationTests(fixture.ScaffoldFixture):
         p = self.run_json(*options)["scaffold"]
         with av.writer(self.root):
             self.apply(options, p["plan_id"], expect=4)
-        original = av.put_file
+        from adflow import ops as av_ops
+        original = av_ops.put_file
 
         def interrupt(path, data, before):
             if path.name == "index.json":
                 raise KeyboardInterrupt
             original(path, data, before)
 
-        with patch.object(av, "put_file", interrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(av_ops, "put_file", interrupt), self.assertRaises(KeyboardInterrupt):
             av.main([str(self.root), "--scaffold", "new-card", "--apply", p["plan_id"], *options])
         key = av.digest(self.read(av.JOURNAL))
         self.cli("--recover", "wrong", expect=4)
