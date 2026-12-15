@@ -1,7 +1,7 @@
 {
   "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
-  "id": "C007",
-  "title": "人工确认关联验收轮次",
+  "id": "C006",
+  "title": "建卡计划统一设计路径判定",
   "version": "v1.10.0",
   "type": "BugFix",
   "status": "closed",
@@ -11,7 +11,7 @@
     "tested": {
       "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
       "run_id": "local-20261215-150107",
-      "checks": "d68a888791bed3688a1e5d4597b1b431ebb6cbf2ccbd53387a6bfa9e7f9253c4",
+      "checks": "43aded5db04247ff219440acdcc09f720c2a2e742d4fab5e1ee439b72a579098",
       "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
     },
     "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
@@ -28,21 +28,21 @@
     "retired_run_ids": [
       "local-20261215-140354"
     ],
-    "accepted": "be666267eb1c591ebbb99fab6b9a9096b0fac7fe89efd2fc8f17d4dd72f26d18"
+    "accepted": "6ecd1879b8bd1f293a1c6f23e81be77bf7d31a93553b5b68a4ac4169b26a3d79"
   },
   "target": {
     "module": "研发协作与交接",
-    "component": "人工确认",
+    "component": "A6 设计挂接",
     "design_doc": "docs/devel/design/03-研发协作与交接.md",
     "design_topic": "AgentWorkflow"
   },
-  "why": "C 卡验收后实现改变并换绑新流水，旧 user_quote 与 signoff 未变即可再次同步 verified 并关闭。工具无法区分本轮新确认与沿用旧确认。",
+  "why": "设计登记为 draft、正文为 baseline 时，规范路径判为未批准，同一文件加 ./ 或经 .. 改写、或登记本身带 ./ 时判为 unknown 且可执行，未决设计可进入建卡。",
   "precheck": {
-    "description": "C 卡验收后改实现、换绑新流水并保留旧确认，再同步 verified 与 closed",
-    "command": "cd tools && python3 -m unittest test_evidence_integrity.SignoffRoundTests",
+    "description": "同一设计文件以规范路径、./ 前缀、.. 改写和登记别名分别生成计划",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_design_path_identity",
     "expected": "修复前专项断言失败，修复后全部通过。",
     "is_completed": false,
-    "evidence": "9227561 加工作区上沿用旧确认的 verified 与 closed 同步均 Exit 0（repro/before.jsonl）。"
+    "evidence": "9227561 加工作区上三种等价写法均 executable=true、baseline=unknown（repro/before.jsonl）。"
   },
   "callback": {
     "before": [],
@@ -53,10 +53,10 @@
   },
   "changes": [
     {
-      "scope": "人工确认记录",
-      "before": "验收同步只检查原话与签署人非空。",
-      "after": "新增 signoff_run_id 记录人工确认对应的实测流水；每次验收同步要求它等于当前绑定流水，换绑后须重新记录。",
-      "impact": "C 卡 verified、T 卡 completed 同步及收口基准。"
+      "scope": "A6 设计挂接",
+      "before": "状态查询按原始字符串匹配登记，计划写入原始路径。",
+      "after": "文件检查、登记匹配、计划与落盘统一使用项目内规范相对路径。",
+      "impact": "单卡、批量与自动查找的建卡计划。"
     }
   ],
   "design": {
@@ -64,8 +64,8 @@
     "topic": "AgentWorkflow",
     "modified": true,
     "rule_diff": {
-      "before": "验收同步只检查原话与签署人非空。",
-      "after": "新增 signoff_run_id 记录人工确认对应的实测流水；每次验收同步要求它等于当前绑定流水，换绑后须重新记录。"
+      "before": "状态查询按原始字符串匹配登记，计划写入原始路径。",
+      "after": "文件检查、登记匹配、计划与落盘统一使用项目内规范相对路径。"
     }
   },
   "verification": {
@@ -75,17 +75,17 @@
     "signoff": "4everSivan (AI代签)",
     "checks": [
       {
-        "item": "换轮须新确认",
-        "true_if": "换绑新流水后 signoff_run_id 未更新时，C verified 与 T completed 同步 Exit 4 并列出缺口，关闭同样被阻断。",
-        "false_if": "未记录本轮确认仍可同步或关闭。",
-        "evidence": "SignoffRoundTests：降序实现换绑流水 124 后沿用 signoff_run_id=123，verified 同步 Exit 4 列出缺口，closed 亦被收口基准阻断；记录 124（原话不变）后 verified/closed 成功。驳回返工同理。",
+        "item": "等价路径一致",
+        "true_if": "规范路径、./ 前缀、.. 改写与登记别名在显式、自动和批量计划中给出相同 baseline 与可执行结论，登记与正文冲突一律拒绝，卡片写入规范路径。",
+        "false_if": "任一写法把冲突设计判为可执行，或卡片写入非规范路径。",
+        "evidence": "test_design_path_identity：登记 draft、正文 baseline 时，规范、./、..、大小写别名（本机 APFS）与登记别名在显式、自动、批量计划中均不可执行且判 unapproved；被拒批量落盘不写文件。",
         "result": true
       },
       {
-        "item": "合法确认通过",
-        "true_if": "记录与当前绑定流水一致的 signoff_run_id 后同步成功，原话可与上一轮相同；原样重试、收口文档回写与驳回后 SIGNOFF_STALE 保持原有行为。",
-        "false_if": "合法新确认或原样重试被拒，或驳回规则被削弱。",
-        "evidence": "原样重试可同步且收口基准不变；改证据不换流水判 stale；T 卡等价场景见 test_sync_checks_gate_and_input；回执显示确认流水。",
+        "item": "边界保留",
+        "true_if": "合法基线、缺锚标、README、多候选与旧项目 unknown 的结论不变，被拒计划不改卡片、总账、里程碑与待办。",
+        "false_if": "改变合法计划结论，或拒绝时写入文件。",
+        "evidence": "合法基线以 ./ 输入可执行并写入规范路径；缺锚标、README 与旧项目 unknown 结论不变（test_priority_and_ambiguity 同时通过）。",
         "result": true
       }
     ],
@@ -96,7 +96,7 @@
     "design_pinned": true,
     "changelog": true,
     "commit": "f8e824a",
-    "tag": ""
+    "tag": "v1.10.0"
   },
   "gate": {
     "tool": "adflow-verify",
@@ -107,7 +107,7 @@
     "target_status": "closed",
     "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
     "signed_rejection_count": 0,
-    "input_digest": "ec9d6c87db4c7d1a63fcc6cb0076e9749e805f75821ae2a45a478680a8c24b8d",
+    "input_digest": "a25c0c79511d5f1cb8194f708f9026d1f6e418af2b676d668fc205225ac0fa70",
     "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
   }
 }

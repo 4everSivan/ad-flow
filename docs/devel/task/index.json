@@ -76,115 +76,20 @@
     },
     "AgentWorkflow": {
       "design_doc": "docs/devel/design/03-研发协作与交接.md",
-      "tasks": [
-        "T09",
-        "T10"
-      ]
+      "tasks": []
     },
     "VerifierModularization": {
       "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
-      "tasks": [
-        "T06",
-        "T07"
-      ]
+      "tasks": []
     },
     "CommitEvidence": {
       "design_doc": "docs/devel/design/06-提交证据校验.md",
-      "tasks": [
-        "T08"
-      ]
+      "tasks": []
     },
     "VersionUpdateCheck": {
       "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
-      "tasks": [
-        "T11",
-        "T12",
-        "T13"
-      ]
+      "tasks": []
     }
   },
-  "tasks": {
-    "T06": {
-      "status": "completed",
-      "title": "校验器拆分为 scripts/adflow 模块包",
-      "version": "v1.10.0",
-      "branch": "feat/T06-verifier-modularization",
-      "file": "docs/devel/task/T06.json",
-      "topic": "VerifierModularization",
-      "milestone": "M5",
-      "depends_on": []
-    },
-    "T07": {
-      "status": "completed",
-      "title": "优化 next_id 与 workspace 的 Git 子进程开销",
-      "version": "v1.10.0",
-      "branch": "feat/T06-verifier-modularization",
-      "file": "docs/devel/task/T07.json",
-      "topic": "VerifierModularization",
-      "milestone": "M5",
-      "depends_on": [
-        "T06"
-      ]
-    },
-    "T08": {
-      "status": "completed",
-      "title": "提交证据校验的浅克隆兼容",
-      "version": "v1.10.0",
-      "branch": "feat/T08-commit-evidence",
-      "file": "docs/devel/task/T08.json",
-      "topic": "CommitEvidence",
-      "milestone": "M6",
-      "depends_on": []
-    },
-    "T09": {
-      "status": "completed",
-      "title": "交接证据判定与恢复视图修正",
-      "version": "v1.10.0",
-      "branch": "feat/T09-handoff-evidence",
-      "file": "docs/devel/task/T09.json",
-      "topic": "AgentWorkflow",
-      "milestone": "M7",
-      "depends_on": []
-    },
-    "T10": {
-      "status": "completed",
-      "title": "交接排除记录与决策留存",
-      "version": "v1.10.0",
-      "branch": "feat/T09-handoff-evidence",
-      "file": "docs/devel/task/T10.json",
-      "topic": "AgentWorkflow",
-      "milestone": "M7",
-      "depends_on": []
-    },
-    "T11": {
-      "status": "completed",
-      "title": "稳定版检查、跨项目缓存与更新提示",
-      "version": "v1.10.0",
-      "branch": "codex/version-update-clean",
-      "file": "docs/devel/task/T11.json",
-      "topic": "VersionUpdateCheck",
-      "milestone": "M8",
-      "depends_on": []
-    },
-    "T12": {
-      "status": "completed",
-      "title": "确认后按指定版本保留式升级",
-      "version": "v1.10.0",
-      "branch": "codex/version-update-clean",
-      "file": "docs/devel/task/T12.json",
-      "topic": "VersionUpdateCheck",
-      "milestone": "M8",
-      "depends_on": []
-    },
-    "T13": {
-      "status": "completed",
-      "title": "可再生缓存清理与受保护目录两阶段确认",
-      "version": "v1.10.0",
-      "branch": "codex/version-update-clean",
-      "file": "docs/devel/task/T13.json",
-      "topic": "VersionUpdateCheck",
-      "milestone": "M8",
-      "depends_on": []
-    }
-  }
+  "tasks": {}
 }

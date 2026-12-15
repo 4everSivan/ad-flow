@@ -96,7 +96,7 @@
     "design_pinned": true,
     "changelog": true,
     "commit": "f8e824a",
-    "tag": ""
+    "tag": "v1.10.0"
   },
   "gate": {
     "tool": "adflow-verify",

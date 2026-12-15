@@ -1,0 +1,226 @@
+{
+  "$schema": "adflow-archive-batch-v1",
+  "release": "v1.10.0",
+  "archived_at": "2026-12-15",
+  "cards": {
+    "C001": {
+      "status": "closed",
+      "title": "恢复 Hotfix 补卡领取与实测绑定",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C001.json",
+      "topic": "AgentWorkflow"
+    },
+    "C002": {
+      "status": "closed",
+      "title": "区分 C 卡收口文档与验收后实现变更",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C002.json",
+      "topic": "AgentWorkflow"
+    },
+    "C003": {
+      "status": "closed",
+      "title": "防止旧实测流水覆盖已变化的验收条件",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C003.json",
+      "topic": "AgentWorkflow"
+    },
+    "C004": {
+      "status": "closed",
+      "title": "中断恢复须重验原操作前提",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C004.json",
+      "topic": "AgentWorkflow"
+    },
+    "C005": {
+      "status": "closed",
+      "title": "交付提交须包含实测实现",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C005.json",
+      "topic": "CommitEvidence"
+    },
+    "C006": {
+      "status": "closed",
+      "title": "建卡计划统一设计路径判定",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C006.json",
+      "topic": "AgentWorkflow"
+    },
+    "C007": {
+      "status": "closed",
+      "title": "人工确认关联验收轮次",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C007.json",
+      "topic": "AgentWorkflow"
+    },
+    "C008": {
+      "status": "closed",
+      "title": "并存 Hotfix 逐张补票",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C008.json",
+      "topic": "AgentWorkflow"
+    },
+    "C009": {
+      "status": "closed",
+      "title": "安装完整性校验与只读命令免写字节码",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C009.json",
+      "topic": "VerifierModularization"
+    },
+    "C010": {
+      "status": "closed",
+      "title": "四位卡号与非法卡片身份的一致识别",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C010.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C011": {
+      "status": "closed",
+      "title": "主题查询基准校验读量与命中",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/archive/v1.10.0/change/C011.json",
+      "topic": "ArchiveCardQuery"
+    }
+  },
+  "tasks": {
+    "T06": {
+      "status": "completed",
+      "title": "校验器拆分为 scripts/adflow 模块包",
+      "version": "v1.10.0",
+      "branch": "feat/T06-verifier-modularization",
+      "file": "docs/archive/v1.10.0/task/T06.json",
+      "topic": "VerifierModularization",
+      "milestone": "M5",
+      "depends_on": []
+    },
+    "T07": {
+      "status": "completed",
+      "title": "优化 next_id 与 workspace 的 Git 子进程开销",
+      "version": "v1.10.0",
+      "branch": "feat/T06-verifier-modularization",
+      "file": "docs/archive/v1.10.0/task/T07.json",
+      "topic": "VerifierModularization",
+      "milestone": "M5",
+      "depends_on": [
+        "T06"
+      ]
+    },
+    "T08": {
+      "status": "completed",
+      "title": "提交证据校验的浅克隆兼容",
+      "version": "v1.10.0",
+      "branch": "feat/T08-commit-evidence",
+      "file": "docs/archive/v1.10.0/task/T08.json",
+      "topic": "CommitEvidence",
+      "milestone": "M6",
+      "depends_on": []
+    },
+    "T09": {
+      "status": "completed",
+      "title": "交接证据判定与恢复视图修正",
+      "version": "v1.10.0",
+      "branch": "feat/T09-handoff-evidence",
+      "file": "docs/archive/v1.10.0/task/T09.json",
+      "topic": "AgentWorkflow",
+      "milestone": "M7",
+      "depends_on": []
+    },
+    "T10": {
+      "status": "completed",
+      "title": "交接排除记录与决策留存",
+      "version": "v1.10.0",
+      "branch": "feat/T09-handoff-evidence",
+      "file": "docs/archive/v1.10.0/task/T10.json",
+      "topic": "AgentWorkflow",
+      "milestone": "M7",
+      "depends_on": []
+    },
+    "T11": {
+      "status": "completed",
+      "title": "稳定版检查、跨项目缓存与更新提示",
+      "version": "v1.10.0",
+      "branch": "codex/version-update-clean",
+      "file": "docs/archive/v1.10.0/task/T11.json",
+      "topic": "VersionUpdateCheck",
+      "milestone": "M8",
+      "depends_on": []
+    },
+    "T12": {
+      "status": "completed",
+      "title": "确认后按指定版本保留式升级",
+      "version": "v1.10.0",
+      "branch": "codex/version-update-clean",
+      "file": "docs/archive/v1.10.0/task/T12.json",
+      "topic": "VersionUpdateCheck",
+      "milestone": "M8",
+      "depends_on": []
+    },
+    "T13": {
+      "status": "completed",
+      "title": "可再生缓存清理与受保护目录两阶段确认",
+      "version": "v1.10.0",
+      "branch": "codex/version-update-clean",
+      "file": "docs/archive/v1.10.0/task/T13.json",
+      "topic": "VersionUpdateCheck",
+      "milestone": "M8",
+      "depends_on": []
+    }
+  },
+  "topics": {
+    "AgentWorkflow": {
+      "changes": [
+        "C001",
+        "C002",
+        "C003",
+        "C004",
+        "C006",
+        "C007",
+        "C008"
+      ],
+      "tasks": [
+        "T09",
+        "T10"
+      ]
+    },
+    "CommitEvidence": {
+      "changes": [
+        "C005"
+      ],
+      "tasks": [
+        "T08"
+      ]
+    },
+    "VerifierModularization": {
+      "changes": [
+        "C009"
+      ],
+      "tasks": [
+        "T06",
+        "T07"
+      ]
+    },
+    "ArchiveCardQuery": {
+      "changes": [
+        "C010",
+        "C011"
+      ]
+    },
+    "VersionUpdateCheck": {
+      "tasks": [
+        "T11",
+        "T12",
+        "T13"
+      ]
+    }
+  }
+}

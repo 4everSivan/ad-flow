@@ -2,7 +2,7 @@
 
 面向 AI Agent 与开发者的文档驱动开发治理技能包：在目标项目中落地现行设计基线、双轨卡片（变更卡 / 任务卡）、JSON 路由总账与纯标准库校验器 `scripts/adflow-verify`。
 
-当前治理规范版本：[**1.9.0**](https://github.com/4everSivan/ad-flow/releases/tag/v1.9.0) · [更新日志](CHANGELOG.md)
+当前治理规范版本：[**1.10.0**](https://github.com/4everSivan/ad-flow/releases/tag/v1.10.0) · [更新日志](CHANGELOG.md)
 
 **使用方式**：首次在目标项目调用一次完成初始化；日常直接用自然语言提需求；需要同步新版规范时再调用升级。安装进项目的规则、模板和校验器都是独立文件，不会随本仓库后台变动。
 
@@ -62,9 +62,9 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 | 目标项目当前状态 | 执行行为 |
 |---|---|
 | 无 ad-flow 标签且无版本记录 | 勘察资产后进入首次初始化 |
-| 低于 1.9.0，或已有无版本号的旧标签 | 备份快照后升级受管规范与校验器（U1–U6） |
-| 等于 1.9.0 | 先只读核对完整性；带 `--upgrade` 或 `--force` 时才刷新受管规范 |
-| 高于 1.9.0 | 拒绝降级（即使带 `--force`） |
+| 低于 1.10.0，或已有无版本号的旧标签 | 备份快照后升级受管规范与校验器（U1–U6） |
+| 等于 1.10.0 | 先只读核对完整性；带 `--upgrade` 或 `--force` 时才刷新受管规范 |
+| 高于 1.10.0 | 拒绝降级（即使带 `--force`） |
 | 版本来源冲突或格式无效 | 报错停止，不做写入 |
 
 安装新版校验器后，普通复核每 24 小时查询一次 GitHub 稳定版，同一用户的项目共用缓存。超时或限流也冷却 24 小时，检查结果不改变门禁退出码。离线环境可设 `ADFLOW_NO_UPDATE_CHECK=1`。Agent 可用 `--check-update --json` 查询，必要时加 `--force` 重试。返回 `error` 表示本次未能确认最新版本。
@@ -126,7 +126,7 @@ flowchart TD
 
 ```text
 <目标项目根目录>/
-├── AGENTS.md                         # [1/24] 项目规则，含 <!-- @ad-flow: initialized v1.9.0 -->
+├── AGENTS.md                         # [1/24] 项目规则，含 <!-- @ad-flow: initialized v1.10.0 -->
 ├── CHANGELOG.md                      # [2/24] 版本日志
 ├── .gitignore                        # 自动确保忽略 /_adflow_backup/
 ├── local/                            # 本地打包与运行隔离区（dist/build/data/logs/deploy_report.md）

@@ -96,7 +96,7 @@
   },
   "gate": {
     "tool": "adflow-verify",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "ran_at": "",
     "exit_code": null
   }
