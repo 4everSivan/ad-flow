@@ -1,6 +1,127 @@
 {
   "$schema": "https://ad-flow.org/schemas/change-index.v1.json",
-  "updated_at": "2026-11-17",
-  "topics": {},
-  "cards": {}
+  "updated_at": "2026-12-15",
+  "topics": {
+    "AgentWorkflow": {
+      "design_doc": "docs/devel/design/03-研发协作与交接.md",
+      "changes": [
+        "C001",
+        "C002",
+        "C003",
+        "C004",
+        "C006",
+        "C007",
+        "C008"
+      ]
+    },
+    "CommitEvidence": {
+      "design_doc": "docs/devel/design/06-提交证据校验.md",
+      "changes": [
+        "C005"
+      ]
+    },
+    "VerifierModularization": {
+      "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+      "changes": [
+        "C009"
+      ]
+    },
+    "ArchiveCardQuery": {
+      "design_doc": "docs/devel/design/01-归档与卡片查询.md",
+      "changes": [
+        "C010",
+        "C011"
+      ]
+    }
+  },
+  "cards": {
+    "C001": {
+      "status": "verified",
+      "title": "恢复 Hotfix 补卡领取与实测绑定",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C001.json",
+      "topic": "AgentWorkflow"
+    },
+    "C002": {
+      "status": "verified",
+      "title": "区分 C 卡收口文档与验收后实现变更",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C002.json",
+      "topic": "AgentWorkflow"
+    },
+    "C003": {
+      "status": "verified",
+      "title": "防止旧实测流水覆盖已变化的验收条件",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C003.json",
+      "topic": "AgentWorkflow"
+    },
+    "C004": {
+      "status": "verified",
+      "title": "中断恢复须重验原操作前提",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C004.json",
+      "topic": "AgentWorkflow"
+    },
+    "C005": {
+      "status": "verified",
+      "title": "交付提交须包含实测实现",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C005.json",
+      "topic": "CommitEvidence"
+    },
+    "C006": {
+      "status": "verified",
+      "title": "建卡计划统一设计路径判定",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C006.json",
+      "topic": "AgentWorkflow"
+    },
+    "C007": {
+      "status": "verified",
+      "title": "人工确认关联验收轮次",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C007.json",
+      "topic": "AgentWorkflow"
+    },
+    "C008": {
+      "status": "verified",
+      "title": "并存 Hotfix 逐张补票",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C008.json",
+      "topic": "AgentWorkflow"
+    },
+    "C009": {
+      "status": "verified",
+      "title": "安装完整性校验与只读命令免写字节码",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C009.json",
+      "topic": "VerifierModularization"
+    },
+    "C010": {
+      "status": "verified",
+      "title": "四位卡号与非法卡片身份的一致识别",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C010.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C011": {
+      "status": "verified",
+      "title": "主题查询基准校验读量与命中",
+      "version": "v1.10.0",
+      "branch": "codex/handoff-evidence-and-context",
+      "file": "docs/devel/change/C011.json",
+      "topic": "ArchiveCardQuery"
+    }
+  }
 }

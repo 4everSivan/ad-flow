@@ -3,7 +3,6 @@
 """A6 只读建卡计划与受管写入：--scaffold new-card --plan/--apply/--batch。"""
 import argparse
 import copy
-from datetime import date
 import json
 from pathlib import Path
 import re
@@ -12,8 +11,8 @@ from . import VERSION
 from .audit import audit, collect_cards
 from .catalog import summarize
 from .core import (
-    Ctx, STANDARD_FILES, TOPIC_NAME_RE, TOPIC_RE,
-    digest, encoded, is_readme, ledger_cards, ledger_rel, norm_version,
+    STANDARD_FILES, TOPIC_NAME_RE, TOPIC_RE,
+    digest, disk_rel, encoded, is_readme, ledger_cards, ledger_rel, norm_version,
 )
 from .ops import destinations, file_hash, require_clean, write_group
 from .query import next_id
@@ -27,13 +26,15 @@ SCAFFOLD_REQUIRED = (("design_topic", "设计主题"), ("title", "标题"),
 
 
 def design_status(ctx, doc):
+    """doc 为项目内规范相对路径；登记的 file 先按同一规则归一化再匹配，写法不同不改变判定。"""
     hub = ctx.load_json("docs/devel/index.json") or {}
     states = set()
     subsystems = hub.get("subsystems")
     for sub in subsystems if isinstance(subsystems, list) else []:
         if isinstance(sub, dict) and sub.get("name") == "design" and isinstance(sub.get("designs"), list):
             for row in sub["designs"]:
-                if isinstance(row, dict) and row.get("file") == doc and row.get("status"):
+                if (isinstance(row, dict) and row.get("status")
+                        and disk_rel(ctx, ledger_rel(ctx, row.get("file"))) == doc):
                     states.add(str(row["status"]).strip().lower())
     for line in (ctx.read_text(doc) or "").splitlines()[:8]:
         match = re.search(r"\bstatus\**\s*[:：]\s*\**\s*([a-z]+)", line, re.I)
@@ -65,21 +66,22 @@ def todo_match(ctx, text, track, missing):
 
 
 def scaffold_design_issue(ctx, doc, topic):
+    """返回 (规范相对路径, 问题)。检查、登记匹配、计划与落盘统一使用规范路径。"""
     if is_readme(doc):
-        return "README 不能作为设计正文"
-    if not ctx.exists(doc):
-        return "文件不存在"
-    rel = ledger_rel(ctx, doc)
+        return None, "README 不能作为设计正文"
+    rel = disk_rel(ctx, ledger_rel(ctx, doc))
     if rel is None:
-        return "须使用 docs/devel/design/ 下的 Markdown 正文相对路径"
+        return None, "须使用 docs/devel/design/ 下的 Markdown 正文相对路径"
+    if not ctx.exists(rel):
+        return None, "文件不存在"
     path = Path(rel)
     if is_readme(path):
-        return "README 不能作为设计正文"
+        return None, "README 不能作为设计正文"
     if path.parts[:3] != ("docs", "devel", "design") or path.suffix.lower() != ".md":
-        return "须使用 docs/devel/design/ 下的 Markdown 正文相对路径"
+        return None, "须使用 docs/devel/design/ 下的 Markdown 正文相对路径"
     if topic not in ctx.topics_in(rel):
-        return "缺少 @%s 锚标" % topic
-    return None
+        return None, "缺少 @%s 锚标" % topic
+    return rel, None
 
 
 def scaffold_plan(ctx, args, allocation=None):
@@ -107,14 +109,16 @@ def scaffold_plan(ctx, args, allocation=None):
     design_doc, anchor_ok = args.design_doc, None
     if args.design_topic:
         if design_doc:
-            issue = scaffold_design_issue(ctx, design_doc, args.design_topic)
+            rel, issue = scaffold_design_issue(ctx, design_doc, args.design_topic)
             anchor_ok = issue is None
             if issue:
                 missing.append("design_doc（%s）" % issue)
+            else:
+                design_doc = rel
         else:
             for path in sorted((ctx.root / "docs/devel/design").glob("*.md")):
-                rel = str(path.relative_to(ctx.root))
-                if scaffold_design_issue(ctx, rel, args.design_topic) is None:
+                rel, issue = scaffold_design_issue(ctx, str(path.relative_to(ctx.root)), args.design_topic)
+                if issue is None and rel not in [c["doc"] for c in candidates]:
                     candidates.append({"doc": rel, "status": design_status(ctx, rel)})
             approved = [c for c in candidates if c["status"] == "baseline"]
             choices = approved or [c for c in candidates if c["status"] == "unknown"]
@@ -226,9 +230,11 @@ def scaffold_plan(ctx, args, allocation=None):
 
 
 def plan_inputs(args):
-    if not args.batch:
+    items = getattr(args, "batch_items", None)
+    if items is None and not args.batch:
         return [args]
-    items = json.loads(Path(args.batch).read_text(encoding="utf-8"))
+    if items is None:
+        items = json.loads(Path(args.batch).read_text(encoding="utf-8"))
     if not isinstance(items, list) or not items:
         raise ValueError("批量输入须为非空 JSON 数组")
     inputs = []
@@ -267,9 +273,10 @@ def prepare_scaffolds(ctx, args):
             claimed.add(key)
         plans.append(plan)
         descriptions.append(description)
+    batch = args.batch or getattr(args, "batch_items", None) is not None
     summary = ({"cards": plans, "executable": all(p["executable"] for p in plans)}
-               if args.batch else plans[0])
-    if args.batch:
+               if batch else plans[0])
+    if batch:
         descriptions.append("批次可执行 " + ("是" if summary["executable"] else "否"))
     sources = {rel: file_hash(data) for rel, data in ctx.original.items()
                if rel.startswith("docs/devel/") or rel.startswith("docs/standards/")}
@@ -277,7 +284,7 @@ def prepare_scaffolds(ctx, args):
                                  ctx.git_out("symbolic-ref", "-q", "HEAD"), sources, plans])
     summary["gate_exit"] = summarize(ctx)[2]
     if args.apply:
-        require_clean(ctx)
+        require_clean(ctx, creating=True)
         if args.apply != summary["plan_id"] or not summary["executable"]:
             raise ValueError("预览不存在、输入已变或计划不可执行，请重新生成计划")
         write_group(ctx, scaffold_updates(ctx, plans))
@@ -303,7 +310,7 @@ def scaffold_updates(ctx, plans):
             ledgers[rel] = copy.deepcopy(ctx.load_json(rel))
         idx = ledgers[rel]
         idx[register["collection"]].update(register["entry"])
-        idx["updated_at"] = date.today().isoformat()
+        idx["updated_at"] = ctx.today
         topic = plan["topics"]
         info = idx.setdefault("topics", {}).setdefault(topic["topic"], {})
         if not isinstance(info, dict) or info.get("design_doc", plan["design"]["doc"]) != plan["design"]["doc"]:
@@ -331,15 +338,15 @@ def scaffold_updates(ctx, plans):
     for rel, numbers in removals.items():
         lines = ctx.read_text(rel).splitlines(keepends=True)
         updates[rel] = "".join(line for i, line in enumerate(lines, 1) if i not in numbers)
-    # 在内存中复核整个批次，包括同批依赖与环路。
-    shadow = Ctx(ctx.root)
+    # 在内存中复核整个批次，包括同批依赖与环路；恢复重验时继承还原视图。
+    shadow = ctx.fork()
     for rel, value in updates.items():
         if rel.endswith(".json"):
             shadow._json_cache[rel] = value
         else:
             shadow._text_cache[rel] = value
     audit(shadow)
-    require_clean(shadow)
+    require_clean(shadow, creating=True)
     if any(f["code"] == "DEP_CYCLE" for f in shadow.findings):
         raise ValueError("请先处理任务依赖环")
     return updates

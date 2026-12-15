@@ -6,14 +6,14 @@ import json
 import os
 import re
 
-from .audit import closure_gaps
 from .core import (
-    CLOSED, LEGACY_FILES, STANDARD_FILES, TERMINAL, TOPIC_RE,
-    checks_of, contract, digest, handoff_of, ledger_rel, proof_of, runid_ok,
+    CLOSED, JOURNAL, LEGACY_FILES, STANDARD_FILES, TERMINAL, TOPIC_RE,
+    contract, digest, handoff_of, ledger_rel, own_hotfix_warning, proof_of, runid_ok,
 )
 
 def implementation_file(name):
-    return not re.fullmatch(r"docs/devel/(change|task)/(index|[CT]\d+)\.json", name)
+    """实现快照排除受管卡片、卡池总账与中断写入清单（清单只属于工具，不是交付内容）。"""
+    return name != JOURNAL and not re.fullmatch(r"docs/devel/(change|task)/(index|[CT]\d+)\.json", name)
 
 
 def _parse_status_v2(raw, prefix):
@@ -69,7 +69,7 @@ def _parse_status_v2(raw, prefix):
     return head, branch, sorted(staged), sorted(unstaged), sorted(untracked)
 
 
-def workspace(ctx, base=None):
+def workspace(ctx, base=None, *, closure_card=None):
     """快照包含索引和未提交的实现文件，不把源码或日志正文带入视图。"""
     raw = ctx.git_out("--no-optional-locks", "status", "--porcelain=v2", "--branch",
                       "--untracked-files=all", "--no-renames", "-z", "--", ".")
@@ -141,7 +141,45 @@ def workspace(ctx, base=None):
         tree[name] = "%s %s 0" % ("100755" if os.access(str(path), os.X_OK) else "100644",
                                   blob.strip())
     info["snapshot"] = digest(tree)
+    if closure_card is not None:
+        # 复用同一次 Git 读取，保留完整快照供门禁和审查。只忽略指定 Markdown 正文的回写。
+        info["closure_snapshot"] = digest(closure_tree(ctx, tree, closure_card))
     return info
+
+
+def closure_tree(ctx, tree, card):
+    """C 卡收口比较：去掉根 CHANGELOG 与 design.modified=true 时本卡设计 Markdown 正文。
+
+    工作区与交付提交共用同一规则，保证 closure_matches 与提交证据口径一致。
+    """
+    doc = (card.get("target") or {}).get("design_doc") or ""
+    allowed = {"CHANGELOG.md"}
+    if ((card.get("design") or {}).get("modified") is True
+            and doc.startswith("docs/devel/design/") and doc.lower().endswith(".md")
+            and ledger_rel(ctx, doc) == doc):
+        allowed.add(doc)
+    return {name: meta for name, meta in tree.items()
+            if not (name in allowed and meta.startswith("100644 "))}
+
+
+def signoff_matches(proof):
+    """人工确认记录对应当前实测流水：同一句原话可用于不同轮次，轮次由 signoff_run_id 区分。"""
+    run = str(proof.get("run_id") or "").strip()
+    return bool(run) and str(proof.get("signoff_run_id") or "").strip() == run
+
+
+def acceptance_digest(card, git):
+    """固定验收时的实现、设计范围与实测依据，后续预检或交接不能刷新该基准。"""
+    return digest([git["closure_snapshot"], card.get("target"), card.get("design"),
+                   proof_of(card, "change"), handoff_of(card).get("tested")])
+
+
+def closure_matches(card, git):
+    return bool(git.get("closure_snapshot") and
+                handoff_of(card).get("accepted") == acceptance_digest(card, git))
+
+
+CLOSURE_RECHECK = "收口基准缺失或实现、验收依据已变化，请核对实测并重新验收后同步 verified"
 
 
 def evidence_state(card, track, git):
@@ -163,7 +201,7 @@ def progress(ctx, card, cid, track):
     handoff = handoff_of(card)
     deps = {dep: ctx.all_ids.get(dep, {}).get("status") for dep in card.get("depends_on") or []}
     reasons = [dep + " " + str(state) for dep, state in deps.items() if state != "completed"]
-    reasons += [f["code"] for f in ctx.findings if f["card"] == cid and (
+    reasons += [f["code"] for f in ctx.findings if f["card"] == cid and not own_hotfix_warning(f, cid) and (
         f["sev"] != "ADVISORY" or f["code"] in (
             "CARD_VERSION_DRIFT", "TOPIC_ROUTE_MISSING", "DEP_CYCLE", "DESIGN_TOPIC_MISSING",
             "SIGNOFF_STALE", "CLOSURE_GAP", "GATE_RECHECK_FAILED"))]
@@ -184,6 +222,7 @@ def progress(ctx, card, cid, track):
                  for c in checks) and bool(checks) and proof.get("result") is not False
     done = track == "change" or bool(tasks) and all(t.get("done") is True for t in tasks)
     signed = all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff"))
+    confirmed = signed and signoff_matches(proof)
     if status in TERMINAL and not (passed and done and signed):
         reasons.append("核对实际验收、工作项和人工确认")
     if reasons:
@@ -199,8 +238,8 @@ def progress(ctx, card, cid, track):
     elif done and passed:
         if not runid_ok(proof.get("run_id")):
             phase, action = "evidence", "核对测试流水和覆盖范围"
-        elif not signed:
-            phase, action = "acceptance", "核对证据后请求人工确认"
+        elif not confirmed:
+            phase, action = "acceptance", "核对证据后请求本轮人工确认，记录原话、签署人与 signoff_run_id"
         elif track == "task" and not (card.get("sync") or {}).get("commit"):
             phase, action = "closure", "核对人工确认范围与实现提交，再回填提交并做完成预检"
         else:
@@ -247,13 +286,15 @@ def work_view(ctx, cards, args):
                 line=next((i for i, line in enumerate(lines, 1) if anchor in TOPIC_RE.findall(line)), None),
                 rules=next((p for p in rules if ctx.exists(p)), None),
                 remaining=[t.get("title") for t in card.get("tasks") or [] if t.get("done") is not True],
-                handoff=handoff_of(card), authority="核实确认范围和操作授权，视图不授予权限")
+                handoff={k: v for k, v in handoff_of(card).items() if k != "retired_run_ids"},
+                authority="核实确认范围和操作授权，视图不授予权限")
     if mode == "context":
         coding = STANDARD_FILES["coding"]
         view.update(precheck=card.get("precheck"), criteria=contract(card, track),
                     coding=next((p for p in (coding, LEGACY_FILES[coding]) if ctx.exists(p)), None))
         return mode, view
-    git = workspace(ctx, args.base)
+    verified = track == "change" and card["status"] == "verified"
+    git = workspace(ctx, args.base, closure_card=card if verified else None)
     view.update(workspace=git, branch_match=(card.get("branch") == git["branch"]
                 if card.get("branch") and git["branch"] else None),
                 evidence_state=evidence_state(card, track, git),
@@ -261,9 +302,13 @@ def work_view(ctx, cards, args):
                 checks_passed=sum(c.get("result") is True for c in proof.get("checks") or []),
                 checks_total=len(proof.get("checks") or []),
                 user_quote=proof.get("user_quote"), signoff=proof.get("signoff"), gate=card.get("gate"))
-    # 终态卡的实现已由收口门禁和提交祖先核验，合入后的工作区漂移只提示，不改写看板阶段。
+    # 已关闭卡的后续漂移只提示。待合入的 verified 卡还需要核对验收时固定的基准。
     terminal = card["status"] in TERMINAL
     notes = []
+    if verified:
+        view["closure_matches"] = closure_matches(card, git)
+        if not view["closure_matches"]:
+            view["reasons"].append(CLOSURE_RECHECK)
 
     def risk(text, informational=False):
         (notes if terminal or informational else view["reasons"]).append(text)
@@ -282,6 +327,7 @@ def work_view(ctx, cards, args):
         "missing_evidence": [c.get("item") for c in checks if not str(c.get("evidence") or "").strip()],
         "overall": proof.get("result"),
         "signoff_recorded": all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff")),
+        "signoff_run_matches": signoff_matches(proof),
         "target_preflight": (card.get("gate") or {}).get("target_status"),
         "authority": "未由工具核实",
     }
@@ -289,10 +335,12 @@ def work_view(ctx, cards, args):
     view["gate_snapshot_matches"] = (recorded == git["snapshot"]
                                      if recorded and git["snapshot"] else None)
     if view["gate_snapshot_matches"] is False:
-        risk("门禁记录后的实现已变化")
+        risk("门禁记录后的工作区快照已变化")
     if view["branch_match"] is False:
         risk("声明分支与当前分支不同，核对工作树")
-    if view["evidence_state"] == "stale":
+    if view["evidence_state"] == "stale" and view.get("closure_matches"):
+        notes.append("完整实测快照与当前工作区仅有收口文档差异")
+    elif view["evidence_state"] == "stale":
         risk("实现、验收条件或证据有变化，重新核验")
     elif view["evidence_state"] == "unknown" and proof.get("run_id") and not terminal:
         notes.append("实测未绑定当前实现，验收同步前用 --checkpoint 的 evidence_run_id 绑定")

@@ -2,8 +2,11 @@
 # -*- coding: utf-8 -*-
 """单卡/全局流程门禁、归档终态扫描、发版预检与初始化 DoD。"""
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 from . import VERSION
 from .core import (
@@ -12,7 +15,7 @@ from .core import (
     PLACEHOLDER_FIELDS, PLACEHOLDER_VALUES, SRC_PATH_RE, STANDARD_FILES,
     STATUSES, TAG_COMMENT_RE, TAG_RE, TERMINAL, TOOL_FILES, TOOL_VERSION_RE,
     TOPIC_KEYS, TOPIC_RE, TRACK_TERMINAL, TRANSITIONS,
-    batch_manifests, check_duplicate_keys, checks_of, is_readme, ledger_cards,
+    batch_manifests, check_duplicate_keys, checks_of, digest, disk_rel, is_readme, ledger_cards, ledger_rel,
     mentions, norm_version, runid_ok, version_key,
 )
 
@@ -20,13 +23,18 @@ def check_card_shape(ctx, card, cid, rel, full=True):
     """仅校验后续读取必需的类型；归档卡只读取身份和状态。"""
     valid = True
 
+    # 非法身份不能作为诊断卡号（数组/对象不可哈希），降为无卡号并保留路径与字段。
+    owner = cid if isinstance(cid, str) else None
+
     def require(ok, field, kind):
         nonlocal valid
         if not ok:
-            ctx.hard("JSON_TYPE", cid, rel, "%s 必须为%s" % (field, kind))
+            ctx.hard("JSON_TYPE", owner, rel, "%s 必须为%s" % (field, kind))
             valid = False
 
-    require(isinstance(cid, str), "id", "字符串")
+    if not isinstance(cid, str):
+        ctx.hard("JSON_TYPE", None, rel, "id 必须为字符串（实际为 %s）" % type(cid).__name__)
+        valid = False
     require(isinstance(card.get("status"), str), "status", "字符串")
     if not full:
         return valid
@@ -165,9 +173,13 @@ def check_state(ctx, card, cid, rel, track):
         if not rej or any(not str(r.get("reason", "")).strip() for r in rej):
             ctx.hard("REJECTION_NO_AUDIT", cid, rel, "rejected 卡缺少含 reason 的驳回审计记录")
 
-    # P13 hotfix 超期（软）
+    # P13 hotfix 超期（软）。命令针对另一张 Hotfix 卡时逐张补票：本卡告警降为提示，不互相阻断。
     if card.get("is_hotfix") and status in ("draft", "pending", "in_progress"):
-        ctx.soft("HOTFIX_OPEN", cid, rel, "hotfix 卡仍未闭环，需在故障恢复后 24h 内补票")
+        if ctx.hotfix_focus and ctx.hotfix_focus != cid:
+            ctx.advisory("HOTFIX_PARALLEL", cid, rel,
+                         "hotfix 卡仍未闭环；本次命令针对 Hotfix %s，按逐张补票不阻断其推进" % ctx.hotfix_focus)
+        else:
+            ctx.soft("HOTFIX_OPEN", cid, rel, "hotfix 卡仍未闭环，需在故障恢复后 24h 内补票")
 
     # P3 gate 追责 + 证伪
     if status in CLOSED and cid != ctx.proposed_id and cid not in ctx.record_ids:
@@ -175,6 +187,63 @@ def check_state(ctx, card, cid, rel, track):
         if gate.get("exit_code") != 0:
             ctx.hard("GATE_EXIT_NONZERO", cid, rel,
                      "终态卡未记录 adflow-verify gate.exit_code==0（收口前必须过门禁并回写）")
+
+
+def check_commit_evidence(ctx, card, cid, rel, track):
+    """新收口的交付提交须为提交号，且提交树与实测快照（T）或 C 卡收口基准一致。
+
+    只检查本次拟转入 completed/closed 的卡；历史终态卡不追溯。无法解析的对象由祖先检查报告。
+    """
+    from .views import acceptance_digest, closure_tree, implementation_file
+    commit = str((card.get("sync") or {}).get("commit") or "").strip()
+    if not commit or not ctx.git_ok():
+        return
+    if not re.fullmatch(r"[0-9a-fA-F]{7,64}", commit):
+        ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
+                     "sync.commit 须为提交号，不接受 HEAD、分支、标签等可变引用: %s" % commit)
+        return
+    full = (ctx.git_out("rev-parse", "--verify", "--quiet", commit + "^{commit}") or "").strip()
+    if not full:
+        return  # 缺失、歧义或浅克隆不可见：COMMIT_NOT_ANCESTOR / COMMIT_SHALLOW_UNVERIFIED 已覆盖
+    if not full.lower().startswith(commit.lower()):
+        # Git 先把短名解析为同名分支或标签（如 20261215、abcdef1），它会随引用移动，不是提交号。
+        ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
+                     "sync.commit %s 解析为同名分支或标签（指向 %s），不是提交号；请填写提交 SHA" % (commit, full[:12]))
+        return
+    out = ctx.git_out("ls-tree", "-r", "-z", full)
+    if out is None:
+        return
+    tree = {}
+    for entry in out.split("\0"):
+        if entry:
+            meta, name = entry.split("\t", 1)
+            mode, _, obj = meta.split(" ")
+            if implementation_file(name):
+                tree[name] = "%s %s 0" % (mode, obj)
+    note = card.get("handoff") if isinstance(card.get("handoff"), dict) else {}
+    tested = note.get("tested") if isinstance(note.get("tested"), dict) else {}
+    if track == "task":
+        # 未绑定实测时由同步缺口“实测未绑定”拦截，这里不重复提示。
+        if tested.get("snapshot") and digest(tree) != tested["snapshot"]:
+            ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
+                         "交付提交 %s 的实现与实测快照不一致（缺少已实测的改动，或含未经实测的改动）%s"
+                         % (commit, differing_paths(ctx, full, implementation_file)))
+    elif note.get("accepted") and acceptance_digest(
+            card, {"closure_snapshot": digest(closure_tree(ctx, tree, card))}) != note["accepted"]:
+        ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
+                     "交付提交 %s 与 verified 时固定的收口基准不一致（仅允许根 CHANGELOG 与本卡设计正文差异）" % commit)
+
+
+def differing_paths(ctx, full, implementation_file):
+    """列出提交与当前工作区不同的实现文件（同步要求实测与工作区一致，故即与实测快照的差异）。"""
+    changed = (ctx.git_out("diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z",
+                           full, "--", ".") or "").split("\0")
+    untracked = (ctx.git_out("ls-files", "--others", "--exclude-standard", "-z", "--", ".") or "").split("\0")
+    names = sorted({n for n in changed + untracked if n and implementation_file(n)})
+    if not names:
+        return ""
+    shown = "、".join(names[:5]) + ("等 %d 个" % len(names) if len(names) > 5 else "")
+    return "；与当前工作区不同的文件：%s（未跟踪文件也计入实测快照）" % shown
 
 
 def check_card(ctx, card, cid, rel, track):
@@ -291,8 +360,10 @@ def check_design_routes(ctx):
                          "designs[%d] 必须含非空 file 路径" % i)
             continue
         rel = entry["file"]
-        registered[rel] = entry
-        if not ctx.exists(rel):
+        # 登记路径按项目内规范路径匹配，./ 或 .. 写法不被误报为未登记。
+        canonical = disk_rel(ctx, ledger_rel(ctx, rel)) or rel
+        registered[canonical] = entry
+        if not ctx.exists(canonical):
             ctx.advisory("DESIGN_ROUTE_DRIFT", None, rel_idx,
                          "designs[%d] 指向不存在的设计文档: %s" % (i, rel))
             continue
@@ -300,7 +371,7 @@ def check_design_routes(ctx):
         if topic is not None and not isinstance(topic, str):
             ctx.advisory("DESIGN_ROUTE_DRIFT", None, rel_idx,
                          "designs[%d].topic 必须为字符串" % i)
-        elif topic and topic not in ctx.topics_in(rel):
+        elif topic and topic not in ctx.topics_in(canonical):
             ctx.advisory("DESIGN_ROUTE_DRIFT", None, rel_idx,
                          "designs[%d] 主题 @%s 未出现在 %s" % (i, topic, rel))
     design_dir = ctx.root / "docs/devel/design"
@@ -381,16 +452,92 @@ def check_version(ctx, required=False):
 
 
 def check_tool_version(ctx, ver):
-    """已安装校验器副本须与治理版本一致，否则升级后项目仍在运行旧门禁。"""
-    txt = ctx.read_text(TOOL_FILES[0])
-    if txt is None or not isinstance(ver, str) or not ver:
+    """已安装校验器副本须与治理版本一致，否则升级后项目仍在运行旧门禁。入口与内部包各自声明版本。"""
+    if not isinstance(ver, str) or not ver:
         return
-    m = TOOL_VERSION_RE.search(txt)
-    tool_ver = m.group(1) if m else None
-    if tool_ver != ver:
-        ctx.hard("TOOL_VERSION_DRIFT", None, TOOL_FILES[0],
-                 "校验器副本版本 %s 与 docs/index.json adflow_version=%s 不一致（升级须同步校验器副本）"
-                 % (tool_ver or "未知", ver))
+    for rel in (TOOL_FILES[0], "scripts/adflow/__init__.py"):
+        txt = ctx.read_text(rel)
+        if txt is None:
+            continue
+        m = TOOL_VERSION_RE.search(txt)
+        tool_ver = m.group(1) if m else None
+        if tool_ver != ver:
+            ctx.hard("TOOL_VERSION_DRIFT", None, rel,
+                     "校验器副本版本 %s 与 docs/index.json adflow_version=%s 不一致（升级须同步校验器副本）"
+                     % (tool_ver or "未知", ver))
+
+
+# 入口按命令延迟加载的模块及其必需符号；init 在隔离子进程中逐一导入核对，
+# 避免空文件、缺模块或混装版本在首次调用时才失败。回归测试核对它覆盖入口的全部延迟导入。
+TOOL_ENTRYPOINTS = {
+    "adflow_verify": ["main", "execute", "replay", "VERSION"],
+    "adflow": ["VERSION"],
+    "adflow.catalog": ["CHECKS", "check_catalog", "report", "summarize"],
+    "adflow.core": ["BASE_FILES", "Ctx", "HERE", "JOURNAL", "LEGACY_FILES", "PLACEHOLDER",
+                    "STANDARD_FILES", "TOOL_FILES", "TOPIC_NAME_RE", "cell", "digest", "encoded",
+                    "issue_summary", "norm_version"],
+    "adflow.audit": ["audit", "check_release", "run_init"],
+    "adflow.query": ["next_id", "scoped_topic_query", "topic_history"],
+    "adflow.views": ["CLOSURE_RECHECK", "acceptance_digest", "closure_matches", "closure_tree",
+                     "implementation_file", "work_view", "workspace"],
+    "adflow.ops": ["after_write", "put_file", "record_gates", "recover", "render_receipt",
+                   "require_clean", "update_card", "writer"],
+    "adflow.scaffold": ["prepare_scaffolds"],
+}
+_SMOKE = (
+    "import importlib, json, sys\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "out = []\n"
+    "for mod, names in json.loads(sys.argv[2]).items():\n"
+    "    try:\n"
+    "        m = importlib.import_module(mod)\n"
+    "    except BaseException as e:\n"
+    "        out.append([mod, '%s: %s' % (type(e).__name__, e)])\n"
+    "        continue\n"
+    "    lost = [n for n in names if not hasattr(m, n)]\n"
+    "    if lost:\n"
+    "        out.append([mod, '缺少 ' + ', '.join(lost)])\n"
+    "print(json.dumps(out, ensure_ascii=False))\n"
+)
+
+
+def module_path(mod):
+    return "scripts/" + ("adflow/__init__" if mod == "adflow" else mod.replace(".", "/")) + ".py"
+
+
+def check_tool_files(ctx, ver):
+    """逐字分发的校验器文件须完整可用：非空、入口可执行、全部模块可在隔离环境导入。
+
+    由技能包源码校验目标项目（运行中的校验器不是目标副本）且版本相同时，另逐字节比对来源，
+    发现混装或损坏；日常运行的安装副本不依赖源码目录。
+    """
+    present = [rel for rel in TOOL_FILES if (ctx.root / rel).is_file()]
+    for rel in present:
+        if not (ctx.root / rel).read_bytes().strip():
+            ctx.hard("TOOL_FILE_INVALID", None, rel, "校验器文件为空")
+    wrapper = ctx.root / TOOL_FILES[1]
+    if wrapper.is_file() and not os.access(str(wrapper), os.X_OK):
+        ctx.hard("TOOL_FILE_INVALID", None, TOOL_FILES[1], "包装脚本缺少可执行权限")
+    if len(present) == len(TOOL_FILES):
+        try:
+            done = subprocess.run([sys.executable, "-I", "-B", "-c", _SMOKE, str(ctx.root / "scripts"),
+                                   json.dumps(TOOL_ENTRYPOINTS)], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+            problems = json.loads(done.stdout) if done.returncode == 0 else [
+                ["adflow_verify", (done.stderr.strip().splitlines() or ["导入检查失败"])[-1]]]
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            problems = [["adflow_verify", "导入检查无法运行: %s" % exc]]
+        for mod, msg in problems:
+            ctx.hard("TOOL_FILE_INVALID", None, module_path(mod), "校验器模块无法加载或缺少入口: %s" % msg)
+    source = Path(__file__).resolve().parents[1]
+    if source == (ctx.root / "scripts").resolve() or ver != VERSION:
+        return
+    for rel in present:
+        mine = source.parent / rel
+        if not mine.is_file() or mine.read_bytes() != (ctx.root / rel).read_bytes():
+            ctx.hard("TOOL_FILE_INVALID", None, rel,
+                     "与运行中的技能包校验器源码不一致（%s）：目标未逐字复制，或该源码不是此版本的发布内容"
+                     "（未发布的开发版本请改用发布版本复核）" % mine)
 
 
 def check_placeholders(ctx):
@@ -671,6 +818,8 @@ def check_advisories(ctx, cards):
                              (topic, topic, key, cid))
         if (card.get("gate") or {}).get("last_failure"):
             ctx.advisory("GATE_RECHECK_FAILED", cid, rel, "上次完整复核失败，已保留成功依据")
+        if cid == ctx.proposed_id and card.get("status") in CLOSED:
+            check_commit_evidence(ctx, card, cid, rel, track)
         if card.get("status") in TERMINAL:
             gaps = closure_gaps(card, track, ctx.load_json(rel).get("status")
                                 if ctx.proposed_id == cid else None)
@@ -829,6 +978,7 @@ def run_init(ctx):
     check_legacy_templates(ctx)
     check_version(ctx, required=True)
     check_tool_version(ctx, docs_index.get("adflow_version"))
+    check_tool_files(ctx, docs_index.get("adflow_version"))
     check_placeholders(ctx)
 
 
@@ -836,6 +986,11 @@ def audit(ctx, args=None):
     if ctx.exists(JOURNAL):
         ctx.hard("WRITE_REFUSED", None, JOURNAL, "存在未完成的受管写入，核对清单后恢复")
     cards = collect_cards(ctx)
+    # 逐张补票只针对 C 卡 Hotfix（与本卡告警豁免同一范围）；带 is_hotfix 的 T 卡不获焦点。
+    if args and args.card and any(cid == args.card and card.get("is_hotfix")
+                                  and rel.startswith("docs/devel/change/")
+                                  for rel, card, cid in cards):
+        ctx.hotfix_focus = args.card
     if args and args.record:
         ctx.record_ids = {cid for _, _, cid in cards if args.card is None or cid == args.card}
     if args and args.card and not any(cid == args.card for _, _, cid in cards):

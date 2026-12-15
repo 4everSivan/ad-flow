@@ -32,7 +32,7 @@
    同时清空 `verification.user_quote` 与 `signoff`：驳回即作废此前的确认，旧原话只留在 Git 历史中。驳回卡仍保留确认原话时，校验器报 `SIGNOFF_STALE`（ADVISORY）；`--record` 会在 `gate.signed_quote` / `gate.signed_rejection_count` 记下所依据的原话与当时的驳回次数，返工后仍沿用该原话时同样报 `SIGNOFF_STALE`，并保留旧记录直至写入新的确认原话。
 3. **修复后重验**：
    - 修复完成后，重新收集 `evidence`，更新 `checks[].result`；卡片与索引保持一致；
-   - 以节点回执再次呈报人工核验，取得新的确认原话写入 `user_quote` / `signoff` 后，状态由 `rejected` 转为 `verified`。
+   - 以节点回执再次呈报人工核验，取得新的确认原话写入 `user_quote` / `signoff`，并把本轮流水号写入 `signoff_run_id` 后，状态由 `rejected` 转为 `verified`。
 
 ---
 
@@ -43,7 +43,9 @@
 1. **先修后补原则**：
    - 在明确授权的抢修范围内，可先修改代码解除生产险情；推送、部署等外部动作需有对应授权。尽量减少故障持续损失，同时保护数据、真实证据和人工验收；不因紧急性自行扩权；
 2. **显式标记 Hotfix**：
-   - 事后补卡时，必须将卡片的 `"is_hotfix": true`；
+   - 事后补卡时设置 `"is_hotfix": true` 并保留该标志。
+   - 本卡自己的 `HOTFIX_OPEN` 不阻断 `--claim`、`--checkpoint` 或 `--unclaim`。告警仍返回 Exit 6，用 `updated` 核实本卡写入。照常绑定实测并取得人工确认。
+   - 多张 Hotfix 同时未闭环时逐张补票：命令针对某张 Hotfix 卡时，其他未闭环 Hotfix 在本次运行报 `HOTFIX_PARALLEL`（ADVISORY），不阻断本卡的领取、预检、同步与关闭；执行者、实测、人工确认、其他错误与发布门禁照常。普通复核仍报 `HOTFIX_OPEN`，普通卡在全部 Hotfix 闭环前仍不能领取或同步。A6 建卡不因 `HOTFIX_OPEN` 拒绝，另一起故障的补卡可随时登记。
 3. **合规豁免与补票期限**：
    - `is_hotfix: true` 表示先修后补，允许 Commit 产生时间早于卡片创建时间，不免除核验与人工确认；
    - **底线要求**：在故障恢复后 24 小时内，必须全量补齐 C 卡、双向回写设计基线并登记 CHANGELOG，完成闭环。

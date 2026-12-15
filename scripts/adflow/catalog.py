@@ -49,6 +49,11 @@ CHECKS = {
     "CHECK_RESULT_MISSING": (
         "ERROR", "存在 result 未裁决的验收项",
         "为每个 checks[] 项写入 result: true 或 false（二值契约），再根据结果决定是否收口。"),
+    "COMMIT_EVIDENCE_GAP": (
+        "ADVISORY", "交付提交与实测实现不一致",
+        "把 sync.commit 改为包含已实测实现的真实提交号（建议完整 SHA，不用 HEAD/分支/标签或同名引用）；"
+        "按 finding 列出的差异文件核对：实测时的未跟踪临时文件也计入快照，清理或忽略后须重新实测；"
+        "实现在实测后又有变化时重新测试、绑定新流水并取得本轮确认，再重做目标预检。"),
     "COMMIT_MISSING": (
         "ERROR", "终态卡缺少 sync.commit",
         "补 sync.commit，填本次交付的真实提交 SHA（应为当前 HEAD 的祖先）。"),
@@ -116,9 +121,13 @@ CHECKS = {
         "ERROR", "终态卡未记录 gate.exit_code==0",
         "修复 finding 中的根因后，运行 scripts/adflow-verify --card <ID> --to <状态> --record "
         "记录真实结果；不要手填 gate 块。"),
+    "HOTFIX_PARALLEL": (
+        "ADVISORY", "并行补票中的其他 Hotfix 卡",
+        "本次命令针对另一张 Hotfix 卡，已按逐张补票放行；各 Hotfix 仍须在故障恢复后 24 小时内收口，"
+        "普通复核仍报 HOTFIX_OPEN。"),
     "HOTFIX_OPEN": (
         "WARN", "hotfix 卡仍未闭环",
-        "故障恢复后 24 小时内补齐卡片、核验、设计回写与 CHANGELOG，并收口该卡。"),
+        "保留标志，本卡可领取、交接与交还，以 updated 确认写入。故障恢复后 24 小时内补齐核验、设计回写与 CHANGELOG 并收口。"),
     "ID_DUPLICATE": (
         "ERROR", "卡号重复",
         "为后建事项重新取号（scripts/adflow-verify --next-id <track>），并同步索引、依赖、主题与 "
@@ -219,6 +228,10 @@ CHECKS = {
     "TASKS_NOT_ALL_DONE": (
         "ADVISORY", "completed 任务卡仍有未完成能力单元",
         "把 tasks[].done 与真实完成情况对齐；未全部完成时不要把任务卡置为 completed。"),
+    "TOOL_FILE_INVALID": (
+        "ERROR", "校验器文件损坏、为空、混装或不可执行",
+        "从技能包按 workflow.yaml 的 verifier-files 逐字重新复制 finding 指出的文件并恢复包装脚本执行位，"
+        "再用技能包校验器对目标运行 --mode init 复核；不要手工修补单个模块。"),
     "TOOL_VERSION_DRIFT": (
         "ERROR", "校验器副本版本与治理版本不一致",
         "用技能包的 scripts/adflow_verify.py 与 scripts/adflow-verify 覆盖安装副本，使其 VERSION 与 "

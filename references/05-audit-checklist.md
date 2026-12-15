@@ -23,6 +23,7 @@
 - [ ] 执行 `git merge-base --is-ancestor <commit> HEAD`；
 - [ ] **断言**：关联的提交必须真实存在于 Git 历史中，且必须是当前 HEAD 的祖先提交（是否已进入主干需另行核对）（防止伪造假 Commit Hash）。
 - [ ] **浅克隆边界**：浅克隆或历史截断导致提交对象不可见时，报告 `COMMIT_SHALLOW_UNVERIFIED`（`WARN`，Exit 6，存疑不阻断），先 `git fetch --unshallow` 或取回该提交后重验；非浅克隆下对象缺失或无法解析仍按 `COMMIT_NOT_ANCESTOR`（`ERROR`，Exit 4）阻断，不得据此把浅克隆当作伪造结论。
+- [ ] **交付提交对应实测**：新的 T 卡 `completed` 与 C 卡 `closed` 转换要求 `sync.commit` 为提交号（不接受 HEAD、分支、标签）；T 卡提交树须与绑定的实测快照一致，C 卡提交树须与 verified 固定的收口基准一致（仅放行根 `CHANGELOG.md` 与本卡设计正文）。不一致时预检报 `COMMIT_EVIDENCE_GAP`（`ADVISORY`），同步拒绝。只检查本次拟转入终态的卡，历史终态卡不追溯。
 
 ### 4. 证据锚有效性检查 (Evidence Anchors)
 - [ ] 检查 C 卡 `verification` 与 T 卡 `acceptance` 中的 `run_id`、`user_quote` 与 `signoff`；

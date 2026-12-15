@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """公共常量、Ctx 缓存上下文、Git 封装与基础工具函数。"""
+from datetime import date
 import hashlib
 import json
+import os
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 
 from . import VERSION
@@ -17,8 +20,10 @@ TAG_COMMENT_RE = re.compile(r"<!--\s*@ad-flow:\s*initialized(?:\s+v([0-9.]+))?\s
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 TOOL_VERSION_RE = re.compile(r'^VERSION\s*=\s*"([^"]*)"', re.M)
 RUNID_RE = re.compile(r"^(\d+|local-[\d\-]+)$")              # 纯数字或 local-YYYYMMDD-HH，禁内网
-# Cxxx / Txx；用 ASCII 边界而非 \b，中文紧邻卡号（如“修复C001问题”）也能识别。
-CARD_ID_RE = re.compile(r"(?<![A-Za-z0-9_])([CT]\d{2,3})(?![A-Za-z0-9_])")
+# C/T 加两到三位数字，编号超过 999 后自然进位为不以 0 开头的四位及以上数字（工具从不生成
+# T0111 一类补零长号）。用 ASCII 边界而非 \b，中文紧邻卡号（如“修复C001问题”）也能识别，
+# C100 不会命中 C1000 的前缀。
+CARD_ID_RE = re.compile(r"(?<![A-Za-z0-9_])([CT](?:\d{2,3}|[1-9]\d{3,}))(?![A-Za-z0-9_])")
 SRC_PATH_RE = re.compile(r"(?:^|/)(src|app|lib|cmd|internal)/[\w/.\-]+\.\w+")
 CANNED_QUOTES = {"已确认", "确认", "已通过", "同意", "ok", "yes", "done", "tested", "lgtm"}
 PATH_KEYS = {"files", "file", "paths", "file_path", "filepath", "sources"}
@@ -26,7 +31,7 @@ TERMINAL = {"verified", "closed", "completed"}
 CLOSED = {"closed", "completed"}
 TRACK_TERMINAL = {"change": "closed", "task": "completed"}
 TRANSITIONS = {"change": {"verified", "closed"}, "task": {"completed"}}
-# 验收转入：实测须绑定当前实现。C 卡 verified→closed 的收口写入（CHANGELOG、设计回写）不再判定实测新鲜度。
+# 验收转入要求完整实测快照，C 卡关闭时另核对 verified 固定的收口基准。
 ACCEPTANCE_STATE = {"change": "verified", "task": "completed"}
 STATUSES = {"change": {"draft", "pending", "in_progress", "rejected", "verified", "closed"},
             "task": {"pending", "in_progress", "completed"}}
@@ -112,20 +117,37 @@ class Ctx:
         self.ledger_ids = set()     # 现行总账与批次总账出现过的全部卡号（含失效登记）
         self.legacy_routes = {"change": set(), "task": set()}  # 现行总账中仍登记的归档卡
         self.dup_keys = {}          # 文件 -> 重名键计数；json 默认只保留最后一个，合并冲突时会静默吞掉登记
+        # 中断恢复重验：受管文件按清单原文呈现（None 表示原本不存在），清单自身对审计不可见。
+        self.overlay = {}
+        self.today = date.today().isoformat()  # 受管写入的日期字段；恢复时沿用清单记录的日期
+        self.capture = None         # 非 None 时 write_group 只收集拟写内容，不落盘
+        self.op = None              # 本次受管写入的操作输入，写入清单供恢复重算
+        self.hotfix_focus = None    # 本次命令针对的 Hotfix 卡号（逐张补票）
+
+    def fork(self):
+        """同根新上下文：继承覆盖视图与日期，供内存复核使用。"""
+        other = Ctx(self.root)
+        other.overlay = dict(self.overlay)
+        other.today = self.today
+        return other
 
     # ---- 基础读取 ----
     def read_text(self, rel):
         if rel not in self._text_cache:
-            p = self.root / rel
-            data = p.read_bytes() if p.is_file() else None
+            if rel in self.overlay:
+                data = self.overlay[rel]
+            else:
+                p = self.root / rel
+                data = p.read_bytes() if p.is_file() else None
             self.original.setdefault(rel, data)
             self._text_cache[rel] = data.decode("utf-8") if data is not None else None
         return self._text_cache[rel]
 
     def load_json(self, rel):
         if rel not in self._json_cache:
-            p = self.root / rel
-            if not p.exists():
+            present = (self.overlay[rel] is not None if rel in self.overlay
+                       else (self.root / rel).exists())
+            if not present:
                 self._json_cache[rel] = None
             else:
                 dups = {}
@@ -151,7 +173,11 @@ class Ctx:
         return self._json_cache[rel]
 
     def exists(self, rel):
-        return self._json_cache.get(rel) is not None or (self.root / rel).is_file()
+        if self._json_cache.get(rel) is not None:
+            return True
+        if rel in self.overlay:
+            return self.overlay[rel] is not None
+        return (self.root / rel).is_file()
 
     def topics_in(self, rel):
         txt = self.read_text(rel)
@@ -227,6 +253,8 @@ class Ctx:
     def add(self, sev, code, card, path, msg, hint=None):
         """唯一发出路径：注册表提供默认 hint，调用点可传更具体的一条覆盖。"""
         meta = CHECKS.get(code)
+        if card is not None and not isinstance(card, str):
+            card = None  # 非法身份（数组、对象等）降为无卡号，路径与字段保留在 path/msg 中
         self.findings.append({"sev": sev, "code": code, "card": card, "path": path, "msg": msg,
                               "hint": hint if hint is not None else (meta[2] if meta else "")})
 
@@ -242,6 +270,12 @@ class Ctx:
 
 def is_readme(rel):
     return Path(rel).name.lower() == "readme.md"
+
+
+def own_hotfix_warning(finding, cid):
+    """仅本张 C 卡可在保留未闭环告警时补票。"""
+    return (cid is not None and finding["card"] == cid and finding["sev"] == "WARN"
+            and finding["code"] == "HOTFIX_OPEN" and finding["path"].startswith("docs/devel/change/"))
 
 
 def checks_of(card):
@@ -314,6 +348,31 @@ def ledger_rel(ctx, value):
         return str((ctx.root / value).resolve().relative_to(ctx.root))
     except ValueError:
         return None
+
+
+def disk_rel(ctx, rel):
+    """按目录项的实际写法返回项目内相对路径。
+
+    大小写或 Unicode 规范化不敏感的文件系统（macOS、Windows）上，01-CORE.md 也能打开 01-core.md；
+    设计路径须先换成磁盘上的实际写法，再与登记匹配并落盘。找不到唯一目录项时原样返回。
+    """
+    if rel is None:
+        return None
+    current, parts = ctx.root, []
+    for part in Path(rel).parts:
+        try:
+            names = os.listdir(str(current))
+        except OSError:
+            return rel
+        if part not in names:
+            key = unicodedata.normalize("NFC", part).casefold()
+            alike = [n for n in names if unicodedata.normalize("NFC", n).casefold() == key]
+            if len(alike) != 1:
+                return rel
+            part = alike[0]
+        parts.append(part)
+        current = current / part
+    return str(Path(*parts)) if parts else rel
 
 
 def cell(value):

@@ -3,7 +3,6 @@
 """显式受管写入、协作锁、中断恢复、单卡流转与节点回执。"""
 from contextlib import contextmanager
 import copy
-from datetime import date
 import hashlib
 import json
 import os
@@ -17,9 +16,11 @@ from .catalog import code_counts, report, summarize
 from .core import (
     ACCEPTANCE_STATE, CLOSED, Ctx, JOURNAL, TERMINAL, WRITABLE,
     cell, checks_of, digest, encoded, handoff_of, issue_summary,
-    ledger_cards, ledger_rel, mark, mentions, proof_of, runid_ok,
+    ledger_cards, ledger_rel, mark, mentions, own_hotfix_warning, proof_of, runid_ok,
 )
-from .views import evidence_state, progress, workspace
+from .views import (
+    CLOSURE_RECHECK, acceptance_digest, closure_matches, evidence_state, progress, signoff_matches, workspace,
+)
 
 @contextmanager
 def writer(root):
@@ -80,35 +81,117 @@ def destinations(ctx, changes):
             yield path, content, item["before"]
 
 
-def write_group(ctx, updates, recover=None):
+def text_of(value):
+    return value if isinstance(value, str) else encoded(value)
+
+
+def location_of(ctx):
+    return [ctx.git_out("rev-parse", "HEAD"), ctx.git_out("symbolic-ref", "-q", "HEAD")]
+
+
+def write_group(ctx, updates):
+    """多文件受管写入：先落清单（操作输入、日期、原文与拟写内容），再逐个原子替换。"""
+    if ctx.capture is not None:  # 恢复重验：只收集按当前输入重算出的写入
+        ctx.capture.update({rel: text_of(value) for rel, value in updates.items()})
+        return
     journal = ctx.root / JOURNAL
     if ledger_rel(ctx, JOURNAL) != JOURNAL:
         raise ValueError("写入清单路径异常")
-    location = [ctx.git_out("rev-parse", "HEAD"), ctx.git_out("symbolic-ref", "-q", "HEAD")]
-    if recover:
-        doc = json.loads(journal.read_text(encoding="utf-8"))
-        if (not isinstance(doc, dict) or doc.get("root") != str(ctx.root)
-                or doc.get("location") != location
-                or not isinstance(doc.get("files"), dict) or digest(doc) != recover):
-            raise ValueError("恢复摘要或工作树不匹配")
-        changes = doc["files"]
-    else:
-        changes = {}
-        for rel, value in updates.items():
-            if ctx.dup_keys.get(rel):
-                raise ValueError("文件存在重复键，不可重写 " + rel)
-            changes[rel] = {"before": file_hash(ctx.original.get(rel)),
-                            "text": value if isinstance(value, str) else encoded(value)}
-        doc = {"root": str(ctx.root), "location": location, "files": changes}
+    changes = {}
+    for rel, value in updates.items():
+        if ctx.dup_keys.get(rel):
+            raise ValueError("文件存在重复键，不可重写 " + rel)
+        original = ctx.original.get(rel)
+        changes[rel] = {"before": file_hash(original), "text": text_of(value),
+                        "original": original.decode("utf-8") if original is not None else None}
+    doc = {"root": str(ctx.root), "location": location_of(ctx), "files": changes,
+           "op": ctx.op, "date": ctx.today}
     pending = list(destinations(ctx, changes))
-    if not recover and len(pending) > 1:
+    if len(pending) > 1:
         put_file(journal, encoded(doc).encode(), None)
     for path, content, before in pending:
         put_file(path, content, before)
-    if recover or len(pending) > 1:
-        if list(destinations(ctx, changes)) or digest(json.loads(journal.read_text(encoding="utf-8"))) != digest(doc):
-            raise ValueError("落盘复核不一致，已保留恢复清单")
+    if len(pending) > 1:
+        finish(ctx, journal, changes, doc)
+
+
+def finish(ctx, journal, changes, doc):
+    if list(destinations(ctx, changes)) or digest(json.loads(journal.read_text(encoding="utf-8"))) != digest(doc):
+        raise ValueError("落盘复核不一致，已保留恢复清单")
+    journal.unlink()
+
+
+def recover(ctx, key, replay, rollback=False):
+    """核对清单后续写或撤回被中断的受管写入。
+
+    续写前在还原视图中重算原命令：已写入的文件按清单原文呈现、清单自身不可见、日期沿用原值。
+    重算失败或结果不同说明原前提已失效，拒绝续写并保留清单与现场；--rollback 只还原本操作写入的文件。
+    """
+    journal = ctx.root / JOURNAL
+    if ledger_rel(ctx, JOURNAL) != JOURNAL or not journal.is_file():
+        raise ValueError("没有可恢复的写入清单")
+    doc = json.loads(journal.read_text(encoding="utf-8"))
+    if (not isinstance(doc, dict) or doc.get("root") != str(ctx.root)
+            or doc.get("location") != location_of(ctx)
+            or not isinstance(doc.get("files"), dict) or digest(doc) != key):
+        raise ValueError("恢复摘要或工作树不匹配；切回清单 location 记录的分支与提交（root 记录的工作树）"
+                         "后再恢复或撤回")
+    changes = doc["files"]
+    try:
+        pending = list(destinations(ctx, changes))  # 第三方改动在此拒绝，不覆盖也不撤回
+    except ValueError as exc:
+        raise ValueError("%s。逐项比对清单中该文件的 original（原文）与 text（拟写）：确认归属后把文件恢复为"
+                         "其中之一再重试；无法判断时交人工处置，不要直接删除清单" % exc)
+    written = {rel: item for rel, item in changes.items()
+               if (ctx.root / rel).is_file() and (ctx.root / rel).read_bytes() == item["text"].encode()}
+    legacy = not isinstance(doc.get("op"), dict) or any(
+        not isinstance(item, dict) or "original" not in item for item in changes.values())
+    if rollback:
+        undo = {rel: item for rel, item in written.items()
+                if file_hash(item["text"].encode()) != item["before"]}
+        if legacy and undo:
+            raise ValueError("旧版清单未保存原文，无法撤回已写入的文件：%s；按版本库或备份逐项核对后人工处置"
+                             % "、".join(sorted(undo)))
+        for rel, item in sorted(undo.items()):
+            path = ctx.root / rel
+            if item["original"] is None:
+                if file_hash(path.read_bytes()) != file_hash(item["text"].encode()):
+                    raise ValueError("文件已改变，不能撤回 " + rel)
+                path.unlink()
+            else:
+                put_file(path, item["original"].encode(), file_hash(item["text"].encode()))
+        for rel, item in changes.items():
+            path = ctx.root / rel
+            if file_hash(path.read_bytes() if path.is_file() else None) != item["before"]:
+                raise ValueError("撤回复核不一致，已保留恢复清单 " + rel)
         journal.unlink()
+        return ({"recovered": False, "rolled_back": sorted(undo)},
+                "已撤回被中断操作写入的 %d 个文件并作废清单" % len(undo))
+    if legacy:
+        if pending:
+            raise ValueError("旧版清单缺少操作前提记录，不能续写；%s用 --recover %s --rollback 作废后重新执行原操作"
+                             % ("" if not written else "已写入部分须按版本库逐项核对，", key))
+        journal.unlink()
+        return ({"recovered": True, "legacy": True}, "旧版清单的目标文件已全部写入，仅清理清单；以普通复核为准")
+    shadow = ctx.fork()
+    shadow.overlay[JOURNAL] = None
+    for rel, item in written.items():
+        shadow.overlay[rel] = item["original"].encode() if item["original"] is not None else None
+    shadow.today = doc.get("date") or shadow.today
+    shadow.capture = {}
+    shadow.op = doc["op"]
+    try:
+        replay(shadow, doc["op"])
+    except (OSError, ValueError) as exc:
+        raise ValueError("原操作前提已失效：%s。已保留清单与已写入部分；恢复原输入后重试，"
+                         "或用 --recover %s --rollback 撤回本操作写入的文件" % (exc, key))
+    if shadow.capture != {rel: item["text"] for rel, item in changes.items()}:
+        raise ValueError("按当前输入重算的写入与清单不一致，原操作前提已变化。已保留清单与已写入部分；"
+                         "核对后用 --recover %s --rollback 撤回" % key)
+    for path, content, before in pending:
+        put_file(path, content, before)
+    finish(ctx, journal, changes, doc)
+    return {"recovered": True}, "已重验原操作前提并完成受管写入"
 
 
 COLLISIONS = ("ID_DUPLICATE", "LEDGER_DUPLICATE_KEY", "ARCHIVE_ID_COLLISION")
@@ -116,13 +199,17 @@ HANDOFF_FIELDS = {"next_action", "blockers", "unverified", "ruled_out", "pending
                   "evidence_run_id"}
 
 
-def require_clean(ctx, cid=None):
+def require_clean(ctx, cid=None, *, hotfix_id=None, creating=False):
     """状态与总账写入要求全局无阻断。
 
     cid 仅用于只写本卡的交接与交还：其他卡的错误不阻断记录现场，
-    卡号冲突、全局错误及本卡自身问题仍拒绝写入。
+    补票仅豁免本卡 HOTFIX_OPEN，卡号冲突、全局错误及本卡其他问题仍拒绝写入。
+    creating 用于 A6 建卡：未闭环 Hotfix 的告警不阻断登记新卡（含另一起故障的补卡），
+    新卡在补票完成前仍不能领取或同步。
     """
-    blocking = [f for f in ctx.findings if f["sev"] != "ADVISORY"]
+    blocking = [f for f in ctx.findings if f["sev"] != "ADVISORY"
+                and not own_hotfix_warning(f, hotfix_id)
+                and not (creating and f["sev"] == "WARN" and f["code"] == "HOTFIX_OPEN")]
     if cid is not None:
         blocking = [f for f in blocking if f["card"] in (None, cid)]
     collisions = [f for f in ctx.findings if f["code"] in COLLISIONS]
@@ -139,6 +226,8 @@ def sync_gaps(ctx, card, cid, track, target, git):
     gaps = []
     if not git["snapshot"]:
         gaps.append("工作区快照不可核对")
+    elif target == "closed" and not closure_matches(card, git):
+        gaps.append(CLOSURE_RECHECK)
     elif target == ACCEPTANCE_STATE[track]:
         state = evidence_state(card, track, git)
         if state != "match":
@@ -149,6 +238,10 @@ def sync_gaps(ctx, card, cid, track, target, git):
         gaps.append("验收项或总结果未全部为 true")
     if not all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff")):
         gaps.append("缺少人工确认原话或签署人")
+    elif target == ACCEPTANCE_STATE[track] and not signoff_matches(proof):
+        # 验收轮次以实测流水区分：换绑新流水后须取得并记录本轮确认，原话可以相同。
+        gaps.append("人工确认未对应当前实测流水，取得本轮确认后将 signoff_run_id 记为 %s"
+                    % (str(proof.get("run_id") or "").strip() or "当前 run_id"))
     if track == "task" and not card.get("tasks"):
         gaps.append("缺少工作项")
     if note.get("blockers"):
@@ -166,6 +259,32 @@ def gate_digest(ctx, card, git):
     doc = (card.get("target") or {}).get("design_doc")
     return digest([fields, ctx.read_text(doc) if doc else None, git.get("snapshot"),
                    git.get("branch"), git.get("head")])
+
+
+def bind_run(note, proof, run, git):
+    if not runid_ok(run) or run != proof.get("run_id") or not git["snapshot"]:
+        raise ValueError("记录实测基准需要可核对的工作树及本卡实际测试流水")
+    bound = note.get("tested", {})
+    retired = note.get("retired_run_ids", [])
+    if (not isinstance(bound, dict) or not isinstance(retired, list)
+            or not all(isinstance(r, str) and runid_ok(r) for r in retired)):
+        raise ValueError("本卡实测流水记录异常，请核对原始证据")
+    key = str(run).strip()
+    if key in retired:
+        raise ValueError("该实测流水已被替换，请重新测试并记录新的 run_id")
+    checks = digest(proof.get("checks"))
+    if bound:
+        previous = bound.get("run_id")
+        if not runid_ok(previous):
+            raise ValueError("本卡已有绑定缺少有效流水，请核对原始证据")
+        if key == str(previous).strip():
+            if bound.get("snapshot") != git["snapshot"]:
+                raise ValueError("该实测流水已绑定其他实现快照；实现变化后须重新测试并记录新的 run_id")
+            if previous != run or bound.get("checks") != checks:
+                raise ValueError("该实测流水已绑定其他验收记录，请重新测试并记录新的 run_id")
+            return  # 原样重试保留首次实测的 HEAD。
+        note["retired_run_ids"] = retired + [str(previous).strip()]
+    note["tested"] = dict(snapshot=git["snapshot"], run_id=run, checks=checks, head=git["head"])
 
 
 def update_card(ctx, args):
@@ -200,15 +319,7 @@ def update_card(ctx, args):
             raise ValueError("已有 handoff 与当前结构冲突")
         git = workspace(ctx)
         if "evidence_run_id" in fields:
-            run = fields.pop("evidence_run_id")
-            proof = proof_of(card, track)
-            if not runid_ok(run) or run != proof.get("run_id") or not git["snapshot"]:
-                raise ValueError("记录实测基准需要可核对的工作树及本卡实际测试流水")
-            bound = note.get("tested") if isinstance(note.get("tested"), dict) else {}
-            if bound.get("run_id") == run and bound.get("snapshot") != git["snapshot"]:
-                raise ValueError("该实测流水已绑定其他实现快照；实现变化后须重新测试并记录新的 run_id")
-            note["tested"] = dict(snapshot=git["snapshot"], run_id=run,
-                                  checks=digest(proof.get("checks")), head=git["head"])
+            bind_run(note, proof_of(card, track), fields.pop("evidence_run_id"), git)
         for key, value in fields.items():
             if key == "next_action":
                 if not isinstance(value, str):
@@ -219,7 +330,7 @@ def update_card(ctx, args):
         note["checkpoint"] = {k: git[k] for k in ("branch", "head", "snapshot")}
     elif args.sync:
         gate = card.get("gate") or {}
-        git = workspace(ctx)
+        git = workspace(ctx, closure_card=card if track == "change" else None)
         if (gate.get("exit_code") != 0 or gate.get("last_failure")
                 or gate.get("from_status") != card["status"] or gate.get("target_status") != args.to
                 or gate.get("input_digest") != gate_digest(ctx, card, git)):
@@ -228,6 +339,8 @@ def update_card(ctx, args):
         if gaps:
             raise ValueError("本卡仍有缺口，不能同步收口：" + "；".join(gaps))
         card["status"] = args.to
+        if args.to == "verified":
+            card["handoff"]["accepted"] = acceptance_digest(card, git)
         if args.to in CLOSED:
             card.pop("owner", None)
     updates = {rel: card}
@@ -235,23 +348,23 @@ def update_card(ctx, args):
         idx_rel = "docs/devel/%s/index.json" % track
         idx = copy.deepcopy(ctx.load_json(idx_rel))
         ledger_cards(idx, track)[cid]["status"] = card["status"]
-        idx["updated_at"] = date.today().isoformat()
+        idx["updated_at"] = ctx.today
         updates[idx_rel] = idx
     write_group(ctx, updates)
 
 
-def record_gates(ctx, cards, selected=None):
+def record_gates(ctx, cards, selected=None, preflight_git=None):
     # 全局/其他卡违规同样阻断本次完整门禁，不把局部无错误伪装成整体通过。
     _, _, code = summarize(ctx)
     updates = {}
-    git = workspace(ctx) if selected else {}
+    git = (preflight_git or workspace(ctx)) if selected else {}
     for rel, card, cid in cards:
         if selected is not None and cid != selected:
             continue
         actual = copy.deepcopy(ctx.load_json(rel))
         prev = actual.get("gate") if isinstance(actual.get("gate"), dict) else {}
         gate = {"tool": "adflow-verify", "version": VERSION,
-                "ran_at": date.today().isoformat(), "exit_code": code}
+                "ran_at": ctx.today, "exit_code": code}
         if cid == ctx.proposed_id:
             # 同时记下预检时的真实状态，回执据此显示 from → to，不靠推断。
             gate["from_status"] = actual.get("status")
@@ -330,6 +443,8 @@ def render_receipt(ctx, card, cid, rel, track, code):
         human = "已驳回，返工后重新请求确认"
     elif quote:
         human = "「%s」— %s" % (cell(quote), cell(proof.get("signoff")))
+        if str(proof.get("signoff_run_id") or "").strip():
+            human += " · 确认流水 %s" % cell(proof.get("signoff_run_id"))
     else:
         human = "待人工确认"
     if track == "change":
@@ -368,6 +483,8 @@ def render_receipt(ctx, card, cid, rel, track, code):
 
 
 def after_write(ctx, args, data, message):
+    if ctx.capture is not None:  # 恢复重验只收集写入，不复核也不输出
+        return 0
     fresh = Ctx(ctx.root)
     fresh.focus, fresh.compact = ctx.focus, ctx.compact
     audit(fresh)
