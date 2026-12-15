@@ -4,7 +4,7 @@
   "title": "确认后按指定版本保留式升级",
   "version": "v1.10.0",
   "milestone": "M8",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "codex/version-update-clean",
   "depends_on": [],
   "handoff": {
@@ -17,13 +17,11 @@
     "unverified": [
       "未从线上下载尚未发布的 v1.10.0，未升级真实业务项目"
     ],
-    "pending_decisions": [
-      "请确认本轮验收结果"
-    ],
-    "next_action": "等待本轮验收与提交授权，按验收结果处理并复核。",
+    "pending_decisions": [],
+    "next_action": "已获本轮人工验收，通过目标预检后同步完成状态。",
     "checkpoint": {
       "branch": "codex/version-update-clean",
-      "head": "37207eba22e2d490599807d608eb62e0a2835471",
+      "head": "824dde6b652eaa392374ee0f39e8a0da1df9191f",
       "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
     }
   },
@@ -64,9 +62,9 @@
   "acceptance": {
     "result": true,
     "run_id": "local-20261215-153209",
-    "user_quote": "",
-    "signoff": "",
-    "signoff_run_id": "",
+    "user_quote": "确认验收本轮 T11–T13，完成三张卡",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261215-153209",
     "checks": [
       {
         "item": "受信版本拉取",
@@ -92,13 +90,16 @@
     ]
   },
   "sync": {
-    "commit": ""
+    "commit": "824dde6b652eaa392374ee0f39e8a0da1df9191f"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.9.0",
-    "ran_at": "",
-    "exit_code": null
-  },
-  "owner": "Codex"
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "deef5da38fecb0a59b1332e8fe63c344139c76b347a0a0b279f40e78204d452a",
+    "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
+  }
 }
