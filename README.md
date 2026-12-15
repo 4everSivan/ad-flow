@@ -43,7 +43,7 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 
 ![ad-flow 第一次初始化的八格漫画，鲸鱼娘盘点资产、备份旧文档、安装治理规范并运行校验](docs/assets/ad-flow-initialization-comic.png)
 
-初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 创建隔离快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（24 个治理文件 + 10 个校验器文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
+初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 创建隔离快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（24 个治理文件 + 12 个校验器文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
 
 ### 2. 日常使用
 
@@ -66,6 +66,12 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 | 等于 1.9.0 | 先只读核对完整性；带 `--upgrade` 或 `--force` 时才刷新受管规范 |
 | 高于 1.9.0 | 拒绝降级（即使带 `--force`） |
 | 版本来源冲突或格式无效 | 报错停止，不做写入 |
+
+安装新版校验器后，普通复核每 24 小时查询一次 GitHub 稳定版，同一用户的项目共用缓存。超时或限流也冷却 24 小时，检查结果不改变门禁退出码。离线环境可设 `ADFLOW_NO_UPDATE_CHECK=1`。Agent 可用 `--check-update --json` 查询，必要时加 `--force` 重试。返回 `error` 表示本次未能确认最新版本。
+
+看到 `UPDATE_AVAILABLE` 后，Agent 先说明版本与发布链接。用户确认后，Agent 用 `--upgrade VERSION --confirm-quote "原话" --json` 拉取官方新旧版本，在临时目录核对并合并受管文件。遇到本地校验器补丁、文档冲突或旧布局时保留原件并报告。写入操作沿用 POSIX 工作树锁，文档合并需要 Git。只更新当前项目，保留回滚快照。复核看 `applied` 与各检查的退出码，已有卡片问题单独处理。旧项目首次接入仍由技能执行保留式升级。
+
+需要清理时，`--clean` 仅处理可确认归属的闲置缓存。只有用户点名备份或运行目录后才可运行 `--clean --target backup --plan --json` 或对应的 `local` 预览。展示清单、文件数、字节数和摘要后，取得本轮明确确认，再以相同目标执行 `--apply PLAN_ID --confirm-quote "原话"`。清单变化须重新确认，删除无法撤回。
 
 > 归档区若存在历史非终态卡，升级只报告 `ARCHIVE_NON_TERMINAL`（Exit 4）不自动改写，需按 [异常流与账实修复](references/06-exception-and-hotfix.md#四归档批次账实不符修复-archive-ledger-remediation) 由人工定口径处置。
 
@@ -116,7 +122,7 @@ flowchart TD
 
 ## 安装产物
 
-目标项目会获得 **24 个治理文件 + 10 个校验器文件**（`local/` 与 `_adflow_backup/` 按需生成）：
+目标项目会获得 **24 个治理文件 + 12 个校验器文件**（`local/` 与 `_adflow_backup/` 按需生成）：
 
 ```text
 <目标项目根目录>/
@@ -148,7 +154,9 @@ flowchart TD
         ├── query.py
         ├── views.py
         ├── ops.py
-        └── scaffold.py
+        ├── scaffold.py
+        ├── maintenance.py
+        └── upgrade.py
 ```
 
 ---
@@ -228,7 +236,7 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 ```text
 skills/ad-flow/
 ├── SKILL.md                          # Agent 技能入口与命令面约束
-├── workflow.yaml                     # 8 步初始化状态机与 24 个治理文件 + 10 个校验器文件的安装/升级映射
+├── workflow.yaml                     # 8 步初始化状态机与 24 个治理文件 + 12 个校验器文件的安装/升级映射
 ├── README.md & AGENTS.md             # 仓库说明与本仓维护约定（不安装到目标项目）
 ├── .github/workflows/ci.yml          # Linux/macOS (Python 3.9/3.12) & Ubuntu 22.04 (3.7) CI
 ├── scripts/                          # 安装到目标项目的校验器（adflow_verify.py / adflow-verify / adflow/ 包）
@@ -237,7 +245,7 @@ skills/ad-flow/
 ├── examples/                         # 卡片、总账与设计文档样例
 └── tools/                            # 维护者测试与发版工具（不安装到目标项目）
     ├── check.sh                      # 统一检查入口：单测 + 版本校验 + 包映射 + shell 语法
-    ├── check_package.py              # 校验 workflow.yaml 机器块与 24 + 10 映射
+    ├── check_package.py              # 校验 workflow.yaml 机器块与 24 + 12 映射
     ├── bump_version.py               # 同步全部版本锚点并切分 CHANGELOG
     └── test_*.py                     # 校验器、诊断目录、包映射、脚手架、命令面、协作与 3.7 兼容测试
 ```

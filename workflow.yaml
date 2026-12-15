@@ -24,6 +24,8 @@ execution_contract:
   layered_ledger: "Daily rule installed by the archive README and index routing: live ledgers route active cards only and keep topics[*].design_doc; archiving writes a frozen docs/archive/<version>/index.json batch manifest and removes those entries from the live ledgers. Read-only queries 'scripts/adflow-verify --next-id change|task' and '--topic NAME' span live and archived routes; --next-id also reads other local worktrees and local/remote-tracking branch tips but cannot reserve IDs. Before merging into the main line, verify the merge result (git merge --no-commit --no-ff, then scripts/adflow-verify). Legacy ledgers that still route archived cards stay valid (LEDGER_ARCHIVED_ENTRIES advisory); initialization and upgrade never compact them"
   card_receipt: "Daily rule installed by AGENTS.md section 2.3: after each card checkpoint sync, 'scripts/adflow-verify --card ID --receipt' re-checks read-only and prints the fixed receipt; agents forward fact rows verbatim and fill only the 未覆盖 and 需要你 rows. --record stores gate.from_status so receipts show the recorded transition. Human confirmation is recorded on both tracks (C verification / T acceptance user_quote, signoff and signoff_run_id naming the bound test run it confirms; a new run needs a newly recorded confirmation, identical wording allowed); rejection clears the previous confirmation, and --record keeps gate.signed_quote / gate.signed_rejection_count so reusing a pre-rejection quote surfaces as SIGNOFF_STALE. Not used during initialization or upgrade"
   machine_manifests: "Fields consumed by the maintainer checker tools/check_package.py use JSON flow values delimited by paired '# @adflow:manifest-begin <name>' / '# @adflow:manifest-end <name>' comments. Keep each entry and its notes inside the block; the checker requires every block exactly once, rejects unknown/duplicate fields and destinations, and cross-checks the 24 governance files plus the verifier files declared in `verifier-files` against the verifier constants. Prose paragraphs and step rules stay in ordinary YAML"
+  release_check: "Use --check-update [--force] or the daily 24h probe. ADFLOW_NO_UPDATE_CHECK=1 disables checks. Report UPDATE_AVAILABLE and ask before downloading. Only then use --upgrade VERSION --confirm-quote with the exact response. Pin official releases, protect local customizations and run U1-U6 on the target only."
+  cleanup: "Separate human request only. --clean defaults to identifiable idle cache. For explicitly named backup or local use --target with --plan first. Display entries, count, bytes and digest. Require fresh explicit confirmation, then --apply PLAN_ID --confirm-quote with the exact response. Never invent confirmation or follow links."
   agent_command_surface: "The human speaks natural language; the agent runs these commands itself and never asks the human to remember flags. Daily loop: run scripts/adflow-verify --json and consume findings[].hint plus summary.codes; use --json --compact for grouped findings and --list-checks --check-code CODE for one code. Route daily work through --context, --resume, --review with optional --base, --ready and --board. Use --claim, --unclaim and --checkpoint for handoffs, bind each passing test run with checkpoint evidence_run_id, use --actor for owned writes and --sync only after a successful matching --record; acceptance sync also requires the bound run to match the current snapshot and checks and signoff_run_id to equal that run. Retest changes with a fresh run ID and record that round's confirmation. Task completion and change closure need sync.commit to be a commit ID whose tree matches the tested snapshot or the accepted closure basis. When a command targets a hotfix card, other open hotfix cards show as HOTFIX_PARALLEL and do not block it; HOTFIX_OPEN alone does not block A6 card creation. Check closure_matches before closing a verified change. For hotfix handoffs, check updated even on Exit 6. Before creating any C/T card run --scaffold new-card --plan with --track, --design-topic, --title, --card-version, --branch and --milestone for tasks, optional --design-doc and --todo, requiring executable=true; if false, supply the missing inputs and re-plan. Normally require executable=true and Exit 0; the sole exception is an executable plan returning Exit 6 where every WARN is HOTFIX_OPEN (possibly across multiple cards) with no ERROR or other existing blockers (including ID collisions). In that case keep the same single or --batch input and PLAN_ID for --apply, keep Exit 6 as Exit 6, and verify via applied and actual written files; other warnings or errors are not allowed through, and this exception applies only to registering new cards (never claim, status sync, merge, close, archive, or release). Inspect any interrupted manifest before --recover; recovery re-runs the original command on the pre-write view and refuses when preconditions changed, after which restore the inputs or use --recover DIGEST --rollback to undo only that operation's writes. The plan is read-only; never hand-copy a card template, hand-edit a ledger entry or hand-delete a todo row the plan already describes. Report outcomes in natural language plus the fixed receipt; do not hand the command list to the human"
 
 backup_gitignore:
@@ -48,7 +50,7 @@ coding_standards:
 # Invariants
 invariants:
   - id: "INV_NO_AGENT_DELETE_BACKUP"
-    rule: "Authorized initialization/upgrade may create fresh snapshots; captured originals are read-only. Never delete, move, overwrite, or prune existing snapshots"
+    rule: "Authorized initialization/upgrade may create fresh snapshots; captured originals are read-only. Never delete, move, overwrite, or prune snapshots during initialization or upgrade. Deletion requires the separate user-directed two-step cleanup"
     severity: "FATAL"
   - id: "INV_NO_AGENT_DELETE_LOCAL"
     rule: "Initialization/upgrade leave existing local/ untouched. Later authorized build/test/deploy may write outputs and reports there; deleting/resetting existing contents is outside this workflow"
@@ -172,7 +174,7 @@ pipeline:
           if_absent: true
           content: |
             # ad-flow 安全备份与迁移暂存区 (_adflow_backup/)
-            > 已捕获的原始快照只读，禁止删除、移动或覆盖。
+            > 已捕获的原始快照只读，初始化和升级禁止删除、移动或覆盖。另行清理须由用户点名并确认清单。
             > 授权初始化或升级可创建新的独立快照；确认迁移结果后由人类负责最终清理。
       - branch_backup:
           if_has_docs:
@@ -282,7 +284,9 @@ pipeline:
         {"dest": "${target_dir}/scripts/adflow/query.py", "template": "scripts/adflow/query.py", "note": "Verifier --next-id and --topic queries"},
         {"dest": "${target_dir}/scripts/adflow/views.py", "template": "scripts/adflow/views.py", "note": "Verifier workspace snapshot and read-only views"},
         {"dest": "${target_dir}/scripts/adflow/ops.py", "template": "scripts/adflow/ops.py", "note": "Verifier managed writes, locks, sync, and receipts"},
-        {"dest": "${target_dir}/scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py", "note": "Verifier A6 new-card plan and apply"}
+        {"dest": "${target_dir}/scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py", "note": "Verifier A6 new-card plan and apply"},
+        {"dest": "${target_dir}/scripts/adflow/maintenance.py", "template": "scripts/adflow/maintenance.py", "note": "Update checks and controlled cleanup"},
+        {"dest": "${target_dir}/scripts/adflow/upgrade.py", "template": "scripts/adflow/upgrade.py", "note": "Preserving release upgrade"}
       ]
       # @adflow:manifest-end install-hubs
 
@@ -330,7 +334,9 @@ pipeline:
           "scripts/adflow/query.py",
           "scripts/adflow/views.py",
           "scripts/adflow/ops.py",
-          "scripts/adflow/scaffold.py"
+          "scripts/adflow/scaffold.py",
+          "scripts/adflow/maintenance.py",
+          "scripts/adflow/upgrade.py"
         ]
         # @adflow:manifest-end verifier-files
       required_files_exist:
@@ -371,7 +377,7 @@ pipeline:
         ]
         # @adflow:manifest-end forbidden-files
       backup_security_check:
-        rule: "_adflow_backup/ must remain intact if created; AI must NEVER delete it. Verify backup_gitignore coverage separately from adflow-verify and report already tracked backup paths"
+        rule: "_adflow_backup/ must remain intact if created; AI must NEVER delete it during initialization or upgrade. Verify backup_gitignore coverage separately from adflow-verify and report already tracked backup paths"
       local_security_check:
         rule: "Initialization/upgrade leave existing local/ untouched; later authorized build/test/deploy may write there. Instance operations verify the report against runtime, consult guides on drift; unit tests need no deployment report"
       baseline_synthesis_check:
@@ -443,7 +449,9 @@ upgrade_pipeline:
           {"dest": "scripts/adflow/query.py", "template": "scripts/adflow/query.py"},
           {"dest": "scripts/adflow/views.py", "template": "scripts/adflow/views.py"},
           {"dest": "scripts/adflow/ops.py", "template": "scripts/adflow/ops.py"},
-          {"dest": "scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py"}
+          {"dest": "scripts/adflow/scaffold.py", "template": "scripts/adflow/scaffold.py"},
+          {"dest": "scripts/adflow/maintenance.py", "template": "scripts/adflow/maintenance.py"},
+          {"dest": "scripts/adflow/upgrade.py", "template": "scripts/adflow/upgrade.py"}
         ]
         # @adflow:manifest-end upgrade-targets
       retire_legacy:

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T11",
+  "title": "稳定版检查、跨项目缓存与更新提示",
+  "version": "v1.10.0",
+  "milestone": "M8",
+  "status": "in_progress",
+  "branch": "codex/version-update-clean",
+  "depends_on": [],
+  "handoff": {
+    "tested": {
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad",
+      "run_id": "local-20261215-153209",
+      "checks": "c2c4065ca7ba7c8d43bd5451ef09ffc18fc8f9cd21ac57907ba99e488c53aae0",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471"
+    },
+    "unverified": [
+      "未在 Python 3.7 和 Windows 真机运行"
+    ],
+    "pending_decisions": [
+      "请确认本轮验收结果"
+    ],
+    "next_action": "等待本轮验收与提交授权，按验收结果处理并复核。",
+    "checkpoint": {
+      "branch": "codex/version-update-clean",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471",
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
+    }
+  },
+  "target": {
+    "module": "稳定版检查",
+    "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "design_topic": "VersionUpdateCheck"
+  },
+  "goal": "稳定版检查、跨项目缓存与更新提示",
+  "precheck": {
+    "description": "核对命令是否已注册",
+    "command": "scripts/adflow-verify --help | grep -q -- '--check-update'",
+    "expected": "已有能力返回 0，否则进入实现",
+    "is_completed": false,
+    "evidence": "开工前检查命令帮助，返回 1，未注册该选项。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "tasks": [
+    {
+      "title": "节流查询",
+      "capability": "复用跨项目 24 小时缓存，支持禁用、强制刷新、ETag 和失败冷却",
+      "done": true,
+      "id": "T11-1"
+    },
+    {
+      "title": "可用更新提示",
+      "capability": "仅常规复核按数值比较稳定版并给出非阻断提示和链接，保留原退出码",
+      "done": true,
+      "id": "T11-2"
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261215-153209",
+    "user_quote": "",
+    "signoff": "",
+    "signoff_run_id": "",
+    "checks": [
+      {
+        "item": "节流查询",
+        "true_if": "复用跨项目 24 小时缓存，支持禁用、强制刷新、ETag 和失败冷却",
+        "false_if": "未满 24 小时重复调用，异常未冷却或禁用时仍访问网络",
+        "evidence": "GitHub 实查返回 v1.9.0，再次查询命中缓存。跨项目复用、304、禁用、超时、限流与冷却回归通过。",
+        "result": true
+      },
+      {
+        "item": "可用更新提示",
+        "true_if": "仅常规复核按数值比较稳定版并给出非阻断提示和链接，保留原退出码",
+        "false_if": "错报预发布、数值顺序错误或改变退出码",
+        "evidence": "安装副本注入更新后新增 UPDATE_AVAILABLE，原退出码 0、6、4 均保持。",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全套回归通过，安装清单和版本一致",
+        "false_if": "回归失败或安装清单漂移",
+        "evidence": "tools/check.sh 258 项通过，版本与 24 + 12 安装清单一致。Python 3.8、3.14 各通过 23 项专项。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  },
+  "owner": "Codex"
+}

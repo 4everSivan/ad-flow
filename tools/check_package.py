@@ -10,7 +10,7 @@ Reads the "# @adflow:manifest-begin <name>" / "# @adflow:manifest-end <name>" bl
 (JSON values that are also valid YAML values) and asserts:
 
   * every expected block appears exactly once and parses as JSON;
-  * install mappings cover 24 governance files + the 10 verifier files declared
+  * install mappings cover 24 governance files + the 12 verifier files declared
     in TOOL_FILES with unique, project-relative destinations and existing
     template sources;
   * no orphan .tpl assets, every JSON asset/example parses;
@@ -351,6 +351,10 @@ def verify(root):
     if set(blocks.get("upgrade-readmes") or []) != readme_dests:
         problems.append("U3 同步目标与 Step 5 README 映射不一致")
     sources = {e["dest"]: e["source"] for e in entries}
+    upgrade = {row.get("dest") for row in blocks.get("upgrade-targets") or []
+               if isinstance(row, dict) and isinstance(row.get("dest"), str)}
+    if verifier - upgrade:
+        problems.append("升级清单缺少校验器文件: %s" % sorted(verifier - upgrade))
     for index, item in enumerate(blocks.get("upgrade-targets") or []):
         if not isinstance(item, dict):
             continue

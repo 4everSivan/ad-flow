@@ -248,6 +248,9 @@ CHECKS = {
     "TRANSITION_STATE": (
         "ERROR", "目标状态不被该轨支持",
         "按轨道选择目标状态：change 用 verified/closed，task 用 completed。"),
+    "UPDATE_AVAILABLE": (
+        "ADVISORY", "发现更新的 ad-flow 正式版本",
+        "向用户说明本地版本、最新版本和发布链接，明确确认后才对当前项目升级。"),
     "VERSION_DRIFT": (
         "ERROR", "AGENTS 标签与 index 版本不一致",
         "统一 AGENTS.md 标签与 docs/index.json.adflow_version；以 scripts/adflow_verify.py 的 VERSION 为准。"),
