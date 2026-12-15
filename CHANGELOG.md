@@ -8,8 +8,11 @@
 
 ### Added
 
-- [T06](docs/devel/task/T06.json) 将 2,929 行单文件校验器拆分为薄入口 `scripts/adflow_verify.py` 与纯 Python 3.7+ 标准库模块包 `scripts/adflow/`（core/catalog/audit/query/views/ops/scaffold）。CLI 参数、JSON 字段、退出码与诊断码保持兼容；安装与升级映射同步为 24 个治理文件加 10 个校验器文件。
-- [C009](docs/devel/change/C009.json) `--mode init` 核对入口与包版本、10 个校验器文件非空可导入、包装脚本可执行，新增 `TOOL_FILE_INVALID`（ERROR，init 核对）。技能包校验器检查同版本目标时逐字节比对校验器文件，已安装命令无法启动时由它定位损坏文件。日常命令遇到损坏的延迟加载模块时返回结构化 Exit 4，不再输出 traceback。
+- [T11](docs/devel/task/T11.json) 常规复核按用户缓存 24 小时检查正式版，支持显式刷新、离线禁用与非阻断更新提示。
+- [T12](docs/devel/task/T12.json) 用户确认后可按版本升级当前项目，核对官方发布、合并自定义内容、保留快照并复核。安装与升级清单扩为 24 个治理文件和 12 个校验器文件。
+- [T13](docs/devel/task/T13.json) 默认清理有归属的闲置缓存。备份与运行目录需单独点名、预览并确认清单。
+- [T06](docs/devel/task/T06.json) 将 2,929 行单文件校验器拆分为薄入口 `scripts/adflow_verify.py` 与纯 Python 3.7+ 标准库模块包 `scripts/adflow/`（core/catalog/audit/query/views/ops/scaffold）。CLI 参数、JSON 字段、退出码与诊断码保持兼容；安装与升级映射逐项列出模块。
+- [C009](docs/devel/change/C009.json) `--mode init` 核对入口与包版本、全部校验器文件非空可导入、包装脚本可执行，新增 `TOOL_FILE_INVALID`（ERROR，init 核对）。技能包校验器检查同版本目标时逐字节比对校验器文件，已安装命令无法启动时由它定位损坏文件。日常命令遇到损坏的延迟加载模块时返回结构化 Exit 4，不再输出 traceback。
 - [T10](docs/devel/task/T10.json) 交接可用 `ruled_out` 记录已实测排除的假设及依据。其他卡的错误不再阻断本卡检查点与交还；卡号冲突、全局错误和本卡问题仍拒绝写入。设计模板新增决策记录，T 卡讨论需写入可能被重提的否决方案、约束与重议条件。
 
 ### Changed

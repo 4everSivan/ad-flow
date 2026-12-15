@@ -1,0 +1,104 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T12",
+  "title": "确认后按指定版本保留式升级",
+  "version": "v1.10.0",
+  "milestone": "M8",
+  "status": "in_progress",
+  "branch": "codex/version-update-clean",
+  "depends_on": [],
+  "handoff": {
+    "tested": {
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad",
+      "run_id": "local-20261215-153209",
+      "checks": "7cb6827445b346c7643b2f659f5afab1cc7afd34c73ce6cadf77a8e710094295",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471"
+    },
+    "unverified": [
+      "未从线上下载尚未发布的 v1.10.0，未升级真实业务项目"
+    ],
+    "pending_decisions": [
+      "请确认本轮验收结果"
+    ],
+    "next_action": "等待本轮验收与提交授权，按验收结果处理并复核。",
+    "checkpoint": {
+      "branch": "codex/version-update-clean",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471",
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
+    }
+  },
+  "target": {
+    "module": "项目保留式升级",
+    "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "design_topic": "VersionUpdateCheck"
+  },
+  "goal": "确认后按指定版本保留式升级",
+  "precheck": {
+    "description": "核对命令是否已注册",
+    "command": "scripts/adflow-verify --help | grep -q -- '--upgrade'",
+    "expected": "已有能力返回 0，否则进入实现",
+    "is_completed": false,
+    "evidence": "开工前检查命令帮助，返回 1，未注册该选项。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "tasks": [
+    {
+      "title": "受信版本拉取",
+      "capability": "仅在明确确认后下载官方包并校验路径、来源与版本，退出清除暂存",
+      "done": true,
+      "id": "T12-1"
+    },
+    {
+      "title": "保留与复核",
+      "capability": "安全合并、快照、同步清单和版本、运行双重安装及普通复核，冲突时保护原文件",
+      "done": true,
+      "id": "T12-2"
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261215-153209",
+    "user_quote": "",
+    "signoff": "",
+    "signoff_run_id": "",
+    "checks": [
+      {
+        "item": "受信版本拉取",
+        "true_if": "仅在明确确认后下载官方包并校验路径、来源与版本，退出清除暂存",
+        "false_if": "无确认下载、信任非官方源、版本不符仍写入或残留暂存",
+        "evidence": "临时项目演练 v1.9.0 标签到本地 v1.10.0 候选包。拒绝未确认、错版、异常路径与越界链接，退出后无升级暂存。",
+        "result": true
+      },
+      {
+        "item": "保留与复核",
+        "true_if": "安全合并、快照、同步清单和版本、运行双重安装及普通复核，冲突时保护原文件",
+        "false_if": "冲突覆盖、快照或受保护内容损坏、校验失败仍报成功",
+        "evidence": "内外 init 和普通复核均为 0。自定义原文和快照保持，冲突拒绝写入，安装复核失败撤回受管改动。",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全套回归通过，安装清单和版本一致",
+        "false_if": "回归失败或安装清单漂移",
+        "evidence": "tools/check.sh 258 项通过，版本与 24 + 12 安装清单一致。Python 3.8、3.14 各通过 23 项专项。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  },
+  "owner": "Codex"
+}

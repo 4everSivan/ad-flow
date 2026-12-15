@@ -29,7 +29,10 @@
 
 ## 三、环境与资产
 
-构建、测试数据和运行产物放在 `local/`，AI 不得删除或重置。部署先读[指南](docs/guide/README.md)，核对现有实例与真实运行态，部署后更新 `local/deploy_report.md`。维护遵循[环境规范](docs/devel/env/README.md)。备份前确保 Git 忽略 `/_adflow_backup/`，快照只读。禁止泄露凭证或敏感拓扑，密钥经环境注入，忽略 .env。
+构建、测试数据和运行产物放在 `local/`，AI 不得擅自删除或重置。部署先读[指南](docs/guide/README.md)，核对现有实例与真实运行态，部署后更新 `local/deploy_report.md`。维护遵循[环境规范](docs/devel/env/README.md)。备份前确保 Git 忽略 `/_adflow_backup/`，快照只读。禁止泄露凭证或敏感拓扑，密钥经环境注入，忽略 .env。
+
+- 普通复核每 24 小时检查正式版，可设 `ADFLOW_NO_UPDATE_CHECK=1` 禁用。显式查询用 `--check-update [--force] --json`。遇到 `UPDATE_AVAILABLE` 先报告当前版本、可用版本、发布链接。明确确认后才用 `--upgrade VERSION --confirm-quote "原话" --json`。只升级当前项目，保留快照和自定义规则，遇到冲突报告原件，核对 applied 与各项复核结果。
+- 用户要求清缓存时用 `--clean`，仅处理可识别的闲置缓存。初始化、升级和收尾不得顺带清理。只有用户明确点名备份或 local 后，才可用 `--clean --target backup` 或 `--clean --target local` 加 `--plan --json`。原样展示待删路径、文件数、字节数和摘要，说明不可逆影响。收到针对清单的明确确认，才保留目标并将 plan 换为 `--apply PLAN_ID --confirm-quote "原话"`。禁止编造确认，清单变化后重新预览和确认。
 
 ## 四、开发与测试
 

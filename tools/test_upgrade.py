@@ -1,0 +1,178 @@
+"""真实安装、合并与复核，只替换 GitHub 元数据和压缩包传输。"""
+import io
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+from unittest.mock import patch
+
+from test_maintenance import Isolated, Response, metadata
+from adflow import VERSION
+from adflow import upgrade as u
+from adflow.core import TOOL_FILES
+
+SOURCE = Path(__file__).resolve().parents[1]
+NEW = "99.10.0"
+
+
+def bundle(number, edits=None):
+    files = {path.relative_to(SOURCE).as_posix() for path in u.sources(SOURCE, VERSION).values()}
+    files.add("workflow.yaml")
+    out = io.BytesIO()
+    with tarfile.open(mode="w:gz", fileobj=out) as archive:
+        for rel in sorted(files):
+            path = SOURCE / rel
+            body = path.read_bytes().replace(VERSION.encode(), number.encode())
+            if edits and rel in edits:
+                body = edits[rel](body)
+            info = tarfile.TarInfo("project/" + rel)
+            info.mode = path.stat().st_mode & 0o777
+            info.size = len(body)
+            archive.addfile(info, io.BytesIO(body))
+        for rel in u.TEMPLATES:
+            info = tarfile.TarInfo("project/" + rel)
+            info.type = tarfile.SYMTYPE
+            info.linkname = "../../templates/" + rel + ".tpl"
+            archive.addfile(info)
+    return out.getvalue()
+
+
+class Upgrades(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.fetch = patch.object(u, "request")
+        self.archives = self.fetch.start()
+        self.addCleanup(self.fetch.stop)
+        self.args = ["--upgrade", "v" + NEW, "--confirm-quote", "确认升级当前项目到 v" + NEW]
+        self.http.side_effect = [metadata("v" + NEW), metadata("v" + VERSION)]
+        self.archives.side_effect = [Response(bundle(NEW)), Response(bundle(VERSION))]
+
+    def files(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes()
+                for p in self.root.rglob("*") if p.is_file() and ".git" not in p.parts}
+
+    def test_real_upgrade_retains_custom_data_and_validates(self):
+        subprocess.run(["git", "init", "-q"], cwd=str(self.root), check=True)
+        (self.root / ".gitignore").write_text("# user")
+        (self.root / "local").mkdir()
+        (self.root / "local/data").write_bytes(b"local")
+        previous = self.root / "_adflow_backup/upgrade_snapshot/old"
+        previous.mkdir(parents=True)
+        (previous / "file").write_text("previous")
+        for rel in ("AGENTS.md", "docs/devel/design/README.md", "docs/archive/README.md"):
+            with (self.root / rel).open("a") as out:
+                out.write("\n### 项目扩展\n\n保留这段原文\n")
+        for rel in ("docs/standards/task-template.json", "docs/standards/coding.json", "docs/index.json"):
+            path = self.root / rel
+            obj = json.loads(path.read_text())
+            obj["project_field"] = 42
+            path.write_text(json.dumps(obj))
+        before = self.files()
+        data = self.cli(*self.args)["upgrade"]
+        self.assertTrue(data["applied"])
+        self.assertTrue(all(data[k]["exit_code"] == 0 for k in ("init", "source_init", "process")))
+        self.assertEqual(list(self.staging.iterdir()), [])
+        self.assertEqual(self.http.call_count, 2)
+        self.assertEqual(self.archives.call_count, 2)
+        after = self.files()
+        for rel, original in before.items():
+            if rel == ".gitignore":
+                self.assertEqual(after[rel], b"# user\n/_adflow_backup/\n")
+            elif rel in data["updated"]:
+                self.assertEqual(after[data["snapshot"] + "/" + rel], original, rel)
+            else:
+                self.assertEqual(after[rel], original, rel)
+        self.assertIn("保留这段原文", after["AGENTS.md"].decode())
+        self.assertIn(NEW.encode(), after["AGENTS.md"])
+        self.assertEqual(json.loads(after["docs/index.json"])["project_field"], 42)
+        template = json.loads(after["docs/standards/task-template.json"])
+        self.assertEqual(template["project_field"], 42)
+        self.assertEqual(template["gate"]["version"], NEW)
+
+    def test_confirmation_and_downgrade_precede_network(self):
+        before = self.files()
+        self.cli("--upgrade", NEW, code=4)
+        self.cli("--upgrade", NEW, "--confirm-quote", "yes", code=4)
+        self.cli("--upgrade", NEW, "--confirm-quote", "暂不升级这个项目", code=4)
+        self.cli("--upgrade", VERSION, "--confirm-quote", "确认升级目标项目", code=4)
+        self.http.assert_not_called()
+        self.archives.assert_not_called()
+        self.assertEqual(before, self.files())
+
+    def test_conflicting_document_and_template_fields_refuse_merge(self):
+        with self.assertRaisesRegex(ValueError, "无法安全合并"):
+            u.merge_document(self.staging, "AGENTS.md", b"base\n", b"local\n", b"new\n")
+        with self.assertRaisesRegex(ValueError, "自定义字段冲突"):
+            u.merge_fields({"x": 1}, {"x": 2}, {"x": 3}, "template")
+        self.assertEqual(u.merge_fields({"x": 1}, {"x": 1, "custom": 2},
+                                        {"x": 3}, "template"), {"custom": 2, "x": 3})
+
+    def test_download_failure_cleans_staging_before_any_write(self):
+        self.archives.side_effect = TimeoutError("test timeout")
+        before = self.files()
+        data = self.cli(*self.args, code=4)["upgrade"]
+        self.assertIn("test timeout", data["error"])
+        self.assertFalse(list(self.staging.iterdir()))
+        self.assertEqual(before, self.files())
+
+    def test_changed_release_tag_rejected_before_download(self):
+        self.http.side_effect = [metadata("v8.0.0")]
+        self.cli(*self.args, code=4)
+        self.archives.assert_not_called()
+        self.assertFalse(list(self.staging.iterdir()))
+
+    def test_patch_conflict_has_no_target_side_effects(self):
+        with (self.root / TOOL_FILES[0]).open("a") as stream:
+            stream.write("# LOCAL PATCH\n")
+        before = self.files()
+        data = self.cli(*self.args, code=4)["upgrade"]
+        self.assertIn("本地校验器改动", data["error"])
+        self.assertEqual(before, self.files())
+        self.assertEqual(list(self.staging.iterdir()), [])
+
+    def test_untrusted_or_inconsistent_archive_rejected_before_writes(self):
+        self.archives.side_effect = [Response(bundle(VERSION))]
+        before = self.files()
+        data = self.cli(*self.args, code=4)["upgrade"]
+        self.assertIn("版本不符", data["error"])
+        self.assertEqual(before, self.files())
+        self.assertEqual(list(self.staging.iterdir()), [])
+
+    def test_unsafe_archive_paths_types_and_links(self):
+        for path, kind in [("pkg/../out", tarfile.REGTYPE), ("/tmp/abs", tarfile.REGTYPE),
+                           ("pkg/x", tarfile.SYMTYPE), ("pkg/y", tarfile.LNKTYPE),
+                           ("pkg/z", tarfile.CHRTYPE)]:
+            with self.subTest(path=path):
+                stream = self.home / "test.tar.gz"
+                with tarfile.open(str(stream), "w:gz") as tar:
+                    info = tarfile.TarInfo(path)
+                    info.type = kind
+                    info.linkname = "../../escape"
+                    tar.addfile(info)
+                with self.assertRaises(ValueError):
+                    u.unpack(stream, self.home / "extract")
+                self.assertFalse((self.home / "out").exists())
+
+    def test_failed_init_restores_writes_and_keeps_snapshot(self):
+        bad = bundle(NEW, {"scripts/adflow/query.py": lambda _: b"# missing entrypoints\n"})
+        self.archives.side_effect = [Response(bad), Response(bundle(VERSION))]
+        before = self.files()
+        data = self.cli(*self.args, code=4)["upgrade"]
+        self.assertFalse(data["applied"])
+        self.assertEqual(data["rollback_conflicts"], [])
+        self.assertEqual(data["init"]["exit_code"], 4)
+        self.assertTrue((self.root / data["snapshot"]).exists())
+        after = self.files()
+        self.assertEqual(before, {k: after[k] for k in before})
+        self.assertEqual(list(self.staging.iterdir()), [])
+
+    def test_existing_violations_surface_without_rewriting_cards(self):
+        archived = self.root / "docs/archive/v0.1.0/task/T01.json"
+        archived.parent.mkdir(parents=True)
+        archived.write_text('{"id":"T01","status":"pending"}')
+        before = archived.read_bytes()
+        data = self.cli(*self.args, code=4)["upgrade"]
+        self.assertTrue(data["applied"], data)
+        self.assertEqual(data["process"]["exit_code"], 4)
+        self.assertIn("ARCHIVE_NON_TERMINAL", [r["code"] for r in data["process"]["findings"]])
+        self.assertEqual(archived.read_bytes(), before)

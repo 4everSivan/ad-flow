@@ -91,6 +91,13 @@ def build_parser():
     action.add_argument("--recover", metavar="DIGEST", help="核对摘要并重验原操作前提后继续被中断的受管写入")
     ap.add_argument("--rollback", action="store_true",
                     help="与 --recover 搭配：撤回被中断操作已写入的文件并作废清单")
+    maintenance = ap.add_mutually_exclusive_group()
+    maintenance.add_argument("--check-update", action="store_true", help="查询最新稳定版，不下载源码")
+    maintenance.add_argument("--upgrade", metavar="VERSION", help="经用户确认后按指定正式版本升级目标项目")
+    maintenance.add_argument("--clean", action="store_true", help="清理缓存，受保护目标先 --plan 再确认")
+    ap.add_argument("--force", action="store_true", help="仅 --check-update 跳过 24 小时冷却")
+    ap.add_argument("--target", action="append", help="--clean 目标 cache、backup、local，可重复或逗号分隔")
+    ap.add_argument("--confirm-quote", help="升级或执行受保护清理的用户确认原话")
     return ap
 
 
@@ -114,6 +121,24 @@ def main(argv=None):
         ap.error("--base 仅用于 --review")
     if args.check_code and not args.list_checks:
         ap.error("--check-code 需要 --list-checks")
+    if args.force and not args.check_update or args.target and not args.clean:
+        ap.error("--force 仅用于 --check-update，--target 仅用于 --clean")
+    if args.confirm_quote and not (args.upgrade or (args.clean and args.apply)):
+        ap.error("--confirm-quote 仅用于 --upgrade 或 --clean --apply")
+    if args.check_update or args.upgrade or args.clean:
+        permitted = {"json", "compact", "target_dir", "check_update", "clean", "upgrade",
+                     "force", "target", "confirm_quote"}
+        if args.clean:
+            permitted.update(("plan", "apply"))
+        defaults = vars(ap.parse_args([]))
+        if any(k not in permitted and vars(args)[k] != value for k, value in defaults.items()):
+            ap.error("维护命令不可混用其他操作")
+        if args.plan and args.apply:
+            ap.error("--plan 与 --apply 互斥")
+        if any(t.strip() not in {"cache", "local", "backup"} for group in args.target or []
+               for t in group.split(",")):
+            ap.error("无效清理目标")
+        return maintenance_command(args)
     if (args.batch or args.apply) and not args.scaffold:
         ap.error("--batch/--apply 需要 --scaffold")
     if args.edit and (not args.card or args.receipt or args.record or bool(args.to) != args.sync):
@@ -199,6 +224,29 @@ def main(argv=None):
         return report(ctx, "process", args.json, False)
 
 
+def maintenance_command(args):
+    ctx = Ctx(args.target_dir)
+    ctx.compact, ctx.focus = args.compact, None
+    mode = "clean" if args.clean else "upgrade" if args.upgrade else "update"
+    data = {}
+    try:
+        if args.clean:
+            from adflow.maintenance import clean
+            clean(ctx.root, args, data)
+        elif args.upgrade:
+            from adflow.upgrade import upgrade
+            upgrade(ctx, args.upgrade, args.confirm_quote, data)
+        else:
+            from adflow.maintenance import update_notice
+            data = update_notice(ctx, args.force)
+    except (ImportError, SyntaxError) as exc:
+        ctx.hard("TOOL_FILE_INVALID", None, "scripts/adflow/", str(exc))
+    except (OSError, ValueError, RuntimeError) as exc:
+        ctx.hard("WRITE_REFUSED", None, "-", str(exc))
+        data["error"] = str(exc)
+    return report(ctx, mode, args.json, False, payload=({mode: data}, encoded(data).rstrip(), []))
+
+
 def replay(shadow, op):
     """在恢复视图中按原命令重算受管写入：与正常执行共用同一条检查路径，只收集不落盘。"""
     args = build_parser().parse_args([])
@@ -228,6 +276,10 @@ def execute(ctx, args):
         return report(ctx, "query", args.json, False, None, payload)
     else:
         cards = audit(ctx, args)
+        if not (args.view or args.card or args.record or args.release or args.next_id or args.topic
+                or args.scaffold or args.warn_only or args.recover):
+            from adflow.maintenance import update_notice
+            update_notice(ctx)
         if args.release is not None:
             check_release(ctx, cards, args.release)
         if args.view:

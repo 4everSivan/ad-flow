@@ -80,17 +80,17 @@ class PackageBaselineTests(unittest.TestCase):
         self.assertEqual(upgrade["U4_SYNC_CARD_TEMPLATES"]["retire_legacy"],
                          blocks["upgrade-retire"])
         self.assertEqual(len(blocks["install-readmes"]), 10)
-        self.assertEqual(len(blocks["install-hubs"]), 23)
+        self.assertEqual(len(blocks["install-hubs"]), 25)
         self.assertEqual(len(blocks["required-files"]), 24)
 
-    def test_install_graph_is_24_plus_2(self):
+    def test_install_graph_is_24_plus_12(self):
         blocks, problems = check_package.load_blocks(
             (REPO / "workflow.yaml").read_text(encoding="utf-8"))
         self.assertEqual(problems, [])
         entries = check_package.install_entries(blocks)
         verifier = set(blocks["verifier-files"])
-        self.assertEqual(len(entries), 34)
-        self.assertEqual(len([e for e in entries if e["dest"] in verifier]), 10)
+        self.assertEqual(len(entries), 36)
+        self.assertEqual(len([e for e in entries if e["dest"] in verifier]), 12)
         self.assertEqual(len([e for e in entries if e["dest"] not in verifier]), 24)
 
 
@@ -170,6 +170,13 @@ class MappingNegativeTests(unittest.TestCase):
             os.chmod(str(root / "scripts" / "adflow-verify"), 0o644)
         problems = self.problems(mutate)
         self.assertTrue(any("可执行权限" in p for p in problems), problems)
+
+    def test_upgrade_must_include_every_verifier_module(self):
+        def mutate(root):
+            rewrite(self, root,
+                    '          {"dest": "scripts/adflow/maintenance.py", "template": "scripts/adflow/maintenance.py"},',
+                    '')
+        self.assertTrue(any("升级清单缺少校验器文件" in p for p in self.problems(mutate)))
 
     def test_upgrade_template_mismatch_is_detected(self):
         def mutate(root):
@@ -287,7 +294,7 @@ class InstalledEntryTests(unittest.TestCase):
         project = Path(tmp.name) / "project"
         project.mkdir()
         written = render_install(project, entries)
-        self.assertEqual(len(written), 34)
+        self.assertEqual(len(written), 36)
         self.assertEqual(len([p for p in written if p.startswith("docs/")]), 22)
         for rel in ("AGENTS.md", "CHANGELOG.md"):
             self.assertIn(rel, written)

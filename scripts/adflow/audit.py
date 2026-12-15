@@ -483,6 +483,8 @@ TOOL_ENTRYPOINTS = {
     "adflow.ops": ["after_write", "put_file", "record_gates", "recover", "render_receipt",
                    "require_clean", "update_card", "writer"],
     "adflow.scaffold": ["prepare_scaffolds"],
+    "adflow.maintenance": ["clean", "update_notice"],
+    "adflow.upgrade": ["upgrade"],
 }
 _SMOKE = (
     "import importlib, json, sys\n"

@@ -68,6 +68,8 @@ TOOL_FILES = [
     "scripts/adflow/views.py",
     "scripts/adflow/ops.py",
     "scripts/adflow/scaffold.py",
+    "scripts/adflow/maintenance.py",
+    "scripts/adflow/upgrade.py",
 ]
 STANDARD_FILES = {
     "coding": "docs/standards/coding.json",

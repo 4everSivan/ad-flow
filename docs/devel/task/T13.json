@@ -1,0 +1,104 @@
+{
+  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "id": "T13",
+  "title": "可再生缓存清理与受保护目录两阶段确认",
+  "version": "v1.10.0",
+  "milestone": "M8",
+  "status": "in_progress",
+  "branch": "codex/version-update-clean",
+  "depends_on": [],
+  "handoff": {
+    "tested": {
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad",
+      "run_id": "local-20261215-153209",
+      "checks": "22e0865c7b9a45857f62f0263ad7f39db71f0eebf3056ed15bdfe1c2f7ed20e4",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471"
+    },
+    "unverified": [
+      "仅用临时数据验证，未清理用户实际备份或 local"
+    ],
+    "pending_decisions": [
+      "请确认本轮验收结果"
+    ],
+    "next_action": "等待本轮验收与提交授权，按验收结果处理并复核。",
+    "checkpoint": {
+      "branch": "codex/version-update-clean",
+      "head": "37207eba22e2d490599807d608eb62e0a2835471",
+      "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
+    }
+  },
+  "target": {
+    "module": "受控清理",
+    "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "design_topic": "VersionUpdateCheck"
+  },
+  "goal": "可再生缓存清理与受保护目录两阶段确认",
+  "precheck": {
+    "description": "核对命令是否已注册",
+    "command": "scripts/adflow-verify --help | grep -q -- '--clean'",
+    "expected": "已有能力返回 0，否则进入实现",
+    "is_completed": false,
+    "evidence": "开工前检查命令帮助，返回 1，未注册该选项。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "tasks": [
+    {
+      "title": "识别缓存",
+      "capability": "默认仅清理有归属且闲置的缓存，跳过无关和使用中的文件",
+      "done": true,
+      "id": "T13-1"
+    },
+    {
+      "title": "保护清单",
+      "capability": "按项目与目标预览路径和内容摘要，拒绝链接、计划漂移或无效确认，点名确认后仅移除清单内容",
+      "done": true,
+      "id": "T13-2"
+    }
+  ],
+  "acceptance": {
+    "result": true,
+    "run_id": "local-20261215-153209",
+    "user_quote": "",
+    "signoff": "",
+    "signoff_run_id": "",
+    "checks": [
+      {
+        "item": "识别缓存",
+        "true_if": "默认仅清理有归属且闲置的缓存，跳过无关和使用中的文件",
+        "false_if": "删除无关或活跃数据",
+        "evidence": "隔离目录实测只清理可识别缓存，保留其他项目、正在使用的暂存和无关文件，重复清理为空。",
+        "result": true
+      },
+      {
+        "item": "保护清单",
+        "true_if": "按项目与目标预览路径和内容摘要，拒绝链接、计划漂移或无效确认，点名确认后仅移除清单内容",
+        "false_if": "未经确认、清单改变或链接越界时仍删除",
+        "evidence": "临时项目验证缺确认、否定原话、陈旧摘要、目录链接和中断清单均拒绝，有效清单仅删除列明内容。",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全套回归通过，安装清单和版本一致",
+        "false_if": "回归失败或安装清单漂移",
+        "evidence": "tools/check.sh 258 项通过，版本与 24 + 12 安装清单一致。Python 3.8、3.14 各通过 23 项专项。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "commit": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "",
+    "exit_code": null
+  },
+  "owner": "Codex"
+}
