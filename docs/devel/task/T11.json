@@ -4,7 +4,7 @@
   "title": "稳定版检查、跨项目缓存与更新提示",
   "version": "v1.10.0",
   "milestone": "M8",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "codex/version-update-clean",
   "depends_on": [],
   "handoff": {
@@ -17,13 +17,11 @@
     "unverified": [
       "未在 Python 3.7 和 Windows 真机运行"
     ],
-    "pending_decisions": [
-      "请确认本轮验收结果"
-    ],
-    "next_action": "等待本轮验收与提交授权，按验收结果处理并复核。",
+    "pending_decisions": [],
+    "next_action": "已获本轮人工验收，通过目标预检后同步完成状态。",
     "checkpoint": {
       "branch": "codex/version-update-clean",
-      "head": "37207eba22e2d490599807d608eb62e0a2835471",
+      "head": "824dde6b652eaa392374ee0f39e8a0da1df9191f",
       "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
     }
   },
@@ -64,9 +62,9 @@
   "acceptance": {
     "result": true,
     "run_id": "local-20261215-153209",
-    "user_quote": "",
-    "signoff": "",
-    "signoff_run_id": "",
+    "user_quote": "确认验收本轮 T11–T13，完成三张卡",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261215-153209",
     "checks": [
       {
         "item": "节流查询",
@@ -92,13 +90,16 @@
     ]
   },
   "sync": {
-    "commit": ""
+    "commit": "824dde6b652eaa392374ee0f39e8a0da1df9191f"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.9.0",
-    "ran_at": "",
-    "exit_code": null
-  },
-  "owner": "Codex"
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "0cc734dffa8b54ccc723b8ea1baa2333f82ca23e17cf163f009c1d6675fcad9a",
+    "snapshot": "a15b8eeb9b7982a9fa6f4fce1ad81285d1f1220a3d86eae2d0eed461c1d32bad"
+  }
 }

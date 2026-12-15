@@ -56,7 +56,7 @@
       ]
     },
     "M8": {
-      "status": "in_progress",
+      "status": "completed",
       "tasks": [
         "T11",
         "T12",
@@ -157,7 +157,7 @@
       "depends_on": []
     },
     "T11": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "稳定版检查、跨项目缓存与更新提示",
       "version": "v1.10.0",
       "branch": "codex/version-update-clean",
@@ -167,7 +167,7 @@
       "depends_on": []
     },
     "T12": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "确认后按指定版本保留式升级",
       "version": "v1.10.0",
       "branch": "codex/version-update-clean",
@@ -177,7 +177,7 @@
       "depends_on": []
     },
     "T13": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "可再生缓存清理与受保护目录两阶段确认",
       "version": "v1.10.0",
       "branch": "codex/version-update-clean",
