@@ -36,7 +36,7 @@
   },
   "cards": {
     "C001": {
-      "status": "verified",
+      "status": "closed",
       "title": "恢复 Hotfix 补卡领取与实测绑定",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -44,7 +44,7 @@
       "topic": "AgentWorkflow"
     },
     "C002": {
-      "status": "verified",
+      "status": "closed",
       "title": "区分 C 卡收口文档与验收后实现变更",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -52,7 +52,7 @@
       "topic": "AgentWorkflow"
     },
     "C003": {
-      "status": "verified",
+      "status": "closed",
       "title": "防止旧实测流水覆盖已变化的验收条件",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -60,7 +60,7 @@
       "topic": "AgentWorkflow"
     },
     "C004": {
-      "status": "verified",
+      "status": "closed",
       "title": "中断恢复须重验原操作前提",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -68,7 +68,7 @@
       "topic": "AgentWorkflow"
     },
     "C005": {
-      "status": "verified",
+      "status": "closed",
       "title": "交付提交须包含实测实现",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -76,7 +76,7 @@
       "topic": "CommitEvidence"
     },
     "C006": {
-      "status": "verified",
+      "status": "closed",
       "title": "建卡计划统一设计路径判定",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -84,7 +84,7 @@
       "topic": "AgentWorkflow"
     },
     "C007": {
-      "status": "verified",
+      "status": "closed",
       "title": "人工确认关联验收轮次",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -92,7 +92,7 @@
       "topic": "AgentWorkflow"
     },
     "C008": {
-      "status": "verified",
+      "status": "closed",
       "title": "并存 Hotfix 逐张补票",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -100,7 +100,7 @@
       "topic": "AgentWorkflow"
     },
     "C009": {
-      "status": "verified",
+      "status": "closed",
       "title": "安装完整性校验与只读命令免写字节码",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -108,7 +108,7 @@
       "topic": "VerifierModularization"
     },
     "C010": {
-      "status": "verified",
+      "status": "closed",
       "title": "四位卡号与非法卡片身份的一致识别",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",
@@ -116,7 +116,7 @@
       "topic": "ArchiveCardQuery"
     },
     "C011": {
-      "status": "verified",
+      "status": "closed",
       "title": "主题查询基准校验读量与命中",
       "version": "v1.10.0",
       "branch": "codex/handoff-evidence-and-context",

@@ -4,7 +4,7 @@
   "title": "防止旧实测流水覆盖已变化的验收条件",
   "version": "v1.10.0",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "codex/handoff-evidence-and-context",
   "is_hotfix": false,
   "handoff": {
@@ -95,7 +95,7 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "f8e824a",
     "tag": ""
   },
   "gate": {
@@ -103,12 +103,11 @@
     "version": "1.9.0",
     "ran_at": "2026-12-15",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
     "signed_rejection_count": 0,
-    "input_digest": "83e3f44dbbefbd9bb85e95f40d7764ebf3548a6b1501bf48b57b4856d7210d59",
+    "input_digest": "2e8bd80075b959205f967afc71699706bc30299b59a754c8ebb8536809f32bdb",
     "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
-  },
-  "owner": "codex"
+  }
 }
