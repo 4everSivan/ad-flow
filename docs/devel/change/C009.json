@@ -1,0 +1,121 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C009",
+  "title": "安装完整性校验与只读命令免写字节码",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "fc4f7504b8242d1b751f05c7a9a69dbfcc3de6875ca6052a1a3c0cc65911554d",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "2b537583c74ad7df67840f30fc6a4cc004949385c4fee0a906f464f1fe38bfe6"
+  },
+  "target": {
+    "module": "校验器模块化",
+    "component": "安装完整性与只读入口",
+    "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+    "design_topic": "VerifierModularization"
+  },
+  "why": "init 只核对文件存在与入口版本，包版本漂移或模块为空时 init 与普通复核均通过，首次建卡才 ImportError。标准 CPython 下只读命令导入内部包会在项目内生成 .pyc，使实测快照由 match 变 stale。",
+  "precheck": {
+    "description": "真实安装副本中改包版本、清空或删除模块、混装与去掉执行位；标准 CPython 下运行建卡计划前后对比快照",
+    "command": "cd tools && python3 -m unittest test_install_integrity",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上包版本 1.8.1 与空 scaffold.py 的 init 均 Exit 0；CPython 3.9.20/3.13.7 下新增 8 个 .pyc，实测变 stale（repro/before*.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "安装校验与只读入口",
+      "before": "init 不核对包版本与模块可用性；入口导入内部包时按解释器默认写字节码。",
+      "after": "init 核对包版本、模块可导入与入口可执行，技能源码校验目标时逐字节比对校验器文件；未配置外部缓存时入口禁写字节码。",
+      "impact": "安装、升级完整性检查与全部只读命令。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
+    "topic": "VerifierModularization",
+    "modified": true,
+    "rule_diff": {
+      "before": "init 不核对包版本与模块可用性；入口导入内部包时按解释器默认写字节码。",
+      "after": "init 核对包版本、模块可导入与入口可执行，技能源码校验目标时逐字节比对校验器文件；未配置外部缓存时入口禁写字节码。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "损坏安装可定位",
+        "true_if": "真实安装副本中包版本漂移、空模块、缺模块、混装与包装脚本无执行位时 init 非零并指出文件；技能源码校验目标时逐字节发现差异。",
+        "false_if": "任一损坏场景 init 返回 0，或只在首次调用时 traceback。",
+        "evidence": "test_install_integrity：按 workflow.yaml 34 项映射生成安装副本，包版本 1.8.1、空 scaffold.py、缺 query.py、改名入口与包装脚本 644 时 init Exit 4 并指向对应文件；外部源码校验发现同版本字节混装，入口无法启动时定位 catalog.py。",
+        "result": true
+      },
+      {
+        "item": "正常安装与升级",
+        "true_if": "完整安装的 init 与普通复核 Exit 0；保留式升级后用户规则、规范、卡片、总账、设计、待办、local 与已有快照逐字节不变。",
+        "false_if": "正常安装被误拦，或升级改动受保护内容。",
+        "evidence": "完整安装 init/普通复核/看板/查询 Exit 0；保留式升级后用户规则、定制规范、卡片、总账、设计、待办、local 与已有快照逐字节不变；只读命令后无 .pyc。",
+        "result": true
+      },
+      {
+        "item": "只读无副作用",
+        "true_if": "标准 CPython 下包装脚本与直接入口执行建卡计划等只读命令后不新增 .pyc，实测保持 match，新增真实源码仍判 stale。",
+        "false_if": "只读命令生成字节码，或掩盖真实未跟踪文件。",
+        "evidence": "ReadOnlyBytecodeTests：包装脚本与直接入口（-I 隔离）冷启动绑定后执行建卡计划、历史查询与取号，实测保持 match、无 .pyc、git status 不变；新增 new_feature.py 判 stale。CPython 3.9.20/3.13.7 独立复现由 8 个 .pyc 变为 0。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "2b4e565992ca7709507603417b654a874f82346a06bf6a894bd2b3618036cf16",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

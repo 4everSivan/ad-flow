@@ -1,0 +1,121 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C004",
+  "title": "中断恢复须重验原操作前提",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "7195c7981c76a01d43741b30ccde9fcaef51953c0768807bbf11f5423519b8a9",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "96d7c425b62d473100a02200556735e28b2f544a9df6dc5e832745f54fb38649"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "受管写入恢复",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "--recover 只核对清单摘要、工作树位置与文件原值即重放写入，不重验原操作的同步前提。实现或设计在中断后变化时，恢复仍把卡片和总账写成终态，正常同步会拒绝的转换被静默完成。",
+  "precheck": {
+    "description": "隔离 Git 项目在清单落盘后、卡片写入后两处中断，改动实现、暂存区或设计后恢复",
+    "command": "cd tools && python3 -m unittest test_evidence_integrity.RecoveryTests",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上 6 种失效输入的恢复均返回 Exit 0 并写成 completed（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "受管写入中断恢复",
+      "before": "恢复直接重放清单中的待写内容。",
+      "after": "清单记录操作输入与原文；恢复先在还原视图中按原命令重算，结果一致才续写，否则拒绝并保留现场，可显式撤回本操作已写部分。",
+      "impact": "C/T 状态同步、领取、批量门禁记录与建卡的中断恢复。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "恢复直接重放清单中的待写内容。",
+      "after": "清单记录操作输入与原文；恢复先在还原视图中按原命令重算，结果一致才续写，否则拒绝并保留现场，可显式撤回本操作已写部分。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "失效输入拒绝",
+        "true_if": "清单落盘后与卡片写入后两处中断，改实现、暂存区或设计后恢复返回 Exit 4，卡片与总账不被推进，清单保留。",
+        "false_if": "任一失效输入下恢复写成终态或删除清单。",
+        "evidence": "test_evidence_integrity.RecoveryTests.test_invalidated_inputs_are_refused_and_can_be_rolled_back：两处中断 × 改实现/暂存/设计 6 例均 Exit 4，卡与总账未推进且清单保留；--rollback 只撤回本操作写入的卡。独立复现 6 例由 Exit 0/completed 变为 Exit 4。",
+        "result": true
+      },
+      {
+        "item": "有效恢复与撤回",
+        "true_if": "输入未变时 C/T 同步、领取与建卡恢复一次完成且不重复写入；撤回只还原本操作写入的文件；第三方修改、错误摘要与其他分支均拒绝。",
+        "false_if": "合法恢复被拒、重复写入，或恢复、撤回覆盖第三方修改。",
+        "evidence": "RecoveryTests 其余 5 例：两处中断在输入未变时恢复一次完成并保留无关卡修改，二次恢复拒绝；C verified 与领取、建卡恢复均按原命令重验；第三方修改、错误摘要、其他分支与复制工作树均拒绝。",
+        "result": true
+      },
+      {
+        "item": "旧格式清单",
+        "true_if": "缺少操作记录的旧清单不续写新状态，未写入或已全部写入时仅清理清单并说明。",
+        "false_if": "旧清单在部分写入时被续写或被静默删除。",
+        "evidence": "test_legacy_journals_never_write_new_state：旧清单未写入时只可撤回作废，部分写入时恢复与撤回均拒绝并保留清单。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "d6c7c1b1ff00ad2d1b0e2b0211173e82297c31baab610fd00ba9ddfbbde3c1df",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

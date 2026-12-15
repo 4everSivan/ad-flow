@@ -9,17 +9,29 @@
 ### Added
 
 - [T06](docs/devel/task/T06.json) 将 2,929 行单文件校验器拆分为薄入口 `scripts/adflow_verify.py` 与纯 Python 3.7+ 标准库模块包 `scripts/adflow/`（core/catalog/audit/query/views/ops/scaffold）。CLI 参数、JSON 字段、退出码与诊断码保持兼容；安装与升级映射同步为 24 个治理文件加 10 个校验器文件。
+- [C009](docs/devel/change/C009.json) `--mode init` 核对入口与包版本、10 个校验器文件非空可导入、包装脚本可执行，新增 `TOOL_FILE_INVALID`（ERROR，init 核对）。技能包校验器检查同版本目标时逐字节比对校验器文件，已安装命令无法启动时由它定位损坏文件。日常命令遇到损坏的延迟加载模块时返回结构化 Exit 4，不再输出 traceback。
 - [T10](docs/devel/task/T10.json) 交接可用 `ruled_out` 记录已实测排除的假设及依据。其他卡的错误不再阻断本卡检查点与交还；卡号冲突、全局错误和本卡问题仍拒绝写入。设计模板新增决策记录，T 卡讨论需写入可能被重提的否决方案、约束与重议条件。
 
 ### Changed
 
 - [T07](docs/devel/task/T07.json) `--next-id` 仅扫描未合入 HEAD 的分支，`--resume` 等视图改用单次 `git status --porcelain=v2` 汇总工作区，并补齐空仓、detached HEAD 与子目录边界用例。15 分支基准下 `--next-id` 的 git 调用由 20 次降至 4 次，`--resume` 由 8 次降至 2 次。
+- [C005](docs/devel/change/C005.json) 新的 T 卡完成与 C 卡关闭要求 `sync.commit` 为提交号（不接受 HEAD、分支、标签），且提交树与实测快照或 C 卡收口基准一致；不一致时预检提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。历史终态卡不追溯。
+- [C007](docs/devel/change/C007.json) C/T 卡新增 `signoff_run_id`，记录人工确认对应的实测流水。验收同步要求它等于当前绑定流水，换绑后须重新确认，原话可以相同。模板、样例与 SOP 同步。
+- [C008](docs/devel/change/C008.json) 多张 Hotfix 并存时逐张补票：命令针对某张 Hotfix 卡时，其他未闭环 Hotfix 报 `HOTFIX_PARALLEL` 提示且不阻断本卡；普通复核仍报 `HOTFIX_OPEN`，普通卡仍须等待。`HOTFIX_OPEN` 不再阻断 A6 建卡，另一起故障的补卡可及时登记。
 - [T09](docs/devel/task/T09.json) 验收同步（T 卡 `completed`、C 卡 `verified`）要求测试流水已用 `--checkpoint` 的 `evidence_run_id` 绑定，且与当前实现快照一致。同一流水不能改绑到变化后的实现。进行中的卡须在测试通过后补绑定，已收口卡不受影响。`--sync` 拒绝时逐项列出缺口。
 
 ### Fixed
 
 - [T08](docs/devel/task/T08.json) 浅克隆（如 CI 默认 `fetch-depth: 1`）下提交对象不可见不再误报为伪造：降级为 `COMMIT_SHALLOW_UNVERIFIED`（WARN，Exit 6）并提示取回完整历史；完整历史中的真实非祖先或对象缺失仍按 `COMMIT_NOT_ANCESTOR`（ERROR，Exit 4）阻断。
-- [T09](docs/devel/task/T09.json) 绑定过实测的 C 卡回写 CHANGELOG 与设计后无法同步 `closed`。提交交接后仅 HEAD 变化时，不再把待决定等阶段误判为阻塞。终态卡合入后的分支与快照漂移改为 `notes` 提示，`--resume` 与 `--board` 阶段一致。
+- [T09](docs/devel/task/T09.json) 绑定过实测的 C 卡回写 CHANGELOG 与设计后无法同步 `closed`。提交交接后仅 HEAD 变化时，不再把待决定等阶段误判为阻塞。已关闭或已完成卡的后续分支与快照漂移改为 `notes` 提示。
+- [C001](docs/devel/change/C001.json) Hotfix 可保留标志领取、交接和交还本卡。未闭环告警仍返回 Exit 6，写入结果看 `updated`。
+- [C002](docs/devel/change/C002.json) C 卡关闭前复核验收时的实现与证据。只放行根 CHANGELOG 和本卡声明需回写的设计正文。旧 `verified` 卡若缺基准，须核对证据并重新验收。已关闭卡保持原状。
+- [C003](docs/devel/change/C003.json) 实现、验收项或证据变化后，不能用原流水重新绑定。新流水替换旧号后，本卡拒绝再用旧号。
+- [C004](docs/devel/change/C004.json) 中断写入恢复先按原命令重验前提。实现、设计或全局状态变化后，`--recover` 拒绝续写并保留现场，可用 `--recover DIGEST --rollback` 撤回本操作写入的文件。写入清单记录操作输入与原文，且不计入实现快照。旧版清单不续写新状态。
+- [C006](docs/devel/change/C006.json) 建卡计划统一使用规范设计路径。`./`、`..` 写法或登记别名不再让未批准设计通过，卡片与总账写入规范路径。
+- [C009](docs/devel/change/C009.json) 解释器未把字节码配置到项目外时，只读命令不再在项目内生成 `.pyc`，实测快照不会因此由 match 变为 stale。
+- [C010](docs/devel/change/C010.json) 卡号超过 999 后继续递增并在两轨一致识别（取号、批量、重复键、撞号、待办）。卡片 `id` 为数组或对象时，精简与看板 JSON 不再崩溃，统一返回 `JSON_TYPE` 与 Exit 4。兼容说明：已有四位卡号从此按卡号识别，待办残留、重复键与归档撞号等既有检查同样覆盖它们（如待办提到已建的 C1000 会报 `ZERO_SEDIMENT_VIOLATION`）；工具不生成的 `T0111` 一类补零长号仍不视为卡号。
+- [C011](docs/devel/change/C011.json) 主题查询基准补计 `read_bytes` 读取，逐项核对命中卡号与退出码，以全量读取为正对照；计数失效、命中错误或异常退出时判 FAIL。
 
 ## [1.9.0] - 2026-12-12
 

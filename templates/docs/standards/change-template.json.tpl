@@ -60,6 +60,7 @@
     "run_id": "",
     "user_quote": "",
     "signoff": "",
+    "signoff_run_id": "",
     "checks": [
       {
         "item": "自动化测试",

@@ -2,11 +2,14 @@
 # -*- coding: utf-8 -*-
 """T03 基准：对比 `--topic` 全量查询与 `--scope active|history` 的读取量和延迟。
 
-  python3 tools/bench_topic_query.py [--tiers 0,500,2000,5000] [--runs 20]
+  python3 tools/bench_topic_query.py [--tiers 0,500,2000,5000] [--runs 20] [--out-dir DIR]
 
 构造固定 20 个归档批次；Core 主题固定命中 3 张活跃卡和 5 张历史卡，其余归档卡
-不属于查询主题。读取计数在进程内统计，延迟用独立 CLI 进程预热后测量。
-结果写入 local/bench/（不纳入版本控制）。
+不属于查询主题。读取计数在进程内统计（覆盖 read_text 与 read_bytes，嵌套调用只计一次），
+延迟用独立 CLI 进程预热后测量，两者互不混用。验收逐项核对命中卡号、退出码与读数：
+全量查询须读到全部批次清单与归档正文（正对照，证明计数器有效），active 不触碰归档，
+history 只读清单。任何一项不符即判 FAIL。结果默认写入 local/bench/（不纳入版本控制）。
+小样本（runs < 20）的 p95 只作参考，不据此判断尾延迟；合成延迟不代表真实项目收益。
 """
 import argparse
 import json
@@ -71,7 +74,7 @@ def build(root, archived, batches=20):
         per_batch[i % batches] += 1
     core_by_batch = {i: [] for i in range(batches)}
     for i in range(core_total):
-        core_by_batch[i].append("C9%03d" % (i + 1))
+        core_by_batch[i % batches].append("C9%03d" % (i + 1))
 
     bulk_index = 0
     for b in range(batches):
@@ -109,22 +112,36 @@ def classify(root, path):
 def measure(root, args):
     counts = {"archive_dir": 0, "manifest": 0, "card": 0, "active": 0}
     original_read = Path.read_text
+    original_bytes = Path.read_bytes
     original_glob = Path.glob
     original_rglob = Path.rglob
+    depth = [0]
 
-    def read_text(self, *a, **k):
-        rel = classify(root, self)
-        if rel is not None:
-            parts = Path(rel).parts
-            if parts[:2] == ("docs", "archive"):
-                if len(parts) == 4 and parts[-1] == "index.json":
-                    counts["manifest"] += 1
-                elif len(parts) == 5 and parts[-1].endswith(".json"):
-                    counts["card"] += 1
-            elif (parts[:2] == ("docs", "devel") and len(parts) == 4
-                  and parts[2] in ("change", "task") and parts[-1].endswith(".json")):
-                counts["active"] += 1
-        return original_read(self, *a, **k)
+    def note(path):
+        rel = classify(root, path)
+        if rel is None:
+            return
+        parts = Path(rel).parts
+        if parts[:2] == ("docs", "archive"):
+            if len(parts) == 4 and parts[-1] == "index.json":
+                counts["manifest"] += 1
+            elif len(parts) == 5 and parts[-1].endswith(".json"):
+                counts["card"] += 1
+        elif (parts[:2] == ("docs", "devel") and len(parts) == 4
+              and parts[2] in ("change", "task") and parts[-1].endswith(".json")):
+            counts["active"] += 1
+
+    def counted(original):
+        # 同一次读取可能经 read_text 再调用 read_bytes（不同 Python 版本实现不同），只计最外层。
+        def wrapper(self, *a, **k):
+            if depth[0] == 0:
+                note(self)
+            depth[0] += 1
+            try:
+                return original(self, *a, **k)
+            finally:
+                depth[0] -= 1
+        return wrapper
 
     def walk(original):
         def wrapper(self, *a, **k):
@@ -135,7 +152,8 @@ def measure(root, args):
         return wrapper
 
     out = StringIO()
-    with mock.patch.object(Path, "read_text", read_text), \
+    with mock.patch.object(Path, "read_text", counted(original_read)), \
+            mock.patch.object(Path, "read_bytes", counted(original_bytes)), \
             mock.patch.object(Path, "glob", walk(original_glob)), \
             mock.patch.object(Path, "rglob", walk(original_rglob)):
         with redirect_stdout(out):
@@ -143,21 +161,81 @@ def measure(root, args):
     return code, counts, json.loads(out.getvalue())
 
 
-def latency(root, args, runs):
+def latency(root, args, runs, expect=0):
+    """独立 CLI 进程计时：先预热一次，再测 runs 次；退出码异常计入 failures。"""
     cmd = [sys.executable, str(TOOL), str(root), *args, "--json"]
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    codes = [subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode]
     values = []
     for _ in range(runs):
         start = time.perf_counter()
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        codes.append(subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode)
         values.append((time.perf_counter() - start) * 1000)
     values.sort()
+    if not values:
+        return {"runs": 0, "p50": None, "p95": None, "min": None, "max": None,
+                "p95_reliable": False, "unexpected_exits": sorted({c for c in codes if c != expect})}
     p95 = values[min(len(values) - 1, max(0, int(round(0.95 * len(values))) - 1))]
-    return {"p50": round(statistics.median(values), 2), "p95": round(p95, 2)}
+    return {"runs": len(values), "p50": round(statistics.median(values), 2), "p95": round(p95, 2),
+            "min": round(values[0], 2), "max": round(values[-1], 2), "p95_reliable": len(values) >= 20,
+            "unexpected_exits": sorted({c for c in codes if c != expect})}
 
 
 def ids_of(data):
     return [c["id"] for c in data.get("topic", {}).get("cards", [])]
+
+
+def expected_reads(root):
+    """按夹具实际文件计算正对照读数：非空批次清单数与归档卡正文数。"""
+    manifests = sorted((root / "docs" / "archive").glob("*/index.json"))
+    cards = [p for p in (root / "docs" / "archive").glob("*/*/*.json") if p.name != "index.json"]
+    return len(manifests), len(cards)
+
+
+def evaluate(archived, batches=20, runs=5, measure_fn=None, latency_fn=None):
+    """构造一档夹具并判定：返回该档结果，failures 非空即该档失败。"""
+    measure_fn = measure_fn or measure
+    latency_fn = latency_fn or latency
+    with tempfile.TemporaryDirectory() as tmp:
+        root = (Path(tmp) / "project").resolve()
+        active_ids, core_total = build(root, archived, batches)
+        history_ids = ["C9%03d" % (i + 1) for i in range(core_total)]
+        manifests, bodies = expected_reads(root)
+        cases = {
+            "default": (["--topic", "Core"], sorted(active_ids + history_ids)),
+            "active": (["--topic", "Core", "--scope", "active"], sorted(active_ids)),
+            "history": (["--topic", "Core", "--scope", "history"], sorted(history_ids)),
+        }
+        reads, codes, hits, lat, failures = {}, {}, {}, {}, []
+        for name, (cli, expected) in cases.items():
+            try:
+                code, counter, data = measure_fn(root, cli)
+            except Exception as exc:  # noqa: BLE001  测量失败本身即判失败
+                code, counter, data = None, {}, {}
+                failures.append("%s: 测量异常 %r" % (name, exc))
+            reads[name], codes[name], hits[name] = counter, code, sorted(ids_of(data))
+            if code != 0:
+                failures.append("%s: 退出码 %r（期望 0）" % (name, code))
+            if hits[name] != expected:
+                failures.append("%s: 命中 %r，期望 %r" % (name, hits[name], expected))
+            lat[name] = latency_fn(root, cli, runs)
+            if lat[name].get("unexpected_exits"):
+                failures.append("%s: 计时进程退出码异常 %r" % (name, lat[name]["unexpected_exits"]))
+        default, active, history = reads["default"], reads["active"], reads["history"]
+        if (default.get("manifest"), default.get("card")) != (manifests, bodies):
+            failures.append("default: 读数 manifest/card=%r/%r，实际文件 %d/%d（计数器失效或读取范围变化）"
+                            % (default.get("manifest"), default.get("card"), manifests, bodies))
+        if active.get("archive_dir") or active.get("manifest") or active.get("card"):
+            failures.append("active: 触碰归档 %r" % active)
+        if (history.get("manifest"), history.get("card")) != (manifests, 0):
+            failures.append("history: 读数 manifest/card=%r/%r，期望 %d/0"
+                            % (history.get("manifest"), history.get("card"), manifests))
+        return {
+            "archived": archived, "batches": batches,
+            "expected": {"manifests": manifests, "card_bodies": bodies,
+                         "hits": {k: v[1] for k, v in cases.items()}},
+            "hits": hits, "reads": reads, "latency_ms": lat, "exit_codes": codes,
+            "failures": failures,
+        }
 
 
 def main(argv=None):
@@ -169,50 +247,30 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     tiers = [int(value) for value in args.tiers.split(",") if value.strip()]
-    rows, failed = [], False
+    rows = []
     for archived in tiers:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = (Path(tmp) / "project").resolve()
-            active_ids, core_total = build(root, archived, args.batches)
-            cases = {
-                "default": ["--topic", "Core"],
-                "active": ["--topic", "Core", "--scope", "active"],
-                "history": ["--topic", "Core", "--scope", "history"],
-            }
-            reads, codes, hits, lat = {}, {}, {}, {}
-            for name, cli in cases.items():
-                code, counter, data = measure(root, cli)
-                reads[name] = counter
-                codes[name] = code
-                hits[name] = ids_of(data)
-                lat[name] = latency(root, cli, args.runs)
-            active_zero = reads["active"]["archive_dir"] == 0 \
-                and reads["active"]["manifest"] == 0 and reads["active"]["card"] == 0
-            history_zero = reads["history"]["card"] == 0
-            failed = failed or not (active_zero and history_zero)
-            rows.append({
-                "archived": archived, "batches": args.batches,
-                "hits": {"active": len(hits["active"]), "history": len(hits["history"]),
-                         "default": len(hits["default"]), "expected_history": core_total},
-                "reads": reads, "latency_ms": lat, "exit_codes": codes,
-                "acceptance": {"active_zero_archive_io": active_zero,
-                               "history_zero_card_body_reads": history_zero},
-            })
-            print("archived=%-5d active(reads=%s, p50=%.2fms) history(reads=%s, p50=%.2fms) "
-                  "default(p50=%.2fms)"
-                  % (archived, reads["active"], lat["active"]["p50"],
-                     reads["history"], lat["history"]["p50"], lat["default"]["p50"]))
-            if len(hits["active"]) != len(active_ids):
-                print("WARN active hits != %d: %r" % (len(active_ids), hits["active"]))
-            if len(hits["history"]) != core_total:
-                print("WARN history hits != %d: %r" % (core_total, hits["history"]))
+        row = evaluate(archived, args.batches, args.runs)
+        rows.append(row)
+        reads, lat = row["reads"], row["latency_ms"]
+
+        def p50(name):
+            return "%.2fms" % lat[name]["p50"] if lat[name]["p50"] is not None else "-"
+        print("archived=%-5d active(reads=%s, p50=%s) history(reads=%s, p50=%s) default(reads=%s, p50=%s)"
+              % (archived, reads["active"], p50("active"), reads["history"], p50("history"),
+                 reads["default"], p50("default")))
+        for reason in row["failures"]:
+            print("FAIL archived=%d %s" % (archived, reason))
+    failed = any(row["failures"] for row in rows)
 
     payload = {
         "tool": "bench_topic_query", "version": av.VERSION,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "python": sys.version.split()[0],
         "batches": args.batches, "runs": args.runs, "tiers": rows,
         "acceptance": {"passed": not failed,
-                       "rule": "active archive_dir/manifest/card reads=0; history card reads=0"},
+                       "rule": "exact hit IDs and exit 0 per scope; default reads every manifest and "
+                               "archived body (positive control); active touches no archive; "
+                               "history reads manifests only"},
     }
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -221,22 +279,29 @@ def main(argv=None):
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     lines = ["# Topic query benchmark", "",
              "- generated: %s" % payload["generated_at"],
-             "- batches: %d · CLI runs per case: %d" % (args.batches, args.runs),
-             "- rule: %s" % payload["acceptance"]["rule"], "",
-             "| archived | hits active/history | active reads (dir/manifest/card) "
-             "| history reads (manifest/card) | default reads (manifest/card) "
-             "| p50/p95 active | p50/p95 history | p50/p95 default |",
+             "- batches: %d · measured CLI runs per case: %d (after 1 warm-up)" % (args.batches, args.runs),
+             "- python: %s" % payload["python"],
+             "- rule: %s" % payload["acceptance"]["rule"],
+             "- p95 is indicative only when runs < 20; synthetic latency does not predict real-project savings", "",
+             "| archived | hits default/active/history | default reads (manifest/card) "
+             "| active reads (dir/manifest/card) | history reads (manifest/card) "
+             "| p50 default/active/history (ms) | max default/active/history (ms) | result |",
              "|---|---|---|---|---|---|---|---|"]
+
+    def ms(row, name, key):
+        value = row["latency_ms"][name][key]
+        return "-" if value is None else "%.2f" % value
     for row in rows:
-        lines.append("| %d | %d/%d | %d/%d/%d | %d/%d | %d/%d | %.2f/%.2f | %.2f/%.2f | %.2f/%.2f |" % (
-            row["archived"], row["hits"]["active"], row["hits"]["history"],
-            row["reads"]["active"]["archive_dir"], row["reads"]["active"]["manifest"],
-            row["reads"]["active"]["card"],
-            row["reads"]["history"]["manifest"], row["reads"]["history"]["card"],
-            row["reads"]["default"]["manifest"], row["reads"]["default"]["card"],
-            row["latency_ms"]["active"]["p50"], row["latency_ms"]["active"]["p95"],
-            row["latency_ms"]["history"]["p50"], row["latency_ms"]["history"]["p95"],
-            row["latency_ms"]["default"]["p50"], row["latency_ms"]["default"]["p95"]))
+        r = row["reads"]
+        lines.append("| %d | %d/%d/%d | %s/%s | %s/%s/%s | %s/%s | %s/%s/%s | %s/%s/%s | %s |" % (
+            row["archived"], len(row["hits"]["default"]), len(row["hits"]["active"]),
+            len(row["hits"]["history"]),
+            r["default"].get("manifest"), r["default"].get("card"),
+            r["active"].get("archive_dir"), r["active"].get("manifest"), r["active"].get("card"),
+            r["history"].get("manifest"), r["history"].get("card"),
+            ms(row, "default", "p50"), ms(row, "active", "p50"), ms(row, "history", "p50"),
+            ms(row, "default", "max"), ms(row, "active", "max"), ms(row, "history", "max"),
+            "PASS" if not row["failures"] else "FAIL: " + "; ".join(row["failures"])))
     md_path = out_dir / ("topic-query-%s.md" % stamp)
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("benchmark: %s" % json_path)

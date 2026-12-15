@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C003",
+  "title": "防止旧实测流水覆盖已变化的验收条件",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "e4172bdb1ebe5da19b567ecf90d7132f82f4eb07cec97b10772b35db5deeb40e",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "无法追溯升级前已被覆盖的旧流水或证明首次绑定前确实执行了测试。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-102352"
+    ],
+    "accepted": "de22d4b8e769763a58370433229369f70ccb90115339b2863662f78767d99a5b"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "实测流水绑定",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "检查点仅比较实现快照，验收项位于快照之外，删改条件后可用相同流水覆盖原摘要。",
+  "precheck": {
+    "description": "在隔离 Git 项目复现旧流水可覆盖已变化的验收项",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_run_checks_immutable test_collaboration.CollaborationTests.test_run_cannot_be_recycled",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 上两例共 9 处失败。C/T 改条件、改证据、删项后均可重绑，123 → 124 → 123 也被接受。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "实测流水绑定",
+      "before": "同流水可以刷新变化后的检查摘要。",
+      "after": "同流水仅允许原快照、原检查摘要的重复绑定，换流水后旧号不得再用。",
+      "impact": "C/T 实测检查点与验收同步。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "同流水可以刷新变化后的检查摘要。",
+      "after": "同流水仅允许原快照、原检查摘要的重复绑定，换流水后旧号不得再用。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "旧流水保护",
+        "true_if": "C/T 删改条件或证据后原流水重绑失败，原绑定与卡片保持不变。",
+        "false_if": "旧流水将 stale 改写为 match 或拒绝时修改文件。",
+        "evidence": "C/T 各改通过条件、失败条件、证据和删项共 8 次。旧流水全部被拒，原卡与绑定未被改写。",
+        "result": true
+      },
+      {
+        "item": "新流水与重复保存",
+        "true_if": "原样重试成功，新实测流水可绑定，换号后无法再次使用旧号。",
+        "false_if": "误拒合法重试、新流水或允许旧号循环复用。",
+        "evidence": "原样重试保留首次 HEAD。新流水 124 绑定成功，再用 123（含数字和带空格的写法）均被拒。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "83e3f44dbbefbd9bb85e95f40d7764ebf3548a6b1501bf48b57b4856d7210d59",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "codex"
+}

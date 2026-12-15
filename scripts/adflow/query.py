@@ -9,9 +9,10 @@ from .core import (
 )
 
 # ---- 路由查询 ----
-def card_stems(root, track):
+def card_stems(root, track, hidden=frozenset()):
+    """hidden 为恢复重验中原本不存在的受管文件（相对路径），不参与取号。"""
     return {p.stem for pattern in ("docs/devel/%s/*.json" % track, "docs/archive/**/%s/*.json" % track)
-            for p in root.glob(pattern)}
+            for p in root.glob(pattern) if not hidden or str(p.relative_to(root)) not in hidden}
 
 
 def next_id(ctx, track):
@@ -27,7 +28,9 @@ def next_id(ctx, track):
             if CARD_ID_RE.fullmatch(i) and i[0] == prefix and where not in found.setdefault(i, []):
                 found[i].append(where)
 
-    note(set(getattr(ctx, "all_ids", ())) | set(getattr(ctx, "ledger_ids", ())) | card_stems(ctx.root, track), HERE)
+    hidden = {rel for rel, data in getattr(ctx, "overlay", {}).items() if data is None}
+    note(set(getattr(ctx, "all_ids", ())) | set(getattr(ctx, "ledger_ids", ()))
+         | card_stems(ctx.root, track, hidden), HERE)
     scanned = {"branches": 0, "worktrees": 0}
     tips = {}
     # 仅扫描尚未合入 HEAD 的本地/远端分支；已合入 HEAD 的卡号已存在于当前工作树或归档区。

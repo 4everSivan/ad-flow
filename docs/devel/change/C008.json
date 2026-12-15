@@ -1,0 +1,121 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C008",
+  "title": "并存 Hotfix 逐张补票",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "2f99d7216737fb1a6326651a4d1bafc58b0c8ac6a33110c0d645379520fb1f7d",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "6eff6a775b70f88e8a9d5b00d9119240c2780636af4e99c0d6ad7d982dc7a861"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "Hotfix 补票",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "两张以上 Hotfix 卡同时未闭环时，每张卡的预检都被对方的 HOTFIX_OPEN 留在 Exit 6，领取与同步被拒绝，没有任何一张能先完成补票。",
+  "precheck": {
+    "description": "隔离项目中两张、三张进行中的 Hotfix 卡逐张预检与同步",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_parallel_hotfixes",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上两张卡预检均 Exit 6、同步均 Exit 4（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "Hotfix 补票",
+      "before": "仅本卡 HOTFIX_OPEN 放行领取、交接与交还，其他 Hotfix 告警阻断全部写入并使 gate 非零。",
+      "after": "目标为 Hotfix 卡时，其他未闭环 Hotfix 在本次运行报 HOTFIX_PARALLEL 提示，不阻断本卡补票；HOTFIX_OPEN 不阻断 A6 建卡；普通卡领取与同步及其他检查不变。",
+      "impact": "多张 Hotfix 卡的建卡、领取、预检、同步与关闭。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "仅本卡 HOTFIX_OPEN 放行领取、交接与交还，其他 Hotfix 告警阻断全部写入并使 gate 非零。",
+      "after": "目标为 Hotfix 卡时，其他未闭环 Hotfix 在本次运行报 HOTFIX_PARALLEL 提示，不阻断本卡补票；HOTFIX_OPEN 不阻断 A6 建卡；普通卡领取与同步及其他检查不变。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "并存补票可完成",
+        "true_if": "两张、三张进行中 Hotfix 卡可逐张领取、交接、预检 verified 与 closed 为 Exit 0 并同步；普通复核仍报 HOTFIX_OPEN（Exit 6）。",
+        "false_if": "任一合法顺序无法完成全部合格卡，或删除告警与标志。",
+        "evidence": "test_parallel_hotfixes：三张进行中 Hotfix 逐张预检 Exit 0（其他两张报 HOTFIX_PARALLEL）并同步、关闭，普通复核保留 HOTFIX_OPEN；test_second_hotfix_can_be_claimed 第二张可由另一执行者领取。",
+        "result": true
+      },
+      {
+        "item": "阻断边界保留",
+        "true_if": "缺实测、执行者不符、普通卡领取与同步、全局错误仍拒绝写入，退出码与实际改动文件符合预期。",
+        "false_if": "放行无关错误，或普通卡绕过补票优先。",
+        "evidence": "普通卡领取被 HOTFIX_OPEN 拒绝且文件不变；执行者不符、全局版本错误、换代码未重绑均拒绝；带 is_hotfix 的 T 卡不获补票焦点；发布预检仍按全部卡判定。",
+        "result": true
+      },
+      {
+        "item": "并发故障补卡",
+        "true_if": "已有 Hotfix 未闭环时 A6 可登记另一起故障的卡；普通卡可登记但不能领取，其他告警与错误仍阻断建卡且不写文件。",
+        "false_if": "补卡被 HOTFIX_OPEN 拦截，或普通卡借此领取、同步，或其他告警不再阻断建卡。",
+        "evidence": "test_cards_can_be_created_while_hotfix_open：Hotfix 未闭环时 A6 可登记另一起故障的 C002 与普通 T01，T01 领取仍被拒；DECOUPLING_VIOLATION 等其他告警仍阻断建卡且不写文件。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "8014d313e769e4de590de64c0070f664bd1b0b86ab62328184deba32326811e8",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

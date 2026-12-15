@@ -49,6 +49,7 @@
     "run_id": "",
     "user_quote": "",
     "signoff": "",
+    "signoff_run_id": "",
     "checks": [
       {
         "item": "架构纯度与边界",

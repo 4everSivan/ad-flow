@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C011",
+  "title": "主题查询基准校验读量与命中",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "7be92b7b106100deec0bdbc80c123f7574b1e5c176a020cb301ff7b177661e5a",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "641d2b01a9861d15d5c6484922004ff3493f182bb6dfb30dd246cd6cc10fa429"
+  },
+  "target": {
+    "module": "归档与卡片查询",
+    "component": "主题查询基准",
+    "design_doc": "docs/devel/design/01-归档与卡片查询.md",
+    "design_topic": "ArchiveCardQuery"
+  },
+  "why": "基准只拦截 read_text，实际读取走 read_bytes。500 张归档卡下全量查询实际读取 20 份批次清单与 500 张归档正文，报告均为 0 且验收 PASS，无法发现计数失效、命中错误或异常退出。",
+  "precheck": {
+    "description": "500 张归档卡 20 批次下比对基准报告与实际读取",
+    "command": "cd tools && python3 -m unittest test_bench_topic_query",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上全量查询报告 manifest/card 读取为 0，实际为 20/500（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "维护者基准",
+      "before": "读数漏计，只比较命中数量，忽略退出码。",
+      "after": "统计全部文件读取且不重复计数，逐项核对命中卡号与退出码，以全量读取为正对照，计数失效即失败。",
+      "impact": "tools/bench_topic_query.py 与归档查询性能验收。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/01-归档与卡片查询.md",
+    "topic": "ArchiveCardQuery",
+    "modified": true,
+    "rule_diff": {
+      "before": "读数漏计，只比较命中数量，忽略退出码。",
+      "after": "统计全部文件读取且不重复计数，逐项核对命中卡号与退出码，以全量读取为正对照，计数失效即失败。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "读量与命中",
+        "true_if": "500 张归档卡 20 批次下全量查询计 20 份清单与 500 张正文，active 不读归档，history 只读清单；逐项核对命中卡号与退出码。",
+        "false_if": "读数与实际不符，或只比较命中数量。",
+        "evidence": "test_bench_topic_query：40 张 4 批次正对照读数 4/40，history 4/0，active 不触碰归档，命中卡号逐项相符；500 张 20 批次实测 20/500（与上轮独立观测一致）。",
+        "result": true
+      },
+      {
+        "item": "失效检测",
+        "true_if": "计数器失效、命中错误或异常退出时基准返回非零并标明原因。",
+        "false_if": "测量失效时仍报告 PASS。",
+        "evidence": "复刻修复前只拦截 read_text 的计数器、命中缺项、active 退出码 4、计时进程退出码异常均判 FAIL，main 返回 1 并写出报告。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "6359fcfb02fcaaa0ee98982782b63ddfb3fb7d3f6e3e03d818d632bb5eb8e1fc",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

@@ -101,7 +101,7 @@ flowchart TD
   明确需求/待办 -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 补全 rule_diff / precheck / callback -> 复核校验
     -> 施工 + 测试 -> --checkpoint 绑定实测 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
-    -> 授权合入、回写基线与 CHANGELOG -> --to closed --record -> --sync -> --receipt
+    -> 授权合入、回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --record -> --sync -> --receipt
 
 [T 卡 · 阶段任务流]
   按 T 卡推进 -> grill-me 讨论 -> 修订设计基线 (@topic)
@@ -195,7 +195,8 @@ scripts/adflow-verify --card C001 --to verified --sync --json       # 按匹配�
 scripts/adflow-verify --card C001 --receipt                         # 输出固定格式 Markdown 节点回执
 
 # 7. 中断恢复与发版批次预检
-scripts/adflow-verify --recover <DIGEST> --json                     # 校验中断清单与工作树后补齐剩余写入
+scripts/adflow-verify --recover <DIGEST> --json                     # 按原命令重验前提后补齐剩余写入
+scripts/adflow-verify --recover <DIGEST> --rollback --json          # 前提已变时撤回该操作已写入的文件
 scripts/adflow-verify --release v0.1.0 --json                       # 归档与打 Tag 前核对本批次全部终态
 ```
 
@@ -206,8 +207,8 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 | 校验与诊断 | `--mode init`、`--json`、`--compact`、`--warn-only`、`--list-checks [--check-code CODE]` | 只读；`findings[].hint` 提供修复提示，`summary.codes` 按码汇总 |
 | 定位与审查 | `--context ID`、`--resume ID`、`--review ID [--base REF]`、`--board`、`--ready` | 只读；不修改任何业务状态 |
 | 路由查询 | `--next-id change\|task`、`--topic NAME [--scope active\|history]` | 只读独占查询；`--next-id` 覆盖现行、归档与本机其他分支/工作树 |
-| 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--batch FILE]`、`--recover DIGEST` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核 |
-| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收 `--sync` 要求 `--checkpoint` 绑定的实测与当前快照一致；`--sync` 不代签、合入或发布 |
+| 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--batch FILE]`、`--recover DIGEST [--rollback]` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核；恢复先重验原操作前提 |
+| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收同步要求实测与当前快照、验收项一致且 `signoff_run_id` 对应当前流水，改动后用新流水重测并重新确认。完成与关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对验收基准。`--sync` 不代签、合入或发布 |
 | 发版预检 | `--release VERSION` | 核对本批次活跃卡均达终态；多分支合入前建议先 `git merge --no-commit --no-ff` 再跑校验 |
 
 | 退出码 / 级别 | 含义 |

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C005",
+  "title": "交付提交须包含实测实现",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "10097572c0d32999188ebb7269e87cb610480d4896d567f7b93ac6082667a425",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "51f7c534f401c3a7c80a548290172336d2f86757e6bad0573409257741b646ef"
+  },
+  "target": {
+    "module": "提交证据校验",
+    "component": "终态提交证据",
+    "design_doc": "docs/devel/design/06-提交证据校验.md",
+    "design_topic": "CommitEvidence"
+  },
+  "why": "终态只核对 sync.commit 为 HEAD 祖先。旧祖先提交缺少实测时的未跟踪或暂存实现、或填写可变引用 HEAD，完成预检与同步仍通过，交付提交与实测实现脱节。",
+  "precheck": {
+    "description": "隔离 Git 项目用旧祖先、未跟踪实现、暂存实现与字面量 HEAD 收口",
+    "command": "cd tools && python3 -m unittest test_evidence_integrity.CommitEvidenceTests",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上三种情形预检与同步均 Exit 0（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "终态提交证据",
+      "before": "新收口只要求 sync.commit 为 HEAD 祖先。",
+      "after": "新的 T completed 与 C closed 转换要求 sync.commit 为唯一的十六进制提交号，且提交树与实测快照或 C 卡收口基准一致；历史终态卡不追溯。",
+      "impact": "T 卡完成、C 卡关闭的预检与同步。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/06-提交证据校验.md",
+    "topic": "CommitEvidence",
+    "modified": true,
+    "rule_diff": {
+      "before": "新收口只要求 sync.commit 为 HEAD 祖先。",
+      "after": "新的 T completed 与 C closed 转换要求 sync.commit 为唯一的十六进制提交号，且提交树与实测快照或 C 卡收口基准一致；历史终态卡不追溯。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "缺实现拒绝",
+        "true_if": "旧祖先缺未跟踪或暂存实现、无关提交及 HEAD 等可变引用时，完成或关闭预检报 COMMIT_EVIDENCE_GAP，同步 Exit 4 且卡片不变。",
+        "false_if": "缺实现或可变引用仍可完成或关闭。",
+        "evidence": "CommitEvidenceTests：旧祖先缺未跟踪/暂存实现、HEAD/分支/HEAD~0、十六进制同名分支与数字标签均报 COMMIT_EVIDENCE_GAP 且同步 Exit 4、卡与总账不变；无关提交与缺失对象报 COMMIT_NOT_ANCESTOR。",
+        "result": true
+      },
+      {
+        "item": "合法交付通过",
+        "true_if": "包含实测实现的提交及其后仅改卡片的提交可完成；C 卡仅差根 CHANGELOG 与本卡设计时可关闭；浅克隆保持 COMMIT_SHALLOW_UNVERIFIED；历史终态卡无新增发现。",
+        "false_if": "合法交付被拒，或历史终态卡新增发现。",
+        "evidence": "实现提交、7 位缩写与其后仅改卡片的提交可完成；C 卡仅差 CHANGELOG 与本卡设计时可关闭；浅克隆只报 COMMIT_SHALLOW_UNVERIFIED；历史终态卡无新增发现。真实 T09/T10 快照与 77559ca 一致。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "bf960171fec6f174d1d6dbdb794b2db30ef4f63f3e20eb4de848f45a54aa8a4f",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C010",
+  "title": "四位卡号与非法卡片身份的一致识别",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "b6a4d668acb3ecf7019d10a7bba9610c2d6105016bbf0d40e2622fb65482117a",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "4fe8f14a9838fa17a4a52fdc91d08226432a6299f9e798080dfdb94521847dc8"
+  },
+  "target": {
+    "module": "归档与卡片查询",
+    "component": "卡片身份识别",
+    "design_doc": "docs/devel/design/01-归档与卡片查询.md",
+    "design_topic": "ArchiveCardQuery"
+  },
+  "why": "卡号正则只识别两到三位数字，第 1000 张卡建成后取号仍建议 1000，待办残留与重复键也不再识别。卡片 id 为数组或对象时，聚合输出抛出 TypeError 并以 Exit 1 中断。",
+  "precheck": {
+    "description": "C/T 两轨从 999 连续建卡；id 为数组、对象时比较三种 JSON 输出",
+    "command": "cd tools && python3 -m unittest test_card_identity",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上两轨下一号均停在 1000；数组与对象 id 在 compact/board 下 Exit 1（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "卡片身份识别",
+      "before": "卡号限两至三位；非法 id 原样写入诊断的卡号字段。",
+      "after": "卡号识别两位及以上数字，取号、批量、重复键、撞号与待办一致；非法 id 降为无卡号并保留路径与字段。",
+      "impact": "取号、建卡、零沉淀、普通/精简/看板 JSON 输出。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/01-归档与卡片查询.md",
+    "topic": "ArchiveCardQuery",
+    "modified": true,
+    "rule_diff": {
+      "before": "卡号限两至三位；非法 id 原样写入诊断的卡号字段。",
+      "after": "卡号识别两位及以上数字，取号、批量、重复键、撞号与待办一致；非法 id 降为无卡号并保留路径与字段。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "四位卡号",
+        "true_if": "C/T 两轨 999→1000→1001 连续与批量建卡可执行，归档最大号、重复键、撞号与待办残留均识别，C100 不匹配 C1000，中文紧邻仍识别。",
+        "false_if": "取号停滞、计划不可执行或长短卡号误匹配。",
+        "evidence": "test_card_identity.CardIdTests：C/T 两轨在活跃与归档最大号 999 下连续建 1000、1001，批量跨界 C999–C1001，分支可见 C1003 取 C1004；T09→T10、C041→C042 保持补零；C100 不匹配 C1000，中文紧邻识别，T0111/C0999 不视为卡号；重复键、撞号与待办残留识别四位号。",
+        "result": true
+      },
+      {
+        "item": "非法身份",
+        "true_if": "id 为数组、对象或 null 时，普通、compact 与 board JSON 均可解析，Exit 4，JSON_TYPE 保留路径与字段，写入被拒且文件不变。",
+        "false_if": "任一模式抛出异常、Exit 1 或丢失路径。",
+        "evidence": "MalformedIdentityTests：id 为数组、对象、null、数字时普通/compact/board/resume/context JSON 均可解析、Exit 4、JSON_TYPE 指向文件且卡号为空，相邻卡 DESIGN_DOC_MISSING 保留，领取被拒且文件不变。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "5164a19c1baf69b4714b38d475d8281e9908b88176bd1e25f7e0cd87e02e7a6d",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

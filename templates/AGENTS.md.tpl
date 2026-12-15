@@ -18,14 +18,14 @@
 
 ### 2. Bug 修复入口
 
-缺陷、微调和重构按[变更流程](docs/devel/change/README.md)。已明确的事项可直接建 C 卡，已有待办保留到登记成功。按上面的计划命令改用 `--track change` 并省略里程碑。C 卡人工验收后 verified，获授权合入、回写必要设计与 CHANGELOG 后 closed。驳回作废旧确认，同卡返工。S1/P0 仅可在授权范围内先修后补，恢复后 24 小时内补齐。
+缺陷、微调和重构按[变更流程](docs/devel/change/README.md)。已明确的事项可直接建 C 卡，已有待办保留到登记成功。按上面的计划命令改用 `--track change` 并省略里程碑。C 卡人工验收后 verified，获授权合入、回写必要设计与 CHANGELOG 后 closed。驳回作废旧确认，同卡返工。S1/P0 仅可在授权范围内先修后补，恢复后 24 小时内补齐，多张 Hotfix 逐张补票。
 
 ### 3. 建卡、交接与节点回执
 
-- 设计与主题必须指向含匹配 `@topic` 的具体已批准基线，严禁 README。按[写入与交接](docs/README.md#5-写入与交接)核对可执行计划、Exit 0、卡号和文件，再用相同输入将计划选项换成 `--apply PLAN_ID`。批量用 `--batch FILE`。补全业务内容、预检、回调和验收契约后复核。禁止手抄模板、重复建卡或提前删待办。
-- 并行时单卡单人写入。`--card ID --claim NAME` 领取，`--unclaim NAME` 交还。测试通过后用 `--checkpoint FILE` 绑定同值 `evidence_run_id`，中断、等待人工或交接时记录缺口与已排除的假设。已领取卡写入加 `--actor NAME`。发现中断清单先核对再 `--recover DIGEST`。执行预检，已实现也须验收。
-- 逐项实测，向人类呈报真实结果、失败和未覆盖项。请求验收、驳回、状态同步后均运行 `--card ID --receipt`，即使失败也原样转交事实行，只补「未覆盖」「需要你」。人类明确确认后才记录对应卡的原话和代签人。严禁伪造或把计划批准当验收。
-- 按分轨 README 补齐前提，`--card ID --to STATE --record` 仅回写本卡真实 gate。核对验收与 Exit 0 后以相同卡号和目标将 record 换为 `--sync`，同步卡与总账再复核回执。验收同步要求实测绑定为 match。普通复核不等于目标预检。Exit 4 阻断，6 待研判，正式收口要求 0。ADVISORY 单列。`--warn-only` 仅供观察。升级只读复核含 `--mode init`，不得记录或改旧卡。
+- 设计与主题必须指向含匹配 `@topic` 的具体已批准基线，严禁 README。按[写入与交接](docs/README.md#5-写入与交接)核对可执行计划、设计、卡号和文件：A6 建卡通常要求 `executable=true` 且 Exit 0，唯一例外是计划仍可执行、返回 Exit 6、所有 WARN 都是 `HOTFIX_OPEN`（可涉及多张卡）且无 ERROR 或其他既有阻断项（含卡号冲突）。此时保留原输入、用同一个 `PLAN_ID` 将计划选项换成 `--apply PLAN_ID`，不把 Exit 6 改成 Exit 0，执行后以 `applied` 和实际写入核实结果；其他告警或错误不放行，该例外只适用于登记新卡，不扩大到领取、状态同步、合入、关闭、归档或发布。批量用 `--batch FILE`。补全业务内容、预检、回调和验收契约后复核。禁止手抄模板、重复建卡或提前删待办。
+- 并行时单卡单人写入。`--card ID --claim NAME` 领取，`--unclaim NAME` 交还。测试通过后用 `--checkpoint FILE` 绑定同值 `evidence_run_id`。实现或验收项变化后用新流水重测。中断、等待人工或交接时记录缺口与已排除的假设。已领取卡写入加 `--actor NAME`。发现中断清单先核对再 `--recover DIGEST`；恢复会按原命令重验前提，前提已变时恢复原输入，或用 `--recover DIGEST --rollback` 撤回本操作已写部分后重做。执行预检，已实现也须验收。
+- 逐项实测，向人类呈报真实结果、失败和未覆盖项。请求验收、驳回、状态同步后均运行 `--card ID --receipt`，即使失败也原样转交事实行，只补「未覆盖」「需要你」。人类明确确认后才记录对应卡的原话、代签人和本轮确认对应的 `signoff_run_id`，原话可与上一轮相同。严禁伪造或把计划批准当验收。
+- 按分轨 README 补齐前提，`--card ID --to STATE --record` 仅回写本卡真实 gate。核对验收与 Exit 0 后以相同卡号和目标将 record 换为 `--sync`，同步卡与总账再复核回执。验收同步要求实测绑定为 match 且 `signoff_run_id` 等于当前流水。T 卡完成、C 卡关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对 `closure_matches`。普通复核不等于目标预检。Exit 4 阻断，6 待研判，正式收口要求 0。ADVISORY 单列。`--warn-only` 仅供观察。升级只读复核含 `--mode init`，不得记录或改旧卡。
 
 ## 三、环境与资产
 

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C002",
+  "title": "区分 C 卡收口文档与验收后实现变更",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "257883f428889ea2538e70116f75ecba2d44ddeed83c3e7d9f63c3670ab5d725",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在本地 Git 项目验证，未在业务主干执行合入。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-102352"
+    ],
+    "accepted": "f4e51783e2e9e34b89cf9027077ffd348542829ea2975a48870189ede2f6ac2f"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "C 卡验收后收口",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "verified 后所有漂移都被降为提示，合入中即使改变业务行为也能沿用先前验收关闭。",
+  "precheck": {
+    "description": "在隔离 Git 项目复现验收后发生实质变化仍可关闭",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_change_must_verify_before_closing test_collaboration.CollaborationTests.test_closure_code_change test_collaboration.CollaborationTests.test_closure_evidence_change",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 上降序实现及新增测试仍可沿用原验收关闭，命令返回 Exit 0。正常回写视图缺少 closure_matches。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "C 卡验收后收口",
+      "before": "C 卡关闭时跳过全部实测新鲜度判断。",
+      "after": "固定验收基准，只允许本卡设计和 CHANGELOG 回写，其他实现或验收变化须复验。",
+      "impact": "C 卡 verified 到 closed、恢复与审查。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "C 卡关闭时跳过全部实测新鲜度判断。",
+      "after": "固定验收基准，只允许本卡设计和 CHANGELOG 回写，其他实现或验收变化须复验。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "正常回写",
+        "true_if": "仅修改根 CHANGELOG 与本卡设计、提交并切换分支后可关闭。",
+        "false_if": "正常文档回写导致重复验收。",
+        "evidence": "回写根 CHANGELOG 和本卡设计后提交并切换分支，完整快照为 stale，closure_matches 为 true，关闭成功。",
+        "result": true
+      },
+      {
+        "item": "阻断实质变化",
+        "true_if": "代码、测试、其他设计或验收变更会阻断收口，重做预检或只换流水无法消除阻断。",
+        "false_if": "行为回归或条件变更仍沿用原验收关闭。",
+        "evidence": "排序改为降序、测试或其他设计变化、删验收项及旧卡缺基准均阻断关闭。仅换流水仍失败，重新验收后可关闭。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "e7e3d57027ce4d52c6d68f52a5e5b505451346212c39cf90d856fd54a44b96fc",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "codex"
+}

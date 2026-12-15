@@ -6,9 +6,16 @@
 按命令懒加载分发以及对外兼容符号导出。
 """
 import argparse
+from contextlib import redirect_stdout
+import io
 import json
 import sys
 from pathlib import Path
+
+# 只读命令不得在项目内留下字节码（会改变实测快照）。解释器未配置外部缓存目录时禁写 .pyc，
+# 已存在的有效缓存照常读取；配置了 PYTHONPYCACHEPREFIX 等外部目录时沿用原缓存。
+if not getattr(sys, "pycache_prefix", None):
+    sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
@@ -25,7 +32,13 @@ from adflow.core import (  # noqa: E402
 from adflow.ops import put_file, writer  # noqa: E402
 
 
-def main(argv=None):
+# 受管写入清单记录的操作输入：恢复时据此重算原命令，核对前提仍然成立。
+OP_KEYS = ("record", "card", "to", "actor", "claim", "unclaim", "sync", "scaffold", "apply",
+           "track", "design_topic", "title", "card_version", "branch", "design_doc", "todo",
+           "milestone", "batch_items")
+
+
+def build_parser():
     ap = argparse.ArgumentParser(description="ad-flow 流程纪律可执行校验层（方案 W）", allow_abbrev=False)
     ap.add_argument("target_dir", nargs="?", default=".", help="目标工程根目录，默认当前目录")
     ap.add_argument("--json", action="store_true", help="JSON 输出，供 CI/Agent 消费")
@@ -75,7 +88,14 @@ def main(argv=None):
     action.add_argument("--unclaim", metavar="NAME", help="交还本卡")
     action.add_argument("--checkpoint", metavar="FILE", help="按 JSON 输入保存交接信息")
     action.add_argument("--sync", action="store_true", help="使用已记录的成功预检同步本卡与总账状态")
-    action.add_argument("--recover", metavar="DIGEST", help="核对摘要后继续被中断的受管写入")
+    action.add_argument("--recover", metavar="DIGEST", help="核对摘要并重验原操作前提后继续被中断的受管写入")
+    ap.add_argument("--rollback", action="store_true",
+                    help="与 --recover 搭配：撤回被中断操作已写入的文件并作废清单")
+    return ap
+
+
+def main(argv=None):
+    ap = build_parser()
     args = ap.parse_args(argv)
     args.view = args.context or args.resume or args.review or args.ready or args.board
     args.edit = args.claim or args.unclaim or args.checkpoint or args.sync
@@ -115,6 +135,8 @@ def main(argv=None):
                  "--milestone 仅在 --scaffold 下使用")
     if args.scope and args.topic is None:
         ap.error("--scope 需要 --topic")
+    if args.rollback and not args.recover:
+        ap.error("--rollback 需要 --recover")
     if args.list_checks:
         catalog = [c for c in check_catalog() if not args.check_code or c["code"] == args.check_code]
         if args.json:
@@ -150,19 +172,45 @@ def main(argv=None):
             with writer(ctx.root):
                 journal = ctx.root / JOURNAL
                 if args.recover:
-                    from adflow.ops import after_write, write_group
-                    write_group(ctx, {}, args.recover)
-                    return after_write(ctx, args, {"recovered": True}, "已恢复受管写入")
+                    from adflow.ops import after_write, recover
+                    data, message = recover(ctx, args.recover, replay, args.rollback)
+                    return after_write(ctx, args, data, message)
                 if journal.exists():
                     data = json.loads(journal.read_text(encoding="utf-8"))
-                    raise ValueError("存在未完成写入，先核对 %s，再 --recover %s" % (JOURNAL, digest(data)))
+                    raise ValueError("存在未完成写入，先核对 %s，再 --recover %s（输入已变时加 --rollback 撤回）"
+                                     % (JOURNAL, digest(data)))
+                if args.batch:
+                    args.batch_items = json.loads(Path(args.batch).read_text(encoding="utf-8"))
+                ctx.op = {k: getattr(args, k) for k in OP_KEYS
+                          if getattr(args, k, None) not in (None, False)}
                 return execute(ctx, args)
         return execute(ctx, args)
+    except (ImportError, SyntaxError) as exc:
+        # 已安装副本的延迟加载模块缺失、为空或混装：给出可定位的结构化结果，不输出 traceback。
+        name = getattr(exc, "name", None) or ""
+        where = getattr(exc, "filename", None) or (
+            "scripts/" + name.replace(".", "/") + ".py" if name.startswith("adflow") else "scripts/adflow/")
+        ctx.hard("TOOL_FILE_INVALID", None, str(where), "校验器模块无法加载: %s" % exc)
+        return report(ctx, "process", args.json, False)
     except (OSError, ValueError) as exc:
         if not mutating:
             ap.error(str(exc))
         ctx.hard("WRITE_REFUSED", args.card, "-", str(exc))
         return report(ctx, "process", args.json, False)
+
+
+def replay(shadow, op):
+    """在恢复视图中按原命令重算受管写入：与正常执行共用同一条检查路径，只收集不落盘。"""
+    args = build_parser().parse_args([])
+    for key, value in op.items():
+        if key in OP_KEYS:
+            setattr(args, key, value)
+    args.view = None
+    args.edit = args.claim or args.unclaim or args.checkpoint or args.sync
+    shadow.focus = args.card
+    shadow.compact = False
+    with redirect_stdout(io.StringIO()):
+        execute(shadow, args)
 
 
 
@@ -197,16 +245,26 @@ def execute(ctx, args):
         if args.edit:
             from adflow.ops import after_write, require_clean, update_card
             # 交接与交还只写本卡，不因其他卡的错误丢失现场；领取和同步仍要求全局无阻断。
-            require_clean(ctx, args.card if args.checkpoint or args.unclaim else None)
+            require_clean(ctx, args.card if args.checkpoint or args.unclaim else None,
+                          hotfix_id=args.card if args.claim or args.checkpoint or args.unclaim else None)
             update_card(ctx, args)
             return after_write(ctx, args, {"updated": args.card}, "已更新 " + args.card)
+        preflight_git = None
+        if args.to == "closed" and ctx.proposed_id:
+            from adflow.views import CLOSURE_RECHECK, closure_matches, workspace
+            rel = ctx.paths[args.card]
+            actual = ctx.load_json(rel)
+            if actual.get("status") == "verified":
+                preflight_git = workspace(ctx, closure_card=actual)
+                if not closure_matches(actual, preflight_git):
+                    ctx.advisory("CLOSURE_GAP", args.card, rel, CLOSURE_RECHECK)
         if args.record and not any(f["code"] in {"TRANSITION_CARD", "TRANSITION_STATE", "ID_DUPLICATE"}
                                    for f in ctx.findings):
             from adflow.ops import record_gates
             if any(card.get("owner") and card["owner"] != args.actor
                    for _, card, cid in cards if cid in ctx.record_ids):
                 raise ValueError("请指定与领取者一致的 --actor 并限定本卡")
-            record_gates(ctx, cards, args.card)
+            record_gates(ctx, cards, args.card, preflight_git)
         if args.receipt:
             from adflow.ops import render_receipt
             matches = [(rel, card) for rel, card, cid in cards if cid == args.card]

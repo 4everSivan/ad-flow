@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C001",
+  "title": "恢复 Hotfix 补卡领取与实测绑定",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "8b0e6a1e7db510b62a02a583560e189333d2d3f84337662ca222b3ea53eaaed4",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离工程验证补票流程，未执行生产抢修。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-102352"
+    ],
+    "accepted": "c93976c0fad27014061a028ed3ec85e5a5198e5743e439e58652e1a22942bfb1"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "Hotfix 补票",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "本卡 HOTFIX_OPEN 告警同时拦住领取和绑定，verified 却必须有匹配的实测，导致紧急修复无法按规则补票。",
+  "precheck": {
+    "description": "在隔离 Git 项目复现 Hotfix 补卡被自身告警拦截",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_hotfix_lifecycle test_collaboration.CollaborationTests.test_hotfix_other_blocks",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 上两例均失败。领取返回 Exit 4，错误执行者也先被 HOTFIX_OPEN 拦住。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "Hotfix 补票",
+      "before": "本卡未闭环告警阻断领取与交接。",
+      "after": "仅放行本卡 Hotfix 补票所需的领取、交接和交还，保留告警与验收门禁。",
+      "impact": "紧急修复补卡及交接。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "本卡未闭环告警阻断领取与交接。",
+      "after": "仅放行本卡 Hotfix 补票所需的领取、交接和交还，保留告警与验收门禁。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "补票流程",
+        "true_if": "保留 Hotfix 标志，领取、绑定和交还成功且保留 Exit 6，完成验收后可关闭。",
+        "false_if": "必须清除标志、告警消失或无法领取与绑定。",
+        "evidence": "隔离项目中领取、绑定与交还均写入成功并保留 Exit 6。保留标志完成 verified 和 closed。",
+        "result": true
+      },
+      {
+        "item": "阻断边界",
+        "true_if": "未绑定、错误执行者、本卡其他问题及领取时全局异常均不能越过门禁。",
+        "false_if": "放行了无关错误或未经授权的写入。",
+        "evidence": "未绑定实测、执行者不符、条件缺失、撞号和全局异常均拒绝写入。其他卡领取仍受告警约束。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "e6342cce8cd02d72454d0c6ef84824c7f0a7978cce3ab1b7043d39c6155bbfb6",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "codex"
+}

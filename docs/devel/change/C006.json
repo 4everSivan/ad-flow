@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C006",
+  "title": "建卡计划统一设计路径判定",
+  "version": "v1.10.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/handoff-evidence-and-context",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392",
+      "run_id": "local-20261215-150107",
+      "checks": "43aded5db04247ff219440acdcc09f720c2a2e742d4fab5e1ee439b72a579098",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a"
+    },
+    "next_action": "已取得人工确认并绑定最新全量测试流水，准备预检 verified 并合入收口。",
+    "blockers": [],
+    "unverified": [
+      "仅在隔离临时项目与安装副本验证，未在真实下游项目、远端 CI 全矩阵或多机并发环境运行。"
+    ],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "codex/handoff-evidence-and-context",
+      "head": "9227561a55937cec9b8bf9199497b4189d3ecb0a",
+      "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+    },
+    "retired_run_ids": [
+      "local-20261215-140354"
+    ],
+    "accepted": "6ecd1879b8bd1f293a1c6f23e81be77bf7d31a93553b5b68a4ac4169b26a3d79"
+  },
+  "target": {
+    "module": "研发协作与交接",
+    "component": "A6 设计挂接",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "设计登记为 draft、正文为 baseline 时，规范路径判为未批准，同一文件加 ./ 或经 .. 改写、或登记本身带 ./ 时判为 unknown 且可执行，未决设计可进入建卡。",
+  "precheck": {
+    "description": "同一设计文件以规范路径、./ 前缀、.. 改写和登记别名分别生成计划",
+    "command": "cd tools && python3 -m unittest test_collaboration.CollaborationTests.test_design_path_identity",
+    "expected": "修复前专项断言失败，修复后全部通过。",
+    "is_completed": false,
+    "evidence": "9227561 加工作区上三种等价写法均 executable=true、baseline=unknown（repro/before.jsonl）。"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "sh tools/check.sh",
+      "scripts/adflow-verify --json --compact"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "A6 设计挂接",
+      "before": "状态查询按原始字符串匹配登记，计划写入原始路径。",
+      "after": "文件检查、登记匹配、计划与落盘统一使用项目内规范相对路径。",
+      "impact": "单卡、批量与自动查找的建卡计划。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "状态查询按原始字符串匹配登记，计划写入原始路径。",
+      "after": "文件检查、登记匹配、计划与落盘统一使用项目内规范相对路径。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261215-150107",
+    "user_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signoff": "4everSivan (AI代签)",
+    "checks": [
+      {
+        "item": "等价路径一致",
+        "true_if": "规范路径、./ 前缀、.. 改写与登记别名在显式、自动和批量计划中给出相同 baseline 与可执行结论，登记与正文冲突一律拒绝，卡片写入规范路径。",
+        "false_if": "任一写法把冲突设计判为可执行，或卡片写入非规范路径。",
+        "evidence": "test_design_path_identity：登记 draft、正文 baseline 时，规范、./、..、大小写别名（本机 APFS）与登记别名在显式、自动、批量计划中均不可执行且判 unapproved；被拒批量落盘不写文件。",
+        "result": true
+      },
+      {
+        "item": "边界保留",
+        "true_if": "合法基线、缺锚标、README、多候选与旧项目 unknown 的结论不变，被拒计划不改卡片、总账、里程碑与待办。",
+        "false_if": "改变合法计划结论，或拒绝时写入文件。",
+        "evidence": "合法基线以 ./ 输入可执行并写入规范路径；缺锚标、README 与旧项目 unknown 结论不变（test_priority_and_ambiguity 同时通过）。",
+        "result": true
+      }
+    ],
+    "signoff_run_id": "local-20261215-150107"
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.9.0",
+    "ran_at": "2026-12-15",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认，合并所有分支，提交所有变更，更新所有相关文档，推送",
+    "signed_rejection_count": 0,
+    "input_digest": "96b44f08d48aff0aeb956d333073233eba60e32422c5b2e568651d50b096a513",
+    "snapshot": "6b33c155416c9b6346d1cfe6f2f5b192f776c71e107abee6564e8ff06ea8a392"
+  },
+  "owner": "claude"
+}

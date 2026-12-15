@@ -122,6 +122,8 @@ class VerifyTests(unittest.TestCase):
             str(p.relative_to(REPO)) for p in sorted((REPO / "scripts" / "adflow").glob("*.py"))
         ]:
             self.write(rel, (REPO / rel).read_text(encoding="utf-8"))
+            # 按安装契约逐字复制并保留执行位（包装脚本须可执行）。
+            (self.root / rel).chmod((REPO / rel).stat().st_mode & 0o777)
 
     def test_legacy_version_passes_read_only(self):
         self.card()
