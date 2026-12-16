@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T05",
   "title": "交付按卡恢复、差异审查与协同写入流程",
   "version": "v1.9.0",

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T04",
   "title": "将 grill-me 纳入 T 卡建卡流程",
   "version": "v1.8.1",

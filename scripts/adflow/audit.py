@@ -16,7 +16,7 @@ from .core import (
     STATUSES, TAG_COMMENT_RE, TAG_RE, TERMINAL, TOOL_FILES, TOOL_VERSION_RE,
     TOPIC_KEYS, TOPIC_RE, TRACK_TERMINAL, TRANSITIONS,
     batch_manifests, check_duplicate_keys, checks_of, digest, disk_rel, is_readme, ledger_cards, ledger_rel,
-    mentions, norm_version, runid_ok, version_key,
+    legacy_schema_target, mentions, norm_version, runid_ok, version_key,
 )
 
 def check_card_shape(ctx, card, cid, rel, full=True):
@@ -559,8 +559,24 @@ def check_placeholders(ctx):
             ctx.advisory("PLACEHOLDER_UNRENDERED", None, rel, "文首元数据仍为模板占位符（项目名或日期）")
 
 
+def check_legacy_schema(ctx, data, rel, cid=None):
+    if not isinstance(data, dict):
+        return
+    value = data.get("$schema")
+    target = legacy_schema_target(value)
+    if target is None:
+        return
+    if target:
+        ctx.advisory("LEGACY_SCHEMA_URL", cid, rel,
+                     "$schema 仍为已废弃的外部占位 URL（%s），应替换为纯字符标识 %s" % (value, target))
+    else:
+        ctx.advisory("LEGACY_SCHEMA_URL", cid, rel,
+                     "$schema 仍为已废弃的外部占位 URL（%s），应替换为纯字符标识" % value)
+
+
 def check_archived_terminal(ctx, card, cid, rel, track):
     # 归档区只允许终态卡：这是 v1.1.0 起既有归档前置的机器覆盖，非新增追溯门槛。
+    check_legacy_schema(ctx, card, rel, cid)
     if card.get("status") in STATUSES[track] and card.get("status") not in CLOSED:
         ctx.hard("ARCHIVE_NON_TERMINAL", cid, rel,
                  "归档卡处于非终态 %r（归档前置：C 卡 closed / T 卡 completed；"
@@ -793,8 +809,13 @@ def closure_gaps(card, track, origin=None):
 
 def check_advisories(ctx, cards):
     """新增覆盖先旁路观察；不提高已有项目的硬门槛。"""
+    for rel in ("docs/devel/task/index.json", "docs/devel/change/index.json",
+                STANDARD_FILES["task_template"], STANDARD_FILES["change_template"]):
+        if ctx.exists(rel):
+            check_legacy_schema(ctx, ctx.load_json(rel), rel)
     task_cards = {}
     for rel, card, cid in cards:
+        check_legacy_schema(ctx, card, rel, cid)
         if not (card.get("target", {}) or {}).get("design_topic"):
             ctx.advisory("DESIGN_TOPIC_MISSING", cid, rel,
                          "未声明 target.design_topic；现有门禁通过不代表已检查主题挂接")
@@ -982,6 +1003,12 @@ def run_init(ctx):
     check_tool_version(ctx, docs_index.get("adflow_version"))
     check_tool_files(ctx, docs_index.get("adflow_version"))
     check_placeholders(ctx)
+    for rel in (STANDARD_FILES["task_template"], STANDARD_FILES["change_template"],
+                LEGACY_FILES[STANDARD_FILES["task_template"]],
+                LEGACY_FILES[STANDARD_FILES["change_template"]],
+                "docs/devel/task/index.json", "docs/devel/change/index.json"):
+        if ctx.exists(rel):
+            check_legacy_schema(ctx, ctx.load_json(rel), rel)
 
 
 def audit(ctx, args=None):

@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-16
+
+### Fixed
+
+- 将任务卡、变更卡及轨道总账模板与样例中的 `$schema` 外部占位域名 `https://ad-flow.org/schemas/*.v1.json` 全部替换为纯字符标识（`adflow-task-card-v1`、`adflow-change-card-v1`、`adflow-task-index-v1`、`adflow-change-index-v1`），避免编辑器自动向第三方域名发起请求。
+- 新增诊断码 `LEGACY_SCHEMA_URL`（`ADVISORY`），在 `--mode init` 与日常审计中检测模板、现行总账、活跃卡片与归档卡片残留的外部占位 `$schema` URL。
+- 保留式升级（`--upgrade` 与升级流程）新增旧 `$schema` URL 的自动检测与原地修复：先纳入升级快照备份，仅替换 `$schema` 为对应纯字符标识并保留其他业务字段与 `gate` 块，失败时随事务一并回滚；模板三方合并自动兼容该字段迁移。
+
 ## [1.10.0] - 2026-12-15
 
 ### Added
@@ -237,7 +245,8 @@
 - 规范要求将构建产物、运行数据及实测报告收拢至 `local/`，避免生成物进入源码和 Git。
 - 再次调用技能时按目标版本同步项目规则、目录 README 与卡片模板，并保留已有业务设计、卡片及自定义规则。
 
-[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/4everSivan/ad-flow/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/4everSivan/ad-flow/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/4everSivan/ad-flow/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/4everSivan/ad-flow/compare/v1.8.0...v1.8.1

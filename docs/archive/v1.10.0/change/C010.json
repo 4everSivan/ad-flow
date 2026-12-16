@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "$schema": "adflow-change-card-v1",
   "id": "C010",
   "title": "四位卡号与非法卡片身份的一致识别",
   "version": "v1.10.0",

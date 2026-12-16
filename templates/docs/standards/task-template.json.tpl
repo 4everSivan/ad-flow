@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T[01~99]",
   "title": "简述任务目标",
   "version": "",
@@ -72,7 +72,7 @@
   },
   "gate": {
     "tool": "adflow-verify",
-    "version": "1.10.0",
+    "version": "1.10.1",
     "ran_at": "",
     "exit_code": null
   }

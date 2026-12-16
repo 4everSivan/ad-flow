@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T01",
   "title": "增加按主题查询现行卡片的轻量入口",
   "version": "v1.8.0",

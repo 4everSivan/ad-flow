@@ -176,3 +176,81 @@ class Upgrades(Isolated):
         self.assertEqual(data["process"]["exit_code"], 4)
         self.assertIn("ARCHIVE_NON_TERMINAL", [r["code"] for r in data["process"]["findings"]])
         self.assertEqual(archived.read_bytes(), before)
+
+    def test_upgrade_detects_and_repairs_legacy_schema_urls(self):
+        legacy_tpl = "https://ad-flow.org/schemas/task-card.v1.json"
+        legacy_change = "https://ad-flow.org/schemas/change-card.v1.json"
+        legacy_tidx = "https://ad-flow.org/schemas/task-index.v1.json"
+        legacy_cidx = "https://ad-flow.org/schemas/change-index.v1.json"
+
+        # 模拟旧版项目：模板、现行总账、活跃卡与归档卡均带有旧外部占位 $schema URL
+        for rel, url in (("docs/standards/task-template.json", legacy_tpl),
+                         ("docs/standards/change-template.json", legacy_change),
+                         ("docs/devel/task/index.json", legacy_tidx),
+                         ("docs/devel/change/index.json", legacy_cidx)):
+            path = self.root / rel
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            obj["$schema"] = url
+            path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        design = self.root / "docs/devel/design/01-core.md"
+        design.write_text("# Core\n<!-- @topic: Core -->\n", encoding="utf-8")
+        active_card = self.root / "docs/devel/task/T01.json"
+        active_card.write_text(json.dumps({
+            "$schema": legacy_tpl, "id": "T01", "title": "保留标题", "status": "pending",
+            "target": {"design_doc": "docs/devel/design/01-core.md", "design_topic": "Core"},
+            "custom_note": "must-stay",
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tidx = json.loads((self.root / "docs/devel/task/index.json").read_text(encoding="utf-8"))
+        tidx["tasks"]["T01"] = {"status": "pending", "file": "docs/devel/task/T01.json", "topic": "Core"}
+        (self.root / "docs/devel/task/index.json").write_text(
+            json.dumps(tidx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        archived_card = self.root / "docs/archive/v0.1.0/change/C001.json"
+        archived_card.parent.mkdir(parents=True)
+        archived_card.write_text(json.dumps({
+            "$schema": legacy_change, "id": "C001", "status": "closed", "custom_keep": 7,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        # 升级前：init 与日常审计均应检出 LEGACY_SCHEMA_URL（ADVISORY，不改退出码）
+        init_before = self.cli("--mode", "init")
+        self.assertIn("LEGACY_SCHEMA_URL", [r["code"] for r in init_before["findings"]])
+        proc_before = self.cli()
+        self.assertIn("LEGACY_SCHEMA_URL", [r["code"] for r in proc_before["findings"]])
+
+        # 日常审计可能触发在线探测消费 mock 队列，升级前重置两次发布元数据响应
+        self.http.side_effect = [metadata("v" + NEW), metadata("v" + VERSION)]
+        before = self.files()
+        data = self.cli(*self.args)["upgrade"]
+        self.assertTrue(data["applied"], data)
+        self.assertTrue(all(data[k]["exit_code"] == 0 for k in ("init", "source_init", "process")))
+        for phase in ("init", "source_init", "process"):
+            self.assertNotIn("LEGACY_SCHEMA_URL", [r["code"] for r in data[phase]["findings"]])
+
+        repaired_paths = {item["path"]: item for item in data["schema_repaired"]}
+        for rel, expected in (("docs/devel/task/index.json", "adflow-task-index-v1"),
+                              ("docs/devel/change/index.json", "adflow-change-index-v1"),
+                              ("docs/devel/task/T01.json", "adflow-task-card-v1"),
+                              ("docs/archive/v0.1.0/change/C001.json", "adflow-change-card-v1")):
+            self.assertIn(rel, repaired_paths)
+            self.assertEqual(repaired_paths[rel]["to"], expected)
+            self.assertEqual(json.loads((self.root / rel).read_text(encoding="utf-8"))["$schema"], expected)
+            # 快照保留修复前的原件
+            self.assertEqual((self.root / data["snapshot"] / rel).read_bytes(), before[rel])
+
+        self.assertEqual(json.loads((self.root / "docs/standards/task-template.json").read_text())["$schema"],
+                         "adflow-task-card-v1")
+        self.assertEqual(json.loads((self.root / "docs/standards/change-template.json").read_text())["$schema"],
+                         "adflow-change-card-v1")
+        self.assertEqual(json.loads(active_card.read_text(encoding="utf-8"))["custom_note"], "must-stay")
+        self.assertEqual(json.loads(archived_card.read_text(encoding="utf-8"))["custom_keep"], 7)
+
+    def test_merge_fields_migrates_legacy_schema_without_conflict(self):
+        merged = u.merge_fields(
+            {"$schema": "adflow-task-card-v1", "id": "T01"},
+            {"$schema": "https://ad-flow.org/schemas/task-card.v1.json", "id": "T01", "custom": 1},
+            {"$schema": "adflow-task-card-v1", "id": "T01"},
+            "docs/standards/task-template.json",
+        )
+        self.assertEqual(merged["$schema"], "adflow-task-card-v1")
+        self.assertEqual(merged["custom"], 1)

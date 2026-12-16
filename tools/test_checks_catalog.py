@@ -159,7 +159,7 @@ class CatalogTests(unittest.TestCase):
                         "findings.append 必须位于 Ctx.add 内：%r" % all_appends)
 
     def test_registry_entries_are_complete_and_sorted(self):
-        self.assertEqual(len(av.CHECKS), 76)
+        self.assertEqual(len(av.CHECKS), 77)
         severity = {"ERROR": 0, "WARN": 0, "ADVISORY": 0}
         for code, (sev, meaning, hint) in av.CHECKS.items():
             self.assertIn(sev, severity, code)
@@ -168,7 +168,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(isinstance(value, str) and value.strip(), "%s.%s 不能为空" % (code, field))
                 self.assertEqual(value, value.strip(), "%s.%s 不应带首尾空白" % (code, field))
             self.assertNotIn("TODO", hint.upper(), code)
-        self.assertEqual(severity, {"ERROR": 44, "WARN": 7, "ADVISORY": 25})
+        self.assertEqual(severity, {"ERROR": 44, "WARN": 7, "ADVISORY": 26})
         catalog = av.check_catalog()
         self.assertEqual([item["code"] for item in catalog], sorted(av.CHECKS))
         for item in catalog:
@@ -179,7 +179,7 @@ class CatalogTests(unittest.TestCase):
             text = subprocess.run([sys.executable, str(TOOL), empty, "--list-checks"],
                                   capture_output=True, text=True)
             self.assertEqual(text.returncode, 0, text.stderr)
-            self.assertIn("checks=76", text.stdout)
+            self.assertIn("checks=77", text.stdout)
             self.assertIn("ARCHIVE_NON_TERMINAL", text.stdout)
 
             data = subprocess.run([sys.executable, str(TOOL), empty, "--list-checks", "--json"],
@@ -189,7 +189,7 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(set(payload), {"tool", "version", "checks"})
             self.assertEqual(payload["tool"], "adflow-verify")
             self.assertEqual(payload["version"], VERSION)
-            self.assertEqual(len(payload["checks"]), 76)
+            self.assertEqual(len(payload["checks"]), 77)
             self.assertEqual([c["code"] for c in payload["checks"]], sorted(av.CHECKS))
             for item in payload["checks"]:
                 self.assertEqual(set(item), {"code", "severity", "meaning", "hint"})

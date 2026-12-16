@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "$schema": "adflow-change-card-v1",
   "id": "C[001~999]",
   "title": "简述变更核心要义",
   "version": "",
@@ -96,7 +96,7 @@
   },
   "gate": {
     "tool": "adflow-verify",
-    "version": "1.10.0",
+    "version": "1.10.1",
     "ran_at": "",
     "exit_code": null
   }

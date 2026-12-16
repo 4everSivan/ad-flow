@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "$schema": "adflow-change-card-v1",
   "id": "C002",
   "title": "区分 C 卡收口文档与验收后实现变更",
   "version": "v1.10.0",

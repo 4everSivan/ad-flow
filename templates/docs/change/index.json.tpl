@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-index.v1.json",
+  "$schema": "adflow-change-index-v1",
   "version": "1.0",
   "updated_at": "YYYY-MM-DD",
 

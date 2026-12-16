@@ -10,7 +10,7 @@ import tempfile
 import uuid
 import zlib
 
-from .core import (BASE_FILES, JOURNAL, STANDARD_FILES, TAG_COMMENT_RE, TOOL_VERSION_RE, encoded)
+from .core import (BASE_FILES, JOURNAL, LEGACY_SCHEMA_MAP, STANDARD_FILES, TAG_COMMENT_RE, TOOL_VERSION_RE, encoded)
 from .maintenance import MARKER, NETWORK_ERRORS, REPO, confirmed, release, request, safe_path, version
 from .ops import file_hash, put_file, writer
 
@@ -125,6 +125,13 @@ def unique(pairs):
 
 def merge_fields(base, local, new, rel):
     """字典按键合并，自定义值与新默认值同时变化时报告冲突。"""
+    if (isinstance(local, dict) and isinstance(new, dict)
+            and local.get("$schema") in LEGACY_SCHEMA_MAP
+            and new.get("$schema") == LEGACY_SCHEMA_MAP[local["$schema"]]):
+        local = dict(local)
+        local["$schema"] = new["$schema"]
+    if rel.endswith(".$schema") and local in LEGACY_SCHEMA_MAP and new == LEGACY_SCHEMA_MAP[local]:
+        return new
     if local == base:
         return new
     if new == base or local == new:
@@ -169,6 +176,59 @@ def read_target(root, rel):
     return path.read_bytes()
 
 
+def schema_repair_candidates(root):
+    """收集升级期间需要检查旧外部占位 $schema URL 的受管/治理 JSON 路径。"""
+    candidates = []
+    for rel in (STANDARD_FILES["task_template"], STANDARD_FILES["change_template"],
+                "docs/devel/task/index.json", "docs/devel/change/index.json"):
+        candidates.append(rel)
+    for track in ("task", "change"):
+        folder = root / "docs" / "devel" / track
+        if folder.is_dir():
+            for path in sorted(folder.glob("*.json")):
+                if path.name != "index.json" and not path.is_symlink():
+                    candidates.append("docs/devel/%s/%s" % (track, path.name))
+    archive = root / "docs" / "archive"
+    if archive.is_dir():
+        for path in sorted(archive.rglob("*.json")):
+            if path.is_symlink():
+                continue
+            rel = path.relative_to(root).as_posix()
+            parts = path.relative_to(root).parts
+            if len(parts) >= 5 and path.parent.name in ("task", "change") and path.name != "index.json":
+                candidates.append(rel)
+    return list(dict.fromkeys(candidates))
+
+
+def plan_schema_repairs(root, before, changes):
+    """检测并仅原地修复旧版外部占位 $schema URL，不改动其他任何字段。"""
+    repaired = []
+    for rel in schema_repair_candidates(root):
+        if rel in changes:
+            raw = changes[rel]
+            original = before.get(rel)
+        else:
+            raw = read_target(root, rel)
+            original = raw
+        if raw is None:
+            continue
+        try:
+            obj = json.loads(raw, object_pairs_hook=unique)
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(obj, dict):
+            continue
+        old_val = obj.get("$schema")
+        if old_val in LEGACY_SCHEMA_MAP:
+            target = LEGACY_SCHEMA_MAP[old_val]
+            obj["$schema"] = target
+            if rel not in before:
+                before[rel] = original
+            changes[rel] = encoded(obj).encode()
+            repaired.append({"path": rel, "from": old_val, "to": target})
+    return repaired
+
+
 def plan_upgrade(root, tmp, index, old, new, number):
     before, changes = {}, {}
     if old.keys() - new.keys():
@@ -208,7 +268,8 @@ def plan_upgrade(root, tmp, index, old, new, number):
             raise ValueError("自定义规范路径冲突 " + key)
     index["adflow_version"] = number
     changes[INDEX] = encoded(index).encode()
-    return before, changes
+    repaired = plan_schema_repairs(root, before, changes)
+    return before, changes, repaired
 
 
 def backup(root, before, result):
@@ -340,7 +401,8 @@ def upgrade(ctx, target, quote, result):
                     (tmp / MARKER).write_bytes(str(root).encode())
                     new = fetch(tmp, number)
                     old = fetch(tmp, current)
-                    before, changes = plan_upgrade(root, tmp, index, old, new, number)
+                    before, changes, repaired = plan_upgrade(root, tmp, index, old, new, number)
+                    result["schema_repaired"] = repaired
                     apply_upgrade(root, new, before, changes, result)
             # 已有流程发现需如实报告，绝不为通过复核而重写任何卡片。
             for item in result["process"]["findings"]:

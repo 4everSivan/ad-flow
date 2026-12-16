@@ -166,6 +166,10 @@ CHECKS = {
     "JSON_TYPE": (
         "ERROR", "JSON 字段类型不符合契约",
         "按 finding 指出的字段改为模板要求的类型（对象/数组/字符串/数字），保留其他字段后重跑。"),
+    "LEGACY_SCHEMA_URL": (
+        "ADVISORY", "JSON 文件仍使用已废弃的外部占位 $schema URL",
+        "将 $schema 替换为纯字符标识（adflow-{task,change}-{card,index}-v1）或运行升级流程自动修复，"
+        "避免编辑器向外部域名发起请求。"),
     "LEGACY_TEMPLATE_EXISTS": (
         "ERROR", "仍存在旧模板副本",
         "先确认快照、规范模板自定义字段与引用已迁移，再按已授权的升级流程退役 "

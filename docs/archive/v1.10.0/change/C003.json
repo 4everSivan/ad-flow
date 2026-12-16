@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "$schema": "adflow-change-card-v1",
   "id": "C003",
   "title": "防止旧实测流水覆盖已变化的验收条件",
   "version": "v1.10.0",

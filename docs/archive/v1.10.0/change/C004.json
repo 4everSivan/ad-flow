@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "$schema": "adflow-change-card-v1",
   "id": "C004",
   "title": "中断恢复须重验原操作前提",
   "version": "v1.10.0",

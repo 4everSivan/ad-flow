@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T09",
   "title": "交接证据判定与恢复视图修正",
   "version": "v1.10.0",

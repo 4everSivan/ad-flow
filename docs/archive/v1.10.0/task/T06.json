@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T06",
   "title": "校验器拆分为 scripts/adflow 模块包",
   "version": "v1.10.0",

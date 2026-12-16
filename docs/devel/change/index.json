@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/change-index.v1.json",
+  "$schema": "adflow-change-index-v1",
   "updated_at": "2026-12-15",
   "topics": {
     "AgentWorkflow": {

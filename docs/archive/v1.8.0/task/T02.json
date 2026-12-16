@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T02",
   "title": "增加基于批次总账的历史卡片查询",
   "version": "v1.8.0",

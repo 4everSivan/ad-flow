@@ -37,6 +37,14 @@ STATUSES = {"change": {"draft", "pending", "in_progress", "rejected", "verified"
             "task": {"pending", "in_progress", "completed"}}
 # 归档批次总账：冻结的归档卡路由随批次存放，现行总账只承载可变的活跃卡。
 BATCH_SCHEMA = "adflow-archive-batch-v1"
+# 已废弃的外部占位 $schema URL -> 纯字符标识映射（避免编辑器外联第三方域名）。
+LEGACY_SCHEMA_MAP = {
+    "https://ad-flow.org/schemas/task-card.v1.json": "adflow-task-card-v1",
+    "https://ad-flow.org/schemas/change-card.v1.json": "adflow-change-card-v1",
+    "https://ad-flow.org/schemas/task-index.v1.json": "adflow-task-index-v1",
+    "https://ad-flow.org/schemas/change-index.v1.json": "adflow-change-index-v1",
+}
+LEGACY_SCHEMA_URL_RE = re.compile(r"^https?://ad-flow\.org(?:/|$)", re.I)
 BATCH_KEYS = {"change": "cards", "task": "tasks"}
 TOPIC_KEYS = {"change": "changes", "task": "tasks"}
 ID_PREFIX = {"change": "C", "task": "T"}
@@ -100,6 +108,17 @@ WRITABLE = re.compile(r"docs/devel/(?:(?:task|change)/(?:[CT]\d+|index)\.json|to
 
 def encoded(value):
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def legacy_schema_target(value):
+    """若 $schema 为废弃的外部占位 URL，返回目标纯字符标识（未知路径返回空串），否则返回 None。"""
+    if not isinstance(value, str):
+        return None
+    if value in LEGACY_SCHEMA_MAP:
+        return LEGACY_SCHEMA_MAP[value]
+    if LEGACY_SCHEMA_URL_RE.match(value):
+        return ""
+    return None
 
 
 class Ctx:

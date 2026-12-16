@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T07",
   "title": "优化 next_id 与 workspace 的 Git 子进程开销",
   "version": "v1.10.0",

@@ -47,7 +47,7 @@ $$\text{执行卡片 (C/T)} \longleftrightarrow \text{索引总账 (index.json)}
 
 ```json
 {
-  "$schema": "https://ad-flow.org/schemas/change-index.v1.json",
+  "$schema": "adflow-change-index-v1",
   "updated_at": "YYYY-MM-DD",
   "topics": {
     "MarketService": {

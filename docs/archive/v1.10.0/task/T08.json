@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T08",
   "title": "提交证据校验的浅克隆兼容",
   "version": "v1.10.0",

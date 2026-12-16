@@ -1,5 +1,5 @@
 {
-  "$schema": "https://ad-flow.org/schemas/task-card.v1.json",
+  "$schema": "adflow-task-card-v1",
   "id": "T13",
   "title": "可再生缓存清理与受保护目录两阶段确认",
   "version": "v1.10.0",
