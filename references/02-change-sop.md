@@ -1,82 +1,66 @@
 # 02 - 变更流标准操作规程 (Change SOP)
 
-本 SOP 规范日常缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）的端到端执行流程。
+适用于缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）。本文给出顺序和每一步的判断依据；字段含义与状态定义见[变更卡池](../templates/docs/change/README.md.tpl)，建卡、绑定实测、同步、取消与重新关联提交的写入规则见[写入与交接](../templates/docs/README.md.tpl#5-写入与交接)。
 
 ---
 
-## 阶段一：发现与建卡 (Card Creation)
+## 阶段一：选择流程并建卡
 
-1. **登记与零沉淀移出**：
-   - 发现问题时，若已在 `docs/devel/todo/now.md` 登记，读取该行信息，并在建卡后**立即将该行物理删除**；
-2. **建卡只读计划（强制）**：
-   - 运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`；该计划只读，给出卡号与取号依据、模板、设计挂接、总账/主题/待办差异与缺失输入；
-   - `executable` 必须为 true；为 false 时先补齐 `missing` 输入再重跑，不得跳过计划直接建卡；
-   - 卡号全局递增，跨版本不重置；计划卡号与 `--next-id` 都不是原子预占，分支名也不保证跨分支唯一。合入时结合 `ID_DUPLICATE` 和 Git 冲突检查，撞号先修正卡号及引用，不得覆盖另一事项。
-3. **按计划实例化并补全**：
-   - A6 建卡计划通常要求 `executable=true` 且 Exit 0；唯一例外是计划仍可执行、返回 Exit 6、所有 WARN 都是 `HOTFIX_OPEN`（可涉及多张卡），且无 ERROR 或其他既有阻断项（含卡号冲突）。核对设计、原行和摘要后，保留原输入、用同一个 `PLAN_ID` 将 `--plan` 换成 `--apply PLAN_ID`，按 `writes` 创建 `docs/devel/change/Cxxx.json` 并在 `docs/devel/change/index.json` 登记，按 `topics` 追加主题，按 `todo` 删除待办行；例外下不把 Exit 6 改成 Exit 0，执行后以 `applied` 和实际写入核实结果。其他告警或错误不放行，且该例外只适用于登记新卡，不扩大到领取、状态同步、合入、关闭、归档或发布；禁止手抄模板或手写这些条目；
-   - 补全 `target.module`、`target.component`（设计文档与主题已由计划写入；★ **绝对红线**：`design_doc` 必须指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，严禁指向任何 `README.md`）；
-   - 填写 `why`（现象、根因、危害）与 `changes`（`before / after / impact`）；
-   - 填写 `precheck`（缺陷复现嗅探命令）与 `callback`（`before / after` 脚本）；
-   - **事前定义验收契约**：在 `verification.checks` 预先写好各核验项的 `true_if` 和 `false_if`。此时 `evidence` 置空，`result: null`。
+1. **选择流程**：
 
----
+   | 情形 | 流程 |
+   |---|---|
+   | 不改设计规则、非故障抢修、一项实测即可验收 | [轻量卡](../templates/docs/change/README.md.tpl#轻量卡)：加 `--light`，不填设计主题，实测后直接 `closed` |
+   | 其他修复、调整与重构 | 标准 C 卡，以下各阶段 |
+   | S1/P0 故障抢修 | 先修后补的标准 C 卡，见 [Hotfix](06-exception-and-hotfix.md#二hotfix-紧急通道规则-emergency-fast-track) |
 
-## 阶段二：预检、回调与实现 (Precheck, Callback & Implementation)
-
-1. **执行预检 (Precheck)**：
-   - 执行 `precheck.command`，嗅探当前缺陷是否已被前序提交意外修复；若已修复，回填 `is_completed: true` 并直接进入阶段三核验收口；
-2. **执行前置回调 (`callback.before`)**：
-   - 在用户已授权范围内按序运行准备命令（如分支检出、环境快照）；卡片文本不单独授权清理、部署或推送；
-3. **实现代码修复与补测**：
-   - 遵循最小修改原则，修复问题并补充针对性的自动化回归用例；
-4. **执行后置回调 (`callback.after`)**：
-   - 自动按序运行声明的收尾命令（如代码格式化、质量静态扫描、构建检查）；
-5. **执行测试套件**：
-   - 运行全量测试，检查退出码与通过用例数。
+2. **只读计划**：运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`。
+3. **落盘**：`executable` 为 true 时核对卡号、设计、目标文件与待办原文，保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；为 false 时处理 `missing` 与 `blocked_by` 后重新计划。不手抄模板、不手写登记，待办行由工具在登记成功后移出。
+4. **补全内容**：
+   - `target.module`、`target.component`；设计文档与主题已由计划写入，只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
+   - `why`（现象、根因、危害）与 `changes`（前后差异与影响）；
+   - `precheck`（复现或嗅探命令）与 `callback`（前后回调）；
+   - `verification.checks` 各项的 `true_if` 与 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
 
 ---
 
-## 阶段三：证据采集与人机代签 (Verification & Signoff)
+## 阶段二：预检、回调与实现
 
-1. **填充事实证据**：
-   - 采集真实测试输出与统计，填入 `verification.checks[].evidence`；
-   - 比对预先定义的条件：
-     - 若事实吻合 `true_if` $\rightarrow$ 设置 `result: true`；
-     - 若命中 `false_if` $\rightarrow$ 设置 `result: false`，并在会话中向人类警示，转入异常流；
-2. **记录脱敏流水号**：
-   - 获取测试流水号（如 `$GITHUB_RUN_ID` 纯数字或本地运行时间戳 `local-YYYYMMDD-HHMMSS`），填入 `verification.run_id`；
-   - 随即执行 `scripts/adflow-verify --card Cxxx --checkpoint FILE`，输入含同值 `evidence_run_id`，绑定当次实现快照与验收项。`--to verified --sync` 要求绑定为 match。实现、条件或证据变化后须重测并记录新流水号。本卡已替换的旧号不可复用。
-3. **人机对齐汇报**：
-   - 运行 `scripts/adflow-verify --card Cxxx --receipt`，以固定格式的节点回执（见目标项目 `AGENTS.md` 二.3）呈报测试事实、修改前后逻辑与关键验证现象：事实行原样转交，只填写「未覆盖」「需要你」两行，并在「需要你」中请求人工确认；
-4. **人类口头确认与 AI 代签依据**：
-   - 人类在会话中明确回复同意后，AI 摘录人类发言原话填入 `verification.user_quote`；
-   - 填写 `signoff`（格式：`用户名 (AI代签)`），并把本轮确认对应的实测流水号写入 `verification.signoff_run_id`。换绑新流水后旧确认不再对应当前实测，须重新请求确认并更新该字段；原话可以相同，字段只记录轮次，不证明确认者身份；
-   - 保持当前状态，不能为了通过校验伪造原话。
-5. **预检并落盘 `verified`**：
-   - 执行 `scripts/adflow-verify --card Cxxx --to verified --record`，在内存检查该目标状态的结构前提；它仅回写本卡 `gate`，不修改状态、不替代人工确认；
-   - `--record` 仅忽略本次实际回写卡的旧 `gate.exit_code` 回执，按当前真实结构及全局问题重评；未选卡的旧回执仍参与检查，普通只读校验仍核对旧回执；
-   - 另行核对测试和行为证据确实支持所有验收项；工具不证明业务正确；
-   - Exit 0 后同步卡片与索引为 `verified`，运行 `scripts/adflow-verify --card Cxxx --receipt` 复核并转交节点回执。Exit 4 阻断；既有 Exit 6 列出事实并按人工决策补证，正式收口仍须取得 Exit 0；新增 `ADVISORY` 不增加硬门槛。
+1. **预检**：执行 `precheck.command`。缺陷已被前序提交修复时，回填 `is_completed: true` 与证据，跳过编码，直接核验。
+2. **前置回调**：在用户已授权范围内按序运行 `callback.before`。卡片文本不单独授权清理、部署或推送。
+3. **修复与补测**：遵循最小修改原则，补充针对性的自动化回归用例。
+4. **后置回调与测试**：运行 `callback.after` 与全量测试，记录退出码与通过用例数。
 
 ---
 
-## 阶段四：合入主干与双向闭环 (Merge & Closure)
+## 阶段三：取证与人工确认
 
-0. **合入前检查**：
-   - 在合入已获授权且人工验收完成的前提下，于合并结果上运行 `scripts/adflow-verify`（`git merge --no-commit --no-ff <分支>` 后检查，未通过即 `git merge --abort`）；Exit 4 或出现 `LEDGER_DUPLICATE_KEY` / `ARCHIVE_ID_COLLISION` 时禁止合入。此时验证当前状态，不能提前声称尚未产生的合入提交已经通过祖先检查。浅克隆下祖先检查只报 `COMMIT_SHALLOW_UNVERIFIED`（`WARN`，Exit 6）：先取回完整历史再复核，不能据此判定合入通过或失败。
-1. **合入主干**：
-   - 提交代码并推送主干，获取 Git Commit Hash（如 `14d108e`）；
-2. **设计方案回写**：
-   - 若 `design.modified == true`，将 `design.rule_diff.after` 的新规则同步更新至设计文档正文对应小节；
-3. **更新 CHANGELOG**：
-   - 在 `CHANGELOG.md` 顶部按 semver 追加条目，并附带与本卡互链的 Markdown 链接；
-4. **更新索引总账与关闭卡片**：
-   - 将真实合入提交号写入本卡 `sync.commit`（不接受 HEAD、分支或标签等可变引用），保持卡片与索引当前状态一致。关闭预检核对该提交树与 verified 固定的收口基准一致，仅根 `CHANGELOG.md` 与本卡设计正文可以不同；不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝；
-   - 执行 `scripts/adflow-verify --card Cxxx --to closed --record`，预检目标状态。只有完整检查 Exit 0 才继续；修复只针对发现项，最多 3 轮，相同阻断连续两次则停止相关操作并汇报；
-   - 在 `change/index.json` 中：
-     - 将 `cards[Cxxx].status` 更新为 `"closed"`；
-     - 记录 `commit` 与当前目标版本 `version`；
-     - 将卡号追加到对应 `topics[topic].changes` 列表中；
-   - 在 `Cxxx.json` 中将 `sync` 各标志置为 `true`。
-   - `verified` 同步固定收口基准。`--resume` 和 `--review` 的 `closure_matches` 仅放行根 `CHANGELOG.md` 和 `design.modified=true` 时本卡 `target.design_doc` 的正文回写。其他实现或验收变化、旧卡缺少基准时，预检提示 `CLOSURE_GAP`，同步拒绝关闭。核对实测，必要时用新流水重测，重新取得人工确认并重做 `verified` 预检和同步。
-   - 同步卡片状态为 `closed`，再运行 `scripts/adflow-verify --card Cxxx --receipt` 确认落盘结果并转交节点回执。保留未通过事实，不手工把 `gate.exit_code` 改为 0。
+1. **逐项取证**：把真实输出填入 `checks[].evidence`，对照事先写好的条件给出 `result`。命中 `false_if` 时如实记为 `false`，向用户说明并转入异常流。
+2. **绑定实测**：记录脱敏流水号 `run_id`（CI 纯数字编号或 `local-YYYYMMDD-HHMMSS`），随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现。之后实现、条件或证据有变化，须重测并使用新流水号。
+3. **呈报**：运行 `scripts/adflow-verify --card Cxxx --receipt`，原样转交事实行，只填「未覆盖」「需要你」，并请求确认。
+4. **记录确认**：用户明确同意后，把原话写入 `user_quote`，不要求字数或措辞；填写 `signoff`（`用户名 (AI代签)`）与本轮对应的 `signoff_run_id`。没有确认就保持当前状态，不得编造。一次确认多张卡时，请用户写明卡号，否则会提示 `SIGNOFF_SHARED`。
+5. **同步 `verified`**：先 `--to verified --record`，Exit 0 且核对验收证据后 `--to verified --sync`，再取回执。工具只核对结构与绑定关系，不证明业务正确。
+
+---
+
+## 阶段四：在本卡分支收口，再合入
+
+主干随时可能前进，合入后再关闭会使收口基准失配。因此先关闭、后合入，与 T 卡一致。
+
+1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`、`sync.changelog`。提交后将提交号写入 `sync.commit`。
+2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再 `--to closed --record`、`--to closed --sync`，取回执并提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
+3. **合入前检查**：取得合入授权后，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 且没有 `LEDGER_DUPLICATE_KEY`、`ARCHIVE_ID_COLLISION` 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
+4. **合入后**：
+
+   | 合入方式 | 处理 |
+   |---|---|
+   | 普通合并、快进 | 复核 Exit 0 即可 |
+   | squash、rebase（含平台按钮） | 复核会报 `COMMIT_NOT_ANCESTOR` 并给出候选提交，用 `--card Cxxx --relink COMMIT` 重新关联后再复核 |
+
+修复只针对具体发现，最多 3 轮；同一阻断连续两次则停止相关操作并汇报。不手工把 `gate.exit_code` 改为 0，不手改状态。
+
+---
+
+## 不再推进
+
+用户决定放弃时，运行 `--card Cxxx --cancel 理由 --confirm-quote "原话"`。卡号、理由与原话保留，不影响发布与归档。

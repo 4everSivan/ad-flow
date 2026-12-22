@@ -31,7 +31,7 @@ CHECKS = {
         "为两张不同事项分配不同卡号，并同步依赖、主题与总账引用；未登记归档卡不作为依赖解析来源。"),
     "ARCHIVE_NON_TERMINAL": (
         "ERROR", "归档区存在非终态卡",
-        "先把卡收口到 C 卡 closed / T 卡 completed 再移入归档区；历史冻结卡按 "
+        "先把卡收口到 C 卡 closed / T 卡 completed，或经人工决定取消，再移入归档区；历史冻结卡按 "
         "docs/archive/README.md「历史批次账实修复」由人工定口径处置，升级不自动改写。"),
     "ARCHIVE_UNREGISTERED": (
         "ADVISORY", "归档卡未经总账路由",
@@ -59,8 +59,8 @@ CHECKS = {
         "补 sync.commit，填本次交付的真实提交 SHA（应为当前 HEAD 的祖先）。"),
     "COMMIT_NOT_ANCESTOR": (
         "ERROR", "sync.commit 不是 HEAD 祖先或无法解析",
-        "核对实现提交与当前分支：确认该提交真实存在、属于本次交付且已进入当前历史；"
-        "未合入分支或不存在的提交不能作为终态证据。浅克隆先取回完整历史再重验。"),
+        "经 squash 或 rebase 合入时用 --card <ID> --relink <主干上的提交> 重新关联；其他情况核对该提交真实存在、"
+        "属于本次交付且已进入当前历史。未合入或不存在的提交不能作为终态证据。浅克隆先取回完整历史再重验。"),
     "COMMIT_SHALLOW_UNVERIFIED": (
         "WARN", "浅克隆缺少提交历史，无法核对 sync.commit 祖先",
         "先取回完整历史（git fetch --unshallow，或 fetch 该提交）后重跑；"
@@ -104,9 +104,6 @@ CHECKS = {
         "ERROR", "缺少人类原话 user_quote",
         "在会话中取得人类明确确认后，把原话摘入 C 卡 verification.user_quote；"
         "确认缺失时保持当前状态，不要用套话代签。"),
-    "EVIDENCE_QUOTE_CANNED": (
-        "WARN", "user_quote 疑似套话",
-        "改为人类原话摘录（含具体结论），不要只写「已确认」一类词语。"),
     "EVIDENCE_RUNID": (
         "ERROR", "run_id 为空或格式非法",
         "填真实流水号：纯数字或 local-YYYYMMDD-HH；禁止内网 URL、空值与编造。"),
@@ -122,12 +119,12 @@ CHECKS = {
         "修复 finding 中的根因后，运行 scripts/adflow-verify --card <ID> --to <状态> --record "
         "记录真实结果；不要手填 gate 块。"),
     "HOTFIX_PARALLEL": (
-        "ADVISORY", "并行补票中的其他 Hotfix 卡",
-        "本次命令针对另一张 Hotfix 卡，已按逐张补票放行；各 Hotfix 仍须在故障恢复后 24 小时内收口，"
-        "普通复核仍报 HOTFIX_OPEN。"),
+        "ADVISORY", "其他 Hotfix 仍在补票",
+        "不阻断本次针对的卡；各 Hotfix 仍须在故障恢复后 24 小时内收口，普通复核仍报 HOTFIX_OPEN。"),
     "HOTFIX_OPEN": (
         "WARN", "hotfix 卡仍未闭环",
-        "保留标志，本卡可领取、交接与交还，以 updated 确认写入。故障恢复后 24 小时内补齐核验、设计回写与 CHANGELOG 并收口。"),
+        "保留标志，本卡可领取、交接与交还，以 updated 确认写入。故障恢复后 24 小时内补齐核验、设计回写与 CHANGELOG 并收口；"
+        "逾期或 created 未记录时会阻断其他卡的领取与同步。"),
     "ID_DUPLICATE": (
         "ERROR", "卡号重复",
         "为后建事项重新取号（scripts/adflow-verify --next-id <track>），并同步索引、依赖、主题与 "
@@ -166,6 +163,9 @@ CHECKS = {
     "JSON_TYPE": (
         "ERROR", "JSON 字段类型不符合契约",
         "按 finding 指出的字段改为模板要求的类型（对象/数组/字符串/数字），保留其他字段后重跑。"),
+    "LIGHT_SCOPE": (
+        "ERROR", "轻量卡超出适用范围",
+        "轻量卡只用于不改设计规则、不涉及故障抢修的小改动；超出时取消本卡，另建标准 C 卡。"),
     "LEGACY_SCHEMA_URL": (
         "ADVISORY", "JSON 文件仍使用已废弃的外部占位 $schema URL",
         "将 $schema 替换为纯字符标识（adflow-{task,change}-{card,index}-v1）或运行升级流程自动修复，"
@@ -195,8 +195,9 @@ CHECKS = {
         "ADVISORY", "模板占位符未渲染",
         "用真实项目名与初始化日期替换 MyProject/YYYY-MM-DD；正文中的格式示例保持原样。"),
     "REJECTION_NO_AUDIT": (
-        "ERROR", "rejected 卡缺少驳回审计",
-        "在 rejections[] 补 reason（及返工动作）；返工后重新取证并取得新确认。"),
+        "ERROR", "驳回或取消缺少审计记录",
+        "驳回：在 rejections[] 补 reason（及返工动作），返工后重新取证并取得新确认。"
+        "取消：用 --card <ID> --cancel 理由 --confirm-quote 原话 写入，不要手改状态。"),
     "RELEASE_BATCH_EMPTY": (
         "ADVISORY", "未找到该批次的卡片",
         "核对版本拼写；确认本批次确无卡片时在发布记录中显式说明。"),
@@ -209,17 +210,23 @@ CHECKS = {
     "RELEASE_STRANDED": (
         "ADVISORY", "早批次终态卡仍滞留活跃区",
         "确认该卡是否随本批次归档；不随本批次则规划下一批次并保持卡片 version 原值。"),
+    "SIGNOFF_SHARED": (
+        "ADVISORY", "多张卡共用同一句未点名的确认",
+        "核对用户是否看过每张卡的回执；批量验收时让确认写明卡号，如「C001–C003 验收通过」。"),
     "SIGNOFF_STALE": (
         "ADVISORY", "沿用驳回前的确认原话",
         "驳回后清空旧 user_quote/signoff；返工完成并取得新的人工确认后再写入。"),
+    "SEAL_BROKEN": (
+        "ERROR", "终态未经受管写入，或同步后内容被改动",
+        "把状态恢复到同步前，按真实证据重新预检并 --sync；已同步的验收内容需更正时另建卡说明，不要手改封记。"),
     "STANDARD_ROUTE": (
         "ERROR", "docs/index.json.standards 路由不符",
         "只登记 canonical 三路径（docs/standards/{coding,change-template,task-template}.json），"
         "并确认文件存在且可解析。"),
     "STATUS_INVALID": (
         "ERROR", "状态不在该轨允许集合",
-        "按轨道修正 status：change 为 draft/pending/in_progress/rejected/verified/closed，"
-        "task 为 pending/in_progress/completed。"),
+        "按轨道修正 status：change 为 draft/pending/in_progress/rejected/verified/closed/cancelled，"
+        "task 为 pending/in_progress/completed/cancelled。"),
     "TAG_DUPLICATE": (
         "ADVISORY", "存在多个版本不同的初始化标签",
         "升级后只保留当前版本的 <!-- @ad-flow: initialized vX.Y.Z --> 标签，删除旧标签。"),
@@ -251,7 +258,7 @@ CHECKS = {
         "确认卡号拼写正确且属于当前活跃卡池（未被归档），再重试。"),
     "TRANSITION_STATE": (
         "ERROR", "目标状态不被该轨支持",
-        "按轨道选择目标状态：change 用 verified/closed，task 用 completed。"),
+        "按轨道选择目标状态：change 用 verified/closed，轻量 C 卡直接用 closed，task 用 completed。"),
     "UPDATE_AVAILABLE": (
         "ADVISORY", "发现更新的 ad-flow 正式版本",
         "向用户说明本地版本、最新版本和发布链接，明确确认后才对当前项目升级。"),
@@ -267,10 +274,19 @@ CHECKS = {
 }
 
 
+# ADVISORY 不改变退出码，其中与收口依据直接相关的仍会拒绝本卡 --sync；其余只作提示。
+SYNC_BLOCKERS = {
+    "ARCHIVE_ID_COLLISION", "CARD_VERSION_DRIFT", "CHECKS_NOT_ALL_TRUE", "CLOSURE_GAP", "COMMIT_EVIDENCE_GAP",
+    "DEP_CYCLE", "DEP_NOT_READY", "DESIGN_TOPIC_MISSING", "GATE_RECHECK_FAILED", "LEDGER_DUPLICATE_KEY",
+    "SIGNOFF_STALE", "TASK_SIGNOFF_MISSING", "TASKS_NOT_ALL_DONE", "TOPIC_ROUTE_MISSING",
+}
+
+
 def check_catalog():
     """按 code 排序输出注册表条目，供 --list-checks 与回归测试共用。"""
     return [{"code": code, "severity": CHECKS[code][0], "meaning": CHECKS[code][1],
-             "hint": CHECKS[code][2]} for code in sorted(CHECKS)]
+             "hint": CHECKS[code][2], "blocks_sync": CHECKS[code][0] != "ADVISORY" or code in SYNC_BLOCKERS}
+            for code in sorted(CHECKS)]
 
 
 def grouped_findings(ctx, cid):

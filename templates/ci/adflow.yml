@@ -1,0 +1,33 @@
+# ad-flow 治理检查（可选，经用户同意后安装为 .github/workflows/adflow.yml）。
+# 只运行项目内的校验器：有违规（Exit 4）即失败，仅有待研判的提醒（Exit 6）时给出警告。
+# 它不验证业务行为，也不能代替人工验收。squash 或 rebase 合入后，主干会失败，
+# 直到用 --relink 把卡片关联到主干上的提交；普通合并与快进不受影响。
+name: ad-flow
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # 需要完整历史：校验器核对卡片登记的提交是否在当前历史中。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify governance
+        env:
+          ADFLOW_NO_UPDATE_CHECK: "1"
+        run: |
+          code=0
+          sh scripts/adflow-verify || code=$?
+          if [ "$code" -eq 6 ]; then
+            echo "::warning::adflow-verify 有待研判的提醒（Exit 6），收口前须处理"
+            code=0
+          fi
+          exit "$code"

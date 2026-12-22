@@ -1,9 +1,16 @@
-# ad-flow Agentic Execution Workflow (Machine-Oriented)
-# Specification for AI Agent initialization execution
+# ad-flow initialization and upgrade data (machine-oriented)
+#
+# This file holds data: triggers, detection lists, states, template-to-target mappings and the file
+# contract. Rules are not repeated here. Each step names the section that defines it:
+#   boundaries and version routing   SKILL.md
+#   initialization steps             references/09-initialization.md
+#   upgrade steps and cleanup        references/10-upgrade-and-cleanup.md
+#   daily commands                   references/08-agent-commands.md
 #
 # 机器校验块约定：以 "# @adflow:manifest-begin <名称>" 与 "# @adflow:manifest-end <名称>"
 # 成对界定，块内是 JSON（同时是合法 YAML 值），由维护者检查器 tools/check_package.py
-# 解析并比对。普通段落与逐步操作规则保持 YAML 写法不变。
+# 解析并比对：每块恰好出现一次，不接受未知或重复的字段与目的地，24 个治理文件与
+# verifier-files 须和校验器常量一致。
 version: "1.10.1"
 workflow_id: "adflow_init"
 target_actor: "AI_AGENT"
@@ -14,71 +21,36 @@ trigger_aliases:
   - "adflow"
 description: "Initialize once; explicitly invoke again only to synchronize governance specifications. Daily development uses installed project rules."
 
-execution_contract:
-  entrypoint: "Bootstrap/upgrade only; no new-card/archive subcommands or repeated daily invocation"
-  daily_assets: "Target AGENTS.md, directory READMEs, indexes, templates, and scripts/adflow-verify; no skill-source dependency"
-  lifecycle: "Keep dual tracks, card states, human acceptance, zero-sediment, and archiving unchanged"
-  input_separation: "Separate policy, current-step instructions, source evidence, examples, and output contract; XML is optional for dynamic sources and grants no authority"
-  authority: "Reuse explicit authorization for the target operation; otherwise confirm existing-asset migration. Initialization does not authorize deploy/push/merge/cleanup/signoff"
-  new_checks: "New semantic diagnostics stay ADVISORY; existing identity, routing, and per-track state contracts remain hard checks. Keep exit 0/4/6 semantics and do not migrate old cards automatically. One documented promotion from 1.4.0: ARCHIVE_NON_TERMINAL (the archive area holds terminal cards only) is a hard check enforcing the v1.1.0 archive preconditions; legacy frozen non-terminal archived cards need the human-driven remediation flow in the archive README. The installed `--list-checks` catalog is the authoritative list of codes, default severities, meanings and fix hints; do not duplicate it in prose. `LEDGER_DUPLICATE_KEY` and `ARCHIVE_ID_COLLISION` are planned for a later, separately documented promotion to blocking with sample evidence. ARCHIVE_NON_TERMINAL covers index-routed cards and card files found directly under docs/archive/. Archive batch manifests (docs/archive/<version>/index.json with $schema adflow-archive-batch-v1) receive the same routing hard checks as live ledger entries. TOOL_VERSION_DRIFT (entry and package VERSION) and TOOL_FILE_INVALID (empty, unimportable or mixed verifier files, non-executable wrapper, or byte differences from the skill source when the skill's own verifier checks a same-version target) are init-mode installation-integrity checks, documented from v1.10.0; daily commands report TOOL_FILE_INVALID (Exit 4, no traceback) when a lazily loaded verifier module is broken. COMMIT_EVIDENCE_GAP and HOTFIX_PARALLEL are advisory; acceptance-sync and commit-evidence requirements apply to new transitions only and never recheck historical terminal cards. The read-only release preflight (--release VERSION) is opt-in and is not run during initialization or upgrade"
-  layered_ledger: "Daily rule installed by the archive README and index routing: live ledgers route active cards only and keep topics[*].design_doc; archiving writes a frozen docs/archive/<version>/index.json batch manifest and removes those entries from the live ledgers. Read-only queries 'scripts/adflow-verify --next-id change|task' and '--topic NAME' span live and archived routes; --next-id also reads other local worktrees and local/remote-tracking branch tips but cannot reserve IDs. Before merging into the main line, verify the merge result (git merge --no-commit --no-ff, then scripts/adflow-verify). Legacy ledgers that still route archived cards stay valid (LEDGER_ARCHIVED_ENTRIES advisory); initialization and upgrade never compact them"
-  card_receipt: "Daily rule installed by AGENTS.md section 2.3: after each card checkpoint sync, 'scripts/adflow-verify --card ID --receipt' re-checks read-only and prints the fixed receipt; agents forward fact rows verbatim and fill only the 未覆盖 and 需要你 rows. --record stores gate.from_status so receipts show the recorded transition. Human confirmation is recorded on both tracks (C verification / T acceptance user_quote, signoff and signoff_run_id naming the bound test run it confirms; a new run needs a newly recorded confirmation, identical wording allowed); rejection clears the previous confirmation, and --record keeps gate.signed_quote / gate.signed_rejection_count so reusing a pre-rejection quote surfaces as SIGNOFF_STALE. Not used during initialization or upgrade"
-  machine_manifests: "Fields consumed by the maintainer checker tools/check_package.py use JSON flow values delimited by paired '# @adflow:manifest-begin <name>' / '# @adflow:manifest-end <name>' comments. Keep each entry and its notes inside the block; the checker requires every block exactly once, rejects unknown/duplicate fields and destinations, and cross-checks the 24 governance files plus the verifier files declared in `verifier-files` against the verifier constants. Prose paragraphs and step rules stay in ordinary YAML"
-  release_check: "Use --check-update [--force] or the daily 24h probe. ADFLOW_NO_UPDATE_CHECK=1 disables checks. Report UPDATE_AVAILABLE and ask before downloading. Only then use --upgrade VERSION --confirm-quote with the exact response. Pin official releases, protect local customizations and run U1-U6 on the target only."
-  cleanup: "Separate human request only. --clean defaults to identifiable idle cache. For explicitly named backup or local use --target with --plan first. Display entries, count, bytes and digest. Require fresh explicit confirmation, then --apply PLAN_ID --confirm-quote with the exact response. Never invent confirmation or follow links."
-  agent_command_surface: "The human speaks natural language; the agent runs these commands itself and never asks the human to remember flags. Daily loop: run scripts/adflow-verify --json and consume findings[].hint plus summary.codes; use --json --compact for grouped findings and --list-checks --check-code CODE for one code. Route daily work through --context, --resume, --review with optional --base, --ready and --board. Use --claim, --unclaim and --checkpoint for handoffs, bind each passing test run with checkpoint evidence_run_id, use --actor for owned writes and --sync only after a successful matching --record; acceptance sync also requires the bound run to match the current snapshot and checks and signoff_run_id to equal that run. Retest changes with a fresh run ID and record that round's confirmation. Task completion and change closure need sync.commit to be a commit ID whose tree matches the tested snapshot or the accepted closure basis. When a command targets a hotfix card, other open hotfix cards show as HOTFIX_PARALLEL and do not block it; HOTFIX_OPEN alone does not block A6 card creation. Check closure_matches before closing a verified change. For hotfix handoffs, check updated even on Exit 6. Before creating any C/T card run --scaffold new-card --plan with --track, --design-topic, --title, --card-version, --branch and --milestone for tasks, optional --design-doc and --todo, requiring executable=true; if false, supply the missing inputs and re-plan. Normally require executable=true and Exit 0; the sole exception is an executable plan returning Exit 6 where every WARN is HOTFIX_OPEN (possibly across multiple cards) with no ERROR or other existing blockers (including ID collisions). In that case keep the same single or --batch input and PLAN_ID for --apply, keep Exit 6 as Exit 6, and verify via applied and actual written files; other warnings or errors are not allowed through, and this exception applies only to registering new cards (never claim, status sync, merge, close, archive, or release). Inspect any interrupted manifest before --recover; recovery re-runs the original command on the pre-write view and refuses when preconditions changed, after which restore the inputs or use --recover DIGEST --rollback to undo only that operation's writes. The plan is read-only; never hand-copy a card template, hand-edit a ledger entry or hand-delete a todo row the plan already describes. Report outcomes in natural language plus the fixed receipt; do not hand the command list to the human"
+rules:
+  boundaries: "SKILL.md#2-boundaries"
+  version_routing: "SKILL.md#3-route-before-writing"
+  agent_command_surface: "references/08-agent-commands.md"
+  diagnostic_policy: "references/05-audit-checklist.md"
 
 backup_gitignore:
   target_file: "${target_dir}/.gitignore"
   pattern: "/_adflow_backup/"
-  update_rule: "Before creating any backup, create .gitignore if absent; otherwise preserve existing contents and append the rule only if no effective equivalent exists. Add a separating newline if needed and append after conflicting negations; repeated execution must not duplicate effective rules"
-  verification: "In a target Git repository, use git check-ignore --no-index on the backup README and nested snapshot paths; outside Git, inspect the root rule without initializing a repository"
-  tracked_files: "Use git ls-files -- _adflow_backup/ to detect tracked backups. Report these separately: .gitignore does not untrack them; never remove index entries automatically"
+  rule: "SKILL.md#2-boundaries"
 
 coding_standards:
   dest: "docs/standards/coding.json"
   base_template: "templates/docs/standards/coding.json.tpl"
   available_languages: ["python", "go", "javascript", "typescript", "java", "shell", "cpp", "rust"]
   profile_template: "templates/coding-standards/${language}.json"
-  selection: "Offer multiple languages or common-only during initialization. Explicit choices win; otherwise use stated defaults from manifests and authored sources, excluding dependencies/generated files/backups. Empty or uncertain stacks use common-only. No additional approval gate"
-  composition: "Parse base and selected fragments as JSON; put each whole fragment under languages[language]. Preserve common, precedence and sources. Serialize valid UTF-8 JSON; copy only selected profiles, with no skill-source paths or profile inheritance"
-  preservation: "Preserve an existing document byte-for-byte, restoring its saved original after migration if needed, including docs/devel/coding-standards.json; stop on differing legacy/canonical copies; change its rules only on explicit user request. Merge the three canonical paths into docs/index.json.standards without replacing other fields"
-  output_language: "English for coding specifications and language profiles. Workflow execution instructions are English; other generated bodies, design headings/filenames, guides and card descriptions retain established Chinese. Keep metadata/JSON keys, identifiers and commands unchanged; preserve custom rules and quotations verbatim"
-  tools: "Existing project conventions and formatter/linter configs take priority. No tool installation, config rewrite or bulk source formatting"
-  compatibility: "Same-version checks accept legacy guide names, C/T template paths and optional docs/devel/coding-standards.json read-only. Fresh initialization or requested specification sync installs canonical standards; preserve custom rules and historical records"
+  rule: "references/09-initialization.md, Steps 1 and 6"
 
-# Invariants
-invariants:
-  - id: "INV_NO_AGENT_DELETE_BACKUP"
-    rule: "Authorized initialization/upgrade may create fresh snapshots; captured originals are read-only. Never delete, move, overwrite, or prune snapshots during initialization or upgrade. Deletion requires the separate user-directed two-step cleanup"
-    severity: "FATAL"
-  - id: "INV_NO_AGENT_DELETE_LOCAL"
-    rule: "Initialization/upgrade leave existing local/ untouched. Later authorized build/test/deploy may write outputs and reports there; deleting/resetting existing contents is outside this workflow"
-    severity: "FATAL"
-  - id: "INV_EVIDENCE_BASED_DESIGN"
-    rule: "AI Agent is strictly forbidden from creating hollow placeholder design docs. When legacy docs exist in '_adflow_backup/original_docs/' or source code exists, Agent MUST synthesize and reconstruct Living Baseline design docs (00-系统总体设计.md, 01~NN-[module].md) adhering to ad-flow 4-chapter and @topic standards."
-    severity: "FATAL"
-  - id: "INV_BASE_GOVERNANCE_COUNT"
-    rule: "Fresh initialization creates 24 standardized governance files including coding standards (plus N reconstructed living design docs if legacy docs/code exist); older installations follow coding_standards.compatibility"
-    severity: "FATAL"
-  - id: "INV_VERSION_AWARE_UPGRADE_GUARD"
-    rule: "Matching version requires read-only installation integrity checks before an unchanged exit; incomplete initialization resumes unfinished steps without repeating migration. Older versions use the preserving upgrade pipeline"
-    severity: "FATAL"
-  - id: "INV_NO_README_AS_DESIGN_DOC"
-    rule: "AI Agent is strictly forbidden from setting 'design_doc' or 'doc' in any C/T card or index.json to any README.md (including 'docs/devel/design/README.md'). It MUST point to a living baseline design doc ('00-系统总体设计.md' or '01~99-[module].md') containing the matching '<!-- @topic: TopicName -->'. If missing, Agent must follow Doc First to create/update the design doc first."
-    severity: "FATAL"
-  - id: "INV_RELEASE_ARCHIVE_GATE"
-    rule: "Tagging, publishing, or moving any card into docs/archive/ requires the whole release batch to be terminal (C closed / T completed), checked mechanically with 'scripts/adflow-verify --release <version>' Exit 0 (plain Exit 0 alone does not prove batch terminality; humans still confirm the release scope and the batch of cards without version). Non-terminal cards must never enter the archive area; the verifier reports ARCHIVE_NON_TERMINAL as a deterministic violation. Historical frozen non-terminal archived cards are remediated only by human disposition per the archive README remediation flow, never rewritten during upgrade"
-    severity: "FATAL"
+optional_assets:
+  - template: "templates/ci/adflow.yml"
+    dest: "${target_dir}/.github/workflows/adflow.yml"
+    condition: "The project uses GitHub Actions and the user agreed. Not one of the 24 governance files; upgrades leave it alone"
 
 pipeline:
   - step: 1
     name: "SURVEY_PROJECT_ASSETS"
-    description: "Inspect target workspace, check version/idempotency tag, and determine project category"
-    action: "INSPECT"
+    details: "references/09-initialization.md#step-1-survey-assets"
     inputs:
       target_dir: "${TARGET_DIR:-.}"
-    idempotency_and_version_check:
+    version_check:
       scan_files:
         - "AGENTS.md"
         - "Agent.md"
@@ -86,25 +58,14 @@ pipeline:
         - "docs/index.json"
       tag_pattern: "<!-- @ad-flow: initialized(?: v(?P<ver>[0-9.]+))? -->"
       current_version: "1.10.1"
-      compare: "Parse numeric version components using code; conflicting/malformed sources stop without writes"
-      on_version_newer:
-        state: "VERSION_NEWER"
-        action: "TERMINATE_WITHOUT_DOWNGRADE"
-      on_version_conflict:
-        state: "VERSION_CONFLICT"
-        action: "REPORT_WITHOUT_WRITES"
-      on_version_match:
-        state: "ALREADY_INITIALIZED_UP_TO_DATE"
-        action: "CHECK_INTEGRITY_BEFORE_EXIT"
-        check: "Run init and process verification without --record; use the skill verifier read-only if its installed copy is missing. Check applicable Step 7 source-backed designs and registrations separately"
-        on_complete: "Exit unchanged and report process findings; existing-card violations do not authorize card migration. Missing unregistered coding standards in older installations are not incomplete initialization"
-        on_incomplete: "Within existing initialization authorization, reuse preserved sources and resume only unfinished Steps 4-8; preserve business records and completed work, never repeat migration. Completion requires Step 8 evaluation"
-        on_explicit_sync: "Set NEEDS_UPGRADE and use the preserving upgrade pipeline"
-        message: "Check same-version installation read-only; exit unchanged if complete, otherwise resume missing steps without repeating migration."
-      on_version_outdated:
-        state: "NEEDS_UPGRADE"
-        action: "BRANCH_TO_UPGRADE_PIPELINE"
-        message: "An older governance version was found; synchronize specifications while preserving project assets."
+      states:
+        VERSION_NEWER: "Stop without downgrade"
+        VERSION_CONFLICT: "Report without writes"
+        ALREADY_INITIALIZED_UP_TO_DATE: "Check integrity; exit unchanged, or resume only the missing Steps 4-8"
+        NEEDS_UPGRADE: "Use upgrade_pipeline"
+        EMPTY_PROJECT: "Skip Steps 2-3"
+        ONGOING_CODE_ONLY: "Run all steps"
+        ONGOING_CODE_AND_DOCS: "Run all steps"
     detection_rules:
       code_indicators:
         - "package.json"
@@ -132,111 +93,49 @@ pipeline:
         - "specification/"
         - "specifications/"
         - "architecture/"
+      doc_site_indicators:
+        - "mkdocs.yml"
+        - "docusaurus.config.*"
+        - ".readthedocs.yaml"
+        - "book.toml"
+        - "docs/conf.py"
+        - "docs/_config.yml"
+        - "docs/.vitepress/"
+        - "docs/CNAME"
+        - "docs/.nojekyll"
+        - "docs/index.html"
       agent_rule_files:
         - "Agent.md"
         - "AGENTS.md"
         - "agents.md"
-      coding_languages: "Apply coding_standards.selection; package dependencies or template examples alone do not establish authored languages"
-    outputs:
-      state: "ALREADY_INITIALIZED_UP_TO_DATE | NEEDS_UPGRADE | VERSION_NEWER | VERSION_CONFLICT | EMPTY_PROJECT | ONGOING_CODE_AND_DOCS | ONGOING_CODE_ONLY"
-      routing: "Steps 2-3 run only for ONGOING_* states; NEEDS_UPGRADE uses upgrade_pipeline; ALREADY_INITIALIZED_UP_TO_DATE resumes only Steps 4-8 when incomplete; VERSION_* states stop without writes"
-      existing_agent_file: "path | null"
-      selected_languages: "List of available language IDs; [] means common-only; preserve existing standards on sync"
 
   - step: 2
     name: "HUMAN_CONFIRMATION_GATE"
-    description: "Guard against unauthorized modification on existing projects"
-    condition: "state in ('ONGOING_CODE_AND_DOCS', 'ONGOING_CODE_ONLY') and not has_flag('--yes') and not prior_authorization_for_target_migration"
-    action: "PROMPT_USER"
-    prompt: |
-      检测到当前项目已有代码或文档资产。
-      接入 ad-flow 前将先在 `_adflow_backup/` 完整备份现有文档。
-      是否确认初始化？[y/N]
-    branches:
-      on_reject:
-        action: "TERMINATE"
-        exit_code: 0
-        message: "Cancelled by the user; exit without changes."
-      on_confirm:
-        action: "CONTINUE_TO_STEP_3"
+    details: "references/09-initialization.md#step-2-authorize-work-on-existing-assets"
+    condition: "state in ('ONGOING_CODE_AND_DOCS', 'ONGOING_CODE_ONLY') and not has_flag('--yes') and not prior_authorization_for_target"
+    on_reject: "Exit without changes"
 
   - step: 3
-    name: "CREATE_SAFE_BACKUP"
-    description: "Create isolation snapshot zone _adflow_backup/ before modifying target"
+    name: "COPY_SNAPSHOT"
+    details: "references/09-initialization.md#step-3-copy-a-snapshot"
     condition: "state in ('ONGOING_CODE_AND_DOCS', 'ONGOING_CODE_ONLY')"
-    action: "CREATE_ISOLATION_SNAPSHOT"
-    sub_tasks:
-      - check_destinations: "Inventory all snapshot destinations before moving assets; stop on collisions, never overwrite captured originals"
-      - ensure_gitignore: "Apply backup_gitignore before creating _adflow_backup/"
-      - create_dir: "${target_dir}/_adflow_backup"
-      - write_file:
-          path: "${target_dir}/_adflow_backup/README.md"
-          if_absent: true
-          content: |
-            # ad-flow 安全备份与迁移暂存区 (_adflow_backup/)
-            > 已捕获的原始快照只读，初始化和升级禁止删除、移动或覆盖。另行清理须由用户点名并确认清单。
-            > 授权初始化或升级可创建新的独立快照；确认迁移结果后由人类负责最终清理。
-      - branch_backup:
-          if_has_docs:
-            action: "SNAPSHOT_CLASSIFIED_DOC_ASSETS"
-            critical_docs_dir_rule:
-              rule: "CRITICAL: If '${target_dir}/docs/' exists, AI Agent MUST execute atomic isolation: mkdir -p ${target_dir}/_adflow_backup/original_docs/ && mv ${target_dir}/docs ${target_dir}/_adflow_backup/original_docs/docs && mkdir -p ${target_dir}/docs. AI must NEVER perform in-place merge in root docs/."
-            sources:
-              existing_docs_dir:
-                source: "${target_dir}/docs"
-                dest: "${target_dir}/_adflow_backup/original_docs/docs"
-                action: "ATOMIC_MOVE"
-              directories:
-                - "doc/"
-                - "openspec/"
-                - "openspecs/"
-                - ".openspec/"
-                - "superpower/"
-                - "superpowers/"
-                - ".superpower/"
-                - ".superpowers/"
-                - "specs/"
-                - "spec/"
-                - "specification/"
-                - "architecture/"
-              files:
-                - "*.md"
-            classification_rule: "Directory names are candidates, not proof of documentation: retain source, tests, and build/runtime inputs in place. Inventory actual document assets before moving"
-            root_files_rule: "Copy root Markdown and agent rules into original_docs/root_markdowns/ before managed replacement; retain other originals in place. Do not move *.txt by extension, especially requirements.txt or CMakeLists.txt; include other prose files only after explicit classification"
-            dest: "${target_dir}/_adflow_backup/original_docs/"
-            behavior: "Atomically move existing docs/ into original_docs/docs/ and recreate docs/; move other confirmed documentation directories only. Copy root documents and agent rules into original_docs/root_markdowns/ before managed replacement; retain build inputs and other originals in place"
-          if_code_only:
-            action: "ANALYZE_AND_DRAFT"
-            dest: "${target_dir}/_adflow_backup/analyzed_drafts/"
+    action: "COPY; originals stay in place"
+    dest:
+      documents: "${target_dir}/_adflow_backup/original_docs/<original relative path>"
+      drafts: "${target_dir}/_adflow_backup/analyzed_drafts/"
+      notice: "${target_dir}/_adflow_backup/README.md"
 
   - step: 4
     name: "INJECT_AGENTS_MD"
-    description: "Inject project constitution AGENTS.md, merging existing custom rules"
-    action: "TEMPLATE_INJECT_WITH_RULE_MERGE"
+    details: "references/09-initialization.md#step-4-install-project-rules"
     inputs:
       # @adflow:manifest-begin install-agents
       {"template": "templates/AGENTS.md.tpl", "target_file": "${target_dir}/AGENTS.md"}
       # @adflow:manifest-end install-agents
-    merge_logic:
-      if_existing_agent_file:
-        collect_rules: "Collect project-specific rules from every distinct agent file before replacement; retain source attribution and all original snapshots"
-        extract_section: "## 项目自定义规则"
-        legacy_section: "## Project Custom Rules"
-        if_section_absent: "For untagged originals retain all rules. For previously managed files retain project-specific text outside identifiable managed sections, excluding old initialization markers and identifiable old managed rules; retain uncertain text and report conflicts"
-        legacy_aliases: "After snapshotting and collecting every distinct file's project rules, make distinct Agent.md/agents.md aliases pointers to AGENTS.md without stale ad-flow tags; detect case-insensitive aliases before writing so the canonical file is not overwritten"
-        append_to_bottom: |
-          ---
-
-          ## 项目自定义规则 (Project Custom Rules)
-
-          > 从原项目的 `{existing_filename}` 原样保留本项目特有的业务、架构与团队规则：
-
-          {extracted_rules}
 
   - step: 5
     name: "SCAFFOLD_DIRECTORIES_AND_READMES"
-    description: "Create all 10 governance directories with their respective dedicated README.md"
-    action: "WRITE_README_MATRIX"
+    details: "references/09-initialization.md#step-5-install-the-10-directory-readmes"
     mappings:
       # @adflow:manifest-begin install-readmes
       [
@@ -255,10 +154,7 @@ pipeline:
 
   - step: 6
     name: "INJECT_HUBS_AND_CONFIGS"
-    description: "Inject index routing hubs, selected coding standards, card templates, todo buffers, guide docs, and root configs"
-    action: "WRITE_FILES"
-    initial_data: "Empty indexes and todo/design registrations; examples are not real project records"
-    placeholder_rendering: "Applies to Steps 4-6. Replace MyProject with the project name; replace YYYY-MM-DD with the initialization date in Markdown metadata header lines and JSON created/last_change/updated_at. Keep format examples in bodies and fenced outlines; on upgrade retain existing project names and created dates. Leftovers surface as PLACEHOLDER_UNRENDERED advisories"
+    details: "references/09-initialization.md#step-6-install-indexes-templates-and-tools"
     mappings:
       # @adflow:manifest-begin install-hubs
       [
@@ -291,35 +187,14 @@ pipeline:
       # @adflow:manifest-end install-hubs
 
   - step: 7
-    name: "SYNTHESIZE_LEGACY_DOCS_TO_LIVING_BASELINE"
-    description: "Read backed up documents and source code, reconstruct living baseline design docs and register them into indexes"
-    action: "SYNTHESIZE_AND_RECONSTRUCT"
-    condition: "target_dir/_adflow_backup/original_docs/ has files OR target_dir has source code"
-    execution_rules:
-      - "Inspect all files in `_adflow_backup/original_docs/` (e.g. openspec/, superpower/, specs/, legacy docs/, root md files) and project source files (src/, cmd/, app/, etc.)."
-      - "Extract system macro-architecture and domain breakdown; retain source locations and explicitly report unresolved claims instead of inventing facts."
-      - "Generate `docs/devel/design/00-系统总体设计.md`: Global system topology, layer definitions, tech stack, and module matrix."
-      - "For each identified domain/module, generate `docs/devel/design/01~NN-[模块中文名].md`:
-         - Follow the four-chapter Chinese outline in the design README; expand goals/non-goals, requirements, architecture, contracts and change links as needed
-         - English metadata headers: created, last-change, status; project release version only where applicable
-         - Mandatory topic anchor: `<!-- @topic: TopicName -->`
-         - Direct reference to changelog index: `[变更总账 (TopicName)](../change/index.json#TopicName)`"
-      - "Preserve established design filenames and links during resume/synchronization; Language defaults do not rename historical designs."
-      - "Automatically register all synthesized design docs and Topics into:
-         - `docs/devel/design/README.md` (update the Chinese module-matrix table from the README template)
-         - `docs/devel/index.json` design subsystem `designs` array as `{file, topic, status, title}` (project-relative file, topic matching the @topic anchor; legacy installations without the key stay valid and are not migrated)"
+    name: "RECONSTRUCT_EVIDENCE_BASED_DESIGNS"
+    details: "references/09-initialization.md#step-7-reconstruct-evidence-based-designs"
+    condition: "existing documents or source code"
 
   - step: 8
-    name: "DOD_VERIFICATION_AND_REPORT"
-    description: "Execute hard assertions and report entry points to human developer"
-    action: "ASSERT_AND_REPORT"
-    evaluation_loop:
-      mechanical: "Run init and process verifier with --json; findings identify code/path and carry hint; group by summary.codes. Use --list-checks --json for unfamiliar codes. ADVISORY does not affect exit status. After copying verifier files, also run the skill's own verifier against the target in init mode (python3 <skill>/scripts/adflow_verify.py <target> --mode init --json) to compare same-version verifier files byte-for-byte and locate a damaged installed command"
-      semantic: "Compare generated design claims to source evidence and registrations; verify snapshot/runtime preservation separately"
-      repair_scope: "Only generated/managed assets within authorization; never repeat migration, rewrite old business cards, or relax hard gates"
-      max_repair_passes: 3
-      stop_when: "Same blocker persists twice, or repair needs new authority/source facts"
-      report: "Separate file generation, mechanical results, semantic evidence, and runtime/human acceptance gaps"
+    name: "CHECK_REPAIR_AND_REPORT"
+    details: "references/09-initialization.md#step-8-check-repair-and-report"
+    max_repair_passes: 3
     assertions:
       base_file_count_minimum: 24
       verifier_files_required:
@@ -376,46 +251,20 @@ pipeline:
           "docs/devel/task/template.json"
         ]
         # @adflow:manifest-end forbidden-files
-      backup_security_check:
-        rule: "_adflow_backup/ must remain intact if created; AI must NEVER delete it during initialization or upgrade. Verify backup_gitignore coverage separately from adflow-verify and report already tracked backup paths"
-      local_security_check:
-        rule: "Initialization/upgrade leave existing local/ untouched; later authorized build/test/deploy may write there. Instance operations verify the report against runtime, consult guides on drift; unit tests need no deployment report"
-      baseline_synthesis_check:
-        rule: "If legacy docs existed in _adflow_backup/original_docs/, at least 00-系统总体设计.md and corresponding 01~NN design docs must be synthesized"
-      coding_standards_check:
-        rule: "For newly composed JSON, common contains nonempty English rule arrays grouped by concern and languages contains exactly selected profiles, each with format, naming, documentation, rules and official sources. For preserved JSON, compare bytes with the saved original. Verify local README/AGENTS links and index pointer. Report choices; do not claim style compliance from the process verifier"
-      process_gate_check:
-        rule: "Run 'scripts/adflow-verify --mode init' (base assets, canonical or legacy template/guide paths, registered/present coding JSON, tools and a verifier copy whose VERSION matches adflow_version) and 'scripts/adflow-verify' (active-card discipline plus archive terminality: non closed/completed cards in docs/archive, routed or found on disk, fail as ARCHIVE_NON_TERMINAL). Exit 0 required before reporting success; Exit 4 blocks the success report until violations are fixed. Older installations follow coding_standards.compatibility; historical frozen archived cards are human-disposition items, never rewritten by upgrade"
-    report_to_user:
-      key_entries:
-        - "AGENTS.md"
-        - "docs/README.md"
-        - "docs/standards/coding.json"
-        - "docs/devel/design/README.md"
-        - "docs/guide/01-本地部署指南.md"
-        - "docs/devel/env/README.md"
-      synthesized_design_docs: "List all generated 00~NN design docs if reconstructed from legacy assets"
-      warning: "AI must not delete captured backups or existing local/ data. Humans own cleanup after verification."
 
 upgrade_pipeline:
-  trigger: "state == 'NEEDS_UPGRADE'"
-  description: "Smoothly synchronize and upgrade all governance constitutions, README specifications, and templates to v1.10.1"
+  trigger: "state == 'NEEDS_UPGRADE' or an explicit synchronization request"
+  description: "Synchronize governance rules, README specifications, templates and the verifier; targets upgrade to v1.10.1"
+  details: "references/10-upgrade-and-cleanup.md#steps"
   steps:
     - step: "U1_SNAPSHOT_CURRENT_GOVERNANCE"
-      action: "CREATE_UPGRADE_SNAPSHOT"
-      before_snapshot: "Apply backup_gitignore before creating the upgrade snapshot"
       dest: "${target_dir}/_adflow_backup/upgrade_snapshot/${run_id}/"
-      collision_rule: "Fresh directory only; leave existing snapshots untouched"
     - step: "U2_SYNC_AGENTS_CONSTITUTION"
-      action: "UPDATE_AGENTS_MD"
       template:
         # @adflow:manifest-begin upgrade-agents
         "templates/AGENTS.md.tpl"
         # @adflow:manifest-end upgrade-agents
-      preservation_rule: "Preserve project-specific rules from all distinct agent files as in Step 4 without altering captured originals; exclude stale markers and identifiable old managed rules"
-      tag_rule: "Retain the previous initialization marker until U5; do not publish the new version in U2"
     - step: "U3_SYNC_DIRECTORY_READMES"
-      action: "UPDATE_STANDARD_READMES"
       targets:
         # @adflow:manifest-begin upgrade-readmes
         [
@@ -431,9 +280,7 @@ upgrade_pipeline:
           "docs/archive/README.md"
         ]
         # @adflow:manifest-end upgrade-readmes
-      note: "Update managed guidelines only; preserve project content, user module registrations in design/README.md and the archive batch list (归档批次清单) with linked errata in archive/README.md"
     - step: "U4_SYNC_CARD_TEMPLATES"
-      action: "UPDATE_TEMPLATES"
       targets:
         # @adflow:manifest-begin upgrade-targets
         [
@@ -461,15 +308,10 @@ upgrade_pipeline:
           "docs/devel/task/template.json"
         ]
         # @adflow:manifest-end upgrade-retire
-      note: "Snapshot before relocating standards; preserve coding bytes and custom C/T template fields, stop on differing old/canonical copies. Refresh managed template defaults and verifier copies; merge docs/index.json.standards. Retain established guide names/content and point refreshed links/indexes to actual files. Retire and physically delete legacy template copies (docs/devel/change/template.json and docs/devel/task/template.json) after moving to docs/standards/. Detect and replace deprecated external placeholder $schema URLs (https://ad-flow.org/schemas/*.v1.json) in templates, live ledgers and cards with plain identifiers (adflow-{task,change}-{card,index}-v1) after snapshotting, without modifying any other business card fields, gate blocks, custom rules or human quotes"
     - step: "U5_SYNC_DOCS_INDEX_VERSION"
-      action: "PUBLISH_GOVERNANCE_VERSION"
       canonical_tag: "<!-- @ad-flow: initialized v1.10.1 -->"
       target: "docs/index.json"
       field: "adflow_version"
       value: "1.10.1"
-      rule: "Publish the canonical tag and index version only after managed assets are synchronized; preserve other index fields and re-read both anchors for agreement. Writes are not cross-file atomic; interrupted version conflicts remain read-only reports"
     - step: "U6_UPGRADE_REPORT"
-      action: "REPORT_UPGRADE_COMPLETE"
-      evaluation: "Run Step 8 checks without --record; report existing-card violations without rewriting them and do not compact live ledgers (LEDGER_ARCHIVED_ENTRIES is reported only). Specification sync is distinct from project compliance"
-      message: "Report synchronized scope, preserved assets, verification and unresolved findings; do not claim full compliance when blocked."
+      details: "references/09-initialization.md#step-8-check-repair-and-report"

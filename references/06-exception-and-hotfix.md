@@ -32,7 +32,8 @@
    同时清空 `verification.user_quote` 与 `signoff`：驳回即作废此前的确认，旧原话只留在 Git 历史中。驳回卡仍保留确认原话时，校验器报 `SIGNOFF_STALE`（ADVISORY）；`--record` 会在 `gate.signed_quote` / `gate.signed_rejection_count` 记下所依据的原话与当时的驳回次数，返工后仍沿用该原话时同样报 `SIGNOFF_STALE`，并保留旧记录直至写入新的确认原话。
 3. **修复后重验**：
    - 修复完成后，重新收集 `evidence`，更新 `checks[].result`；卡片与索引保持一致；
-   - 以节点回执再次呈报人工核验，取得新的确认原话写入 `user_quote` / `signoff`，并把本轮流水号写入 `signoff_run_id` 后，状态由 `rejected` 转为 `verified`。
+   - 用新流水重测并以 `--checkpoint` 绑定；以节点回执再次呈报，取得新的确认原话写入 `user_quote` / `signoff`，并把本轮流水号写入 `signoff_run_id`；
+   - 直接以 `--to verified --record` 与 `--to verified --sync` 由 `rejected` 转为 `verified`，无需先改回进行中。手改状态会漏掉返工后的核验，报 `SEAL_BROKEN`。
 
 ---
 
@@ -45,7 +46,8 @@
 2. **显式标记 Hotfix**：
    - 事后补卡时设置 `"is_hotfix": true` 并保留该标志。
    - 本卡自己的 `HOTFIX_OPEN` 不阻断 `--claim`、`--checkpoint` 或 `--unclaim`。告警仍返回 Exit 6，用 `updated` 核实本卡写入。照常绑定实测并取得人工确认。
-   - 多张 Hotfix 同时未闭环时逐张补票：命令针对某张 Hotfix 卡时，其他未闭环 Hotfix 在本次运行报 `HOTFIX_PARALLEL`（ADVISORY），不阻断本卡的领取、预检、同步与关闭；执行者、实测、人工确认、其他错误与发布门禁照常。普通复核仍报 `HOTFIX_OPEN`，普通卡在全部 Hotfix 闭环前仍不能领取或同步。A6 建卡不因 `HOTFIX_OPEN` 拒绝，另一起故障的补卡可随时登记。
+   - 多张 Hotfix 同时未闭环时逐张补票：命令针对某张 Hotfix 卡时，其他未闭环 Hotfix 在本次运行报 `HOTFIX_PARALLEL`（ADVISORY），不阻断本卡的领取、预检、同步与关闭；执行者、实测、人工确认、其他错误与发布门禁照常。普通复核始终报 `HOTFIX_OPEN`，建卡不受影响。
+   - 对其他卡的影响按期限判断：建卡当日与次日视为补票期，其他卡照常领取和收口；逾期后，或 `created` 缺失、无法解析时，其他卡不能领取或同步，直到补票完成。
 3. **合规豁免与补票期限**：
    - `is_hotfix: true` 表示先修后补，允许 Commit 产生时间早于卡片创建时间，不免除核验与人工确认；
    - **底线要求**：在故障恢复后 24 小时内，必须全量补齐 C 卡、双向回写设计基线并登记 CHANGELOG，完成闭环。
@@ -59,10 +61,11 @@
 1. **编号与分支标识 (Card & Branch Identity)**：
    - 创建分支时显式以卡号命名（如 `fix/C027-market-cache`）；分支名只标识上下文，不提供全局唯一性；
    - 创建卡片时以 `scripts/adflow-verify --next-id change|task` 取号；它覆盖现行总账、全部归档批次，以及本机其他工作树与本地/远端跟踪分支，但看不到他人尚未推送的分支，仍不是原子预占；
-   - 合入主干前先校验合并结果：`git merge --no-commit --no-ff <分支>` 后运行 `scripts/adflow-verify`，Exit 0 且没有 `LEDGER_DUPLICATE_KEY` / `ARCHIVE_ID_COLLISION` 时再提交合并；否则 `git merge --abort`，修正卡号及引用后重来。rebase 流程在 rebase 后的分支上做同一检查。撞号先修正卡号及所有引用，不得覆盖另一事项的卡片；
+   - 合入主干前先校验合并结果，做法见[变更 SOP 阶段四](02-change-sop.md#阶段四在本卡分支收口再合入)；rebase 流程在 rebase 并重新关联提交后的分支上做同一检查。撞号先修正卡号及所有引用，不得覆盖另一事项的卡片；
    - 撞号不一定产生 Git 冲突：主干已把某张卡归档进批次总账、另一分支又新建同号活跃卡时，两份文件路径不同、合并可能完全干净，只有校验器报 `ID_DUPLICATE`。反之，冲突处理若保留了同一卡号的两份登记，JSON 只认最后一条，校验器以 `LEDGER_DUPLICATE_KEY` 提示；
 2. **基线落地队列 (Land Queue)**：
-   - 实现可以完全并行，但合入主干并执行设计方案回写时采用串行收口；
+   - 实现可以完全并行，每卡使用独立 git worktree：实测快照覆盖整个工作树，同一工作树里任一卡的改动都会使其他卡的实测过期；
+   - 设计方案回写与合入主干串行进行；
    - 后合入的分支若遇到对应设计小节被修改，先 Rebase 主干，解决设计文本冲突后再更新 `change/index.json`。
 
 ---

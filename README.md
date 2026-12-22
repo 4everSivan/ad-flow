@@ -38,12 +38,13 @@ $ad-flow
 $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置。
 ```
 
-* 存量项目会先列迁移范围并请求授权（附带 `--yes` 或已有授权则直接复用）；授权仅覆盖初始化，不授权部署、合入、推送或代签验收。
-* 备份写入 `/_adflow_backup/`（自动确保 `.gitignore` 忽略），绝不覆盖已有快照。
+* 存量项目会先列出要新增、合并的文件并请求授权（附带 `--yes` 或已有授权则直接复用）；授权仅覆盖初始化，不授权部署、合入、推送或代签验收。
+* 原有文档留在原处，只复制一份快照到 `/_adflow_backup/`（自动确保 `.gitignore` 忽略），绝不覆盖已有快照。同名文件合并并保留原内容；检测到从 `docs/` 发布的文档站点时会先提醒。
+* 使用 GitHub Actions 的项目可选装 [CI 检查](templates/ci/adflow.yml)：有违规即失败，待研判提醒只给警告。不装时，校验只在 Agent 主动运行时发生。
 
 ![ad-flow 第一次初始化的八格漫画，鲸鱼娘盘点资产、备份旧文档、安装治理规范并运行校验](docs/assets/ad-flow-initialization-comic.png)
 
-初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 创建隔离快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（24 个治理文件 + 12 个校验器文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
+初始化按 [workflow.yaml](workflow.yaml) 的 8 步完成：资产勘察与版本路由 → 确认存量授权 → 复制快照 → 安装 `AGENTS.md`（保留项目自定义规则）→ 安装 10 个目录 README → 安装索引、模板、`coding.json` 与校验器（24 个治理文件 + 12 个校验器文件）→ 重构现行设计基线 → 运行 `--mode init` 与普通复核并汇报。
 
 ### 2. 日常使用
 
@@ -51,7 +52,8 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 
 - 「修复登录失败时缺少错误提示的问题」
 - 「按 T 卡推进新的消息推送模块」（Agent 会先按任务 README 中的 `grill-me` 提示词至少讨论一轮，再生成建卡计划）
-- 「继续 T05」「审查本分支相对 main 的变更」「哪些工作可以并行」
+- 「把登录页的错字改掉」（不改设计规则的小改动走轻量卡，实测后直接关闭，不需要单独签收）
+- 「继续 T05」「审查本分支相对 main 的变更」「哪些工作可以并行」「T03 不做了」
 
 具体流程见 [变更 SOP](references/02-change-sop.md)、[任务 SOP](references/03-task-sop.md) 与 [写入与交接协议](templates/docs/README.md.tpl#5-写入与交接)。
 
@@ -107,7 +109,11 @@ flowchart TD
   明确需求/待办 -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 补全 rule_diff / precheck / callback -> 复核校验
     -> 施工 + 测试 -> --checkpoint 绑定实测 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
-    -> 授权合入、回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --record -> --sync -> --receipt
+    -> 在本卡分支回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --record -> --sync -> --receipt
+    -> 授权合入；squash / rebase 合入后用 --relink 关联主干上的提交
+
+[C 卡 · 轻量流]  不改设计规则、非故障抢修、一项实测即可验收
+  --scaffold new-card --light --plan -> --apply -> 改动 + 实测绑定 -> --to closed --record -> --sync -> 授权合入
 
 [T 卡 · 阶段任务流]
   按 T 卡推进 -> grill-me 讨论 -> 修订设计基线 (@topic)
@@ -116,6 +122,8 @@ flowchart TD
     -> 满足 DoD -> --checkpoint 绑定实测 -> --receipt 请求人工确认 -> 记录原话
     -> --to completed --record -> --sync -> --receipt
     -> 发版时 --release <ver> 预检 -> 移入 docs/archive/<ver>/ 并冻结批次总账
+
+[不再推进]  用户决定后 --card ID --cancel 理由 --confirm-quote "原话"，保留卡号，不阻断发布
 ```
 
 ---
@@ -201,6 +209,8 @@ scripts/adflow-verify --card T05 --claim alice --json               # 领取 / -
 scripts/adflow-verify --card C001 --to verified --record --json     # 预检并回写该卡 gate（已领取卡加 --actor NAME）
 scripts/adflow-verify --card C001 --to verified --sync --json       # 按匹配的成功预检同步卡与总账状态
 scripts/adflow-verify --card C001 --receipt                         # 输出固定格式 Markdown 节点回执
+scripts/adflow-verify --card C001 --relink 3f2a91c --json           # squash/rebase 合入后关联主干上的提交
+scripts/adflow-verify --card T03 --cancel "需求撤回" --confirm-quote "这个不做了" --json
 
 # 7. 中断恢复与发版批次预检
 scripts/adflow-verify --recover <DIGEST> --json                     # 按原命令重验前提后补齐剩余写入
@@ -215,8 +225,8 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 | 校验与诊断 | `--mode init`、`--json`、`--compact`、`--warn-only`、`--list-checks [--check-code CODE]` | 只读；`findings[].hint` 提供修复提示，`summary.codes` 按码汇总 |
 | 定位与审查 | `--context ID`、`--resume ID`、`--review ID [--base REF]`、`--board`、`--ready` | 只读；不修改任何业务状态 |
 | 路由查询 | `--next-id change\|task`、`--topic NAME [--scope active\|history]` | 只读独占查询；`--next-id` 覆盖现行、归档与本机其他分支/工作树 |
-| 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--batch FILE]`、`--recover DIGEST [--rollback]` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核；恢复先重验原操作前提 |
-| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收同步要求实测与当前快照、验收项一致且 `signoff_run_id` 对应当前流水，改动后用新流水重测并重新确认。完成与关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对验收基准。`--sync` 不代签、合入或发布 |
+| 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--light] [--batch FILE]`、`--recover DIGEST [--rollback]` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核；恢复先重验原操作前提 |
+| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--cancel REASON`、`--relink COMMIT`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收同步要求实测与当前快照、验收项一致且 `signoff_run_id` 对应当前流水，改动后用新流水重测并重新确认。完成与关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对验收基准。终态只由 `--sync` 与 `--cancel` 写入，手改会报 `SEAL_BROKEN`。`--sync` 不代签、合入或发布 |
 | 发版预检 | `--release VERSION` | 核对本批次活跃卡均达终态；多分支合入前建议先 `git merge --no-commit --no-ff` 再跑校验 |
 
 | 退出码 / 级别 | 含义 |
@@ -225,7 +235,7 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 | `2` | 参数组合或取值非法 |
 | `4` | 确定性违规（如路由断裂、归档区非终态 `ARCHIVE_NON_TERMINAL`、批次未收口），阻断收口 |
 | `6` | 软告警或 `--warn-only` 观察发现；正式收口须取得 Exit 0 |
-| `ADVISORY` | 旁路提示（如依赖环、里程碑/路由漂移、总账重名/撞号等），不影响退出码，详见 `--list-checks` |
+| `ADVISORY` | 旁路提示（如依赖环、里程碑/路由漂移、总账重名/撞号等），不影响退出码；`--list-checks` 中 `blocks_sync` 为 true 的会拒绝本卡 `--sync` |
 
 ---
 
@@ -235,26 +245,31 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 
 ```text
 skills/ad-flow/
-├── SKILL.md                          # Agent 技能入口与命令面约束
-├── workflow.yaml                     # 8 步初始化状态机与 24 个治理文件 + 12 个校验器文件的安装/升级映射
+├── SKILL.md                          # Agent 技能入口：边界、版本路由与阅读指引
+├── workflow.yaml                     # 初始化与升级数据：检测清单、24 个治理文件 + 12 个校验器文件的映射
 ├── README.md & AGENTS.md             # 仓库说明与本仓维护约定（不安装到目标项目）
 ├── .github/workflows/ci.yml          # Linux/macOS (Python 3.9/3.12) & Ubuntu 22.04 (3.7) CI
 ├── scripts/                          # 安装到目标项目的校验器（adflow_verify.py / adflow-verify / adflow/ 包）
-├── templates/                        # 目标项目脚手架模板（含 8 种语言 coding-standards）
-├── references/                       # 01–07 流程规约与操作手册
+├── templates/                        # 目标项目脚手架模板（含 8 种语言 coding-standards 与可选 CI 模板）
+├── references/                       # 01–07 流程规约，08 命令、09 初始化、10 升级与清理
 ├── examples/                         # 卡片、总账与设计文档样例
+├── evals/                            # Agent 行为评测场景与判分器（见 evals/README.md）
 └── tools/                            # 维护者测试与发版工具（不安装到目标项目）
     ├── check.sh                      # 统一检查入口：单测 + 版本校验 + 包映射 + shell 语法
+    ├── run_tests.py                  # 并行运行全部用例，可按名称筛选
     ├── check_package.py              # 校验 workflow.yaml 机器块与 24 + 12 映射
     ├── bump_version.py               # 同步全部版本锚点并切分 CHANGELOG
-    └── test_*.py                     # 校验器、诊断目录、包映射、脚手架、命令面、协作与 3.7 兼容测试
+    └── test_*.py                     # 校验器、完整流程、初始化步骤、文档链接、协作、判分器与 3.7 兼容测试
 ```
 
 ### 回归检查与发版步骤
 
 ```bash
 ./tools/check.sh                      # 本地与 CI 统一入口（单测 + 版本一致性 + 包校验 + 语法检查）
+python3 tools/run_tests.py lifecycle  # 只运行名称包含 lifecycle 的用例
 ```
+
+改动规则、模板或 SOP 后，建议再用真实 Agent 跑一遍 [行为评测](evals/README.md)。
 
 发版流程（治理版本号统一由 `tools/bump_version.py` 同步，勿手工逐处修改）：
 

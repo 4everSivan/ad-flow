@@ -7,8 +7,8 @@ import os
 import re
 
 from .core import (
-    CLOSED, JOURNAL, LEGACY_FILES, STANDARD_FILES, TERMINAL, TOPIC_RE,
-    contract, digest, handoff_of, ledger_rel, own_hotfix_warning, proof_of, runid_ok,
+    CANCELLED, CLOSED, JOURNAL, LEGACY_FILES, STANDARD_FILES, TERMINAL, TOPIC_RE,
+    contract, digest, handoff_of, is_light, ledger_rel, light_gap, own_hotfix_warning, proof_of, runid_ok,
 )
 
 def implementation_file(name):
@@ -179,7 +179,18 @@ def closure_matches(card, git):
                 handoff_of(card).get("accepted") == acceptance_digest(card, git))
 
 
-CLOSURE_RECHECK = "收口基准缺失或实现、验收依据已变化，请核对实测并重新验收后同步 verified"
+CLOSURE_RECHECK = ("收口基准缺失或实现、验收依据已变化；若只是主干前进，切回本卡分支先关闭再合入，"
+                   "否则请核对实测并重新验收后同步 verified")
+
+
+def changed_since(ctx, card, git):
+    """自绑定实测时的提交以来有变化的实现文件；实测时若有未提交改动，结果可能偏多。"""
+    tested = handoff_of(card).get("tested")
+    head = tested.get("head") if isinstance(tested, dict) else None
+    names = ctx.git_out("diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z",
+                        head, "--", ".") if isinstance(head, str) and re.fullmatch(r"[0-9a-f]{40,64}", head) else None
+    return sorted({n for n in (names or "").split("\0") + (git.get("untracked") or [])
+                   if n and implementation_file(n)})
 
 
 def evidence_state(card, track, git):
@@ -216,23 +227,28 @@ def progress(ctx, card, cid, track):
         reasons.append("存在交接阻塞")
     if status in ("draft", "pending") and (card.get("target") or {}).get("module") == "模块名":
         reasons.append("尚未补全业务模板")
+    if status in ("draft", "pending") and is_light(card) and light_gap(card):
+        reasons.append("尚未写明原因与改动")
     if status == "pending" and card.get("owner"):
         reasons.append("已有执行者")
     passed = all(c.get("result") is True and str(c.get("evidence") or "").strip()
                  for c in checks) and bool(checks) and proof.get("result") is not False
     done = track == "change" or bool(tasks) and all(t.get("done") is True for t in tasks)
-    signed = all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff"))
-    confirmed = signed and signoff_matches(proof)
+    light = is_light(card)
+    signed = light or all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff"))
+    confirmed = light or signed and signoff_matches(proof)
     if status in TERMINAL and not (passed and done and signed):
         reasons.append("核对实际验收、工作项和人工确认")
-    if reasons:
+    if status == CANCELLED:
+        phase, action = "terminal", "已取消，随批次归档"
+    elif reasons:
         phase, action = "blocked", "处理阻塞后重新核验"
     elif handoff.get("pending_decisions"):
         phase, action = "decision", "核对待决定事项与人工反馈"
     elif status in CLOSED:
         phase, action = "terminal", "核对批次与发布授权"
     elif status == "verified":
-        phase, action = "integration", "核对合入授权、实际合入提交、设计回写与变更日志"
+        phase, action = "integration", "在本卡分支完成设计回写与变更日志，提交后做关闭预检，再按授权合入"
     elif status == "rejected":
         phase, action = "rework", "按驳回记录返工并重新取证"
     elif done and passed:
@@ -240,8 +256,11 @@ def progress(ctx, card, cid, track):
             phase, action = "evidence", "核对测试流水和覆盖范围"
         elif not confirmed:
             phase, action = "acceptance", "核对证据后请求本轮人工确认，记录原话、签署人与 signoff_run_id"
-        elif track == "task" and not (card.get("sync") or {}).get("commit"):
-            phase, action = "closure", "核对人工确认范围与实现提交，再回填提交并做完成预检"
+        elif (track == "task" or light) and not (card.get("sync") or {}).get("commit"):
+            phase, action = "closure", ("回填实现提交并做关闭预检" if light else
+                                        "核对人工确认范围与实现提交，再回填提交并做完成预检")
+        elif light:
+            phase, action = "closure", "做关闭预检并同步 closed"
         else:
             phase, action = "closure", "核对人工确认范围与目标预检，复核后同步状态"
     elif status == "pending":
@@ -342,6 +361,7 @@ def work_view(ctx, cards, args):
         notes.append("完整实测快照与当前工作区仅有收口文档差异")
     elif view["evidence_state"] == "stale":
         risk("实现、验收条件或证据有变化，重新核验")
+        view["changed_since_test"] = changed_since(ctx, card, git)
     elif view["evidence_state"] == "unknown" and proof.get("run_id") and not terminal:
         notes.append("实测未绑定当前实现，验收同步前用 --checkpoint 的 evidence_run_id 绑定")
     view["notes"] = notes
@@ -368,9 +388,9 @@ def work_view(ctx, cards, args):
             except (ValueError, TypeError, AttributeError):
                 pass
     if args.compact:
-        for k in ("staged", "unstaged", "untracked", "changed"):
-            if git.get(k) and len(git[k]) > 8:
-                git[k + "_total"] = len(git[k])
-                git[k] = git[k][:8]
+        for group, k in [(git, k) for k in ("staged", "unstaged", "untracked", "changed")] + [(view, "changed_since_test")]:
+            if group.get(k) and len(group[k]) > 8:
+                group[k + "_total"] = len(group[k])
+                group[k] = group[k][:8]
     return mode, view
 

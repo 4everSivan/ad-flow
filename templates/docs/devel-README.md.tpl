@@ -38,8 +38,8 @@
 | 明确目标 | 定位现象、原因与规则差异，挂接所属设计 | 明确阶段能力、设计与完成定义 |
 | 建卡登记 | 建 C 卡，预先定义 `verification.checks` | 建 T 卡，定义 `tasks[]`、`depends_on` 与 `acceptance.checks` |
 | 实现与取证 | 运行预检和授权回调，修复并补针对性回归 | 依赖完成后开工，交付能力并逐项验收 |
-| 验收收口 | 人工确认后预检 `verified`；合入及必要回写后预检 `closed` | 实测及项目要求的验收完成后预检 `completed` |
-| 发布归档 | 仅本次发布批次的 `closed` 卡 | 仅本次发布批次的 `completed` 卡 |
+| 验收收口 | 人工确认后预检 `verified`；在本卡分支完成必要回写后预检 `closed`，再合入 | 实测及项目要求的验收完成后预检 `completed` |
+| 发布归档 | 仅本次发布批次的 `closed` 或 `cancelled` 卡 | 仅本次发布批次的 `completed` 或 `cancelled` 卡 |
 
 收口命令、证据字段和异常处理见 [变更操作](change/README.md) 与 [任务操作](task/README.md)。Exit 0 后再同步状态并普通复核；卡片完成不自动授权推送、部署或发布。
 

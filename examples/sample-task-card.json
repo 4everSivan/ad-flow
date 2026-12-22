@@ -3,6 +3,7 @@
   "id": "T03",
   "title": "撮合引擎内核",
   "version": "v0.1.0",
+  "created": "2026-09-14",
   "milestone": "M2-领域内核",
   "status": "completed",
   "branch": "feat/T03-matching-engine",
@@ -77,6 +78,13 @@
   },
   "sync": {
     "commit": "9f3c2ab"
+  },
+  "seal": {
+    "contract": 1,
+    "status": "completed",
+    "at": "2026-09-17",
+    "rejections": 0,
+    "digest": "e10abd410c7d71eb21b71abb6b0eb781acf5b0881a3ded8e1db1b6d50de05e23"
   },
   "gate": {
     "tool": "adflow-verify",

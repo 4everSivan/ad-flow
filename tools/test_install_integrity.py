@@ -245,7 +245,7 @@ class InstallIntegrityTests(InstalledTarget):
         # 升级前是内部一致的旧版安装：init 通过，是否升级由 SKILL 的版本路由判断。
         self.assertEqual(self.run_external("--mode", "init")[0], 0)
         before = self.protected()
-        # 按 SKILL 第 5、6 步：逐字同步 12 个校验器文件，最后写入新版本锚点；其他内容不动。
+        # 按 references/10 第 4、5 步：逐字同步 12 个校验器文件，最后写入新版本锚点；其他内容不动。
         for rel in TOOL_FILES:
             shutil.copyfile(str(REPO / rel), str(self.root / rel))
             (self.root / rel).chmod((REPO / rel).stat().st_mode & 0o777)

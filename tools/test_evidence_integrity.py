@@ -84,6 +84,19 @@ class RecoveryTests(CollaborationFixture):
                     self.assertIn("缺少匹配当前卡、设计和工作区的成功预检",
                                   self.refused(*self.sync_args, "--sync"))
 
+    def test_interrupted_cancel_can_be_finished_or_undone(self):
+        cancel = ("--card", "T01", "--actor", "agent1", "--cancel", "不做", "--confirm-quote", "这个不做了")
+        for undo in (False, True):
+            with self.subTest(undo=undo):
+                self.setUp()
+                self.committed_task()
+                key = self.interrupt(cancel, "index.json")
+                self.assertEqual(self.statuses(), ("cancelled", "in_progress"))
+                self.cli("--recover", key, *(("--rollback",) if undo else ()))
+                self.assertEqual(self.statuses(), ("in_progress",) * 2 if undo else ("cancelled",) * 2)
+                self.assertNotIn("SEAL_BROKEN", self.cli()["summary"]["codes"])
+                self.assertFalse((self.root / av.JOURNAL).exists())
+
     def test_unchanged_inputs_finish_once_and_keep_unrelated_edits(self):
         for stop in ("T01.json", "index.json"):
             with self.subTest(stop=stop):
@@ -364,6 +377,7 @@ class CommitEvidenceTests(CollaborationFixture):
         self.prepare_change()
         card = self.read(self.change_path)
         card.update(status="closed", gate={"exit_code": 0})
+        del card["seal"]  # 旧版建立的卡没有封记字段，不追溯
         card["sync"]["commit"] = "HEAD"  # 旧卡的可变引用不追溯
         self.write_json(self.change_path, card)
         idx = self.read("docs/devel/change/index.json")

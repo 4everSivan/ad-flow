@@ -1,0 +1,135 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C013",
+  "title": "验收记录可核对且不误伤真实确认",
+  "version": "v1.11.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7",
+      "run_id": "local-20261222-225837",
+      "checks": "57632569f89d882f1fa3fd589a8673d14410e49a8abaae83d412ce2020bb5b22",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，提交实现并回填 sync.commit，再同步 verified 与 closed",
+    "unverified": [
+      "封记只能发现绕过流程的改动，不能防止蓄意伪造"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77",
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+    },
+    "accepted": "4e201fafb50495cc424d7645db2634dbca3063c970c5707dabf37a1be4c94e2c"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "验收与同步",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "真实的简短确认（同意、通过）因字数被拦截，编造的长句反而通过；手改为终态的卡片没有预检、绑定与同步记录仍 Exit 0；声明为不阻断的 ADVISORY 实际会拒绝同步；驳回返工的状态流转与 SOP 不一致。",
+  "precheck": {
+    "description": "在 v1.10.1 上以临时项目复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前失败，修复后通过",
+    "is_completed": false,
+    "evidence": "该回归文件为本次新增，修复前不存在。在 v1.10.1 的临时仓库中复现：“同意”同步 Exit 4 而编造长句 Exit 0；手改 closed 后复核与发布预检 Exit 0；LEGACY_SCHEMA_URL 使同步 Exit 4；rejected→verified 同步 Exit 4"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "人工确认",
+      "before": "按字数与词表判断原话真伪",
+      "after": "不评判措辞，改为提示多卡共用同一确认",
+      "impact": "C 卡验收"
+    },
+    {
+      "scope": "终态写入",
+      "before": "手改终态可通过复核",
+      "after": "新卡终态须带 --sync 写入的封记，封记缺失或内容被改即 ERROR",
+      "impact": "新建卡片；旧卡不追溯"
+    },
+    {
+      "scope": "同步条件",
+      "before": "本卡任何 ADVISORY 都拒绝同步",
+      "after": "目录标明 blocks_sync，仅与收口有关的提示拒绝同步",
+      "impact": "状态同步"
+    },
+    {
+      "scope": "驳回返工",
+      "before": "rejected 不能直接预检 verified",
+      "after": "允许，仍须新的确认",
+      "impact": "驳回流程"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "按字数和词表判断确认原话；手改终态不被发现；任何本卡 ADVISORY 都拒绝同步；rejected 不能预检 verified。",
+      "after": "不评判措辞，多卡共用同一确认时提示；新卡终态须有 --sync 封记；目录以 blocks_sync 标明哪些提示拒绝同步；rejected 可在取得新确认后预检 verified。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261222-225837",
+    "user_quote": "Accepted.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261222-225837",
+    "checks": [
+      {
+        "item": "真实短确认可用",
+        "true_if": "“同意”等简短原话可完成验收同步",
+        "false_if": "简短真实原话被告警或拒绝",
+        "evidence": "确认原话为“同意”的卡完成 verified 与 closed，复核 Exit 0",
+        "result": true
+      },
+      {
+        "item": "手改终态可发现",
+        "true_if": "新卡手改为终态，或同步后改动验收内容，均为 Exit 4；无封记字段的旧卡行为不变",
+        "false_if": "手改终态仍 Exit 0，或旧卡被追溯阻断",
+        "evidence": "手改为 verified、closed、cancelled，以及收口后改证据、原话、提交号均报 SEAL_BROKEN；用 v1.10.1 建立并收口的卡在新版下 Exit 0，旧版进行中的卡可由新版收口。关闭封记核对后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：302 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "Accepted.",
+    "signed_rejection_count": 0,
+    "input_digest": "d3372966a0ed0728a3b0adb251fb5fdb229fbe3e13ddf714ca34837e11d76158",
+    "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+  },
+  "owner": "claude"
+}

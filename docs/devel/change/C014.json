@@ -1,0 +1,136 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C014",
+  "title": "补齐取消、轻量与 Hotfix 时效",
+  "version": "v1.11.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7",
+      "run_id": "local-20261222-225837",
+      "checks": "83f572363e64038cf99a6b2834d5899126d78540d2f1d352a6b74848af07fb57",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，提交实现并回填 sync.commit，再同步 verified 与 closed",
+    "unverified": [
+      "补票期内放行普通卡修订了 2026-12-15 的 C008 决策，须负责人确认"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77",
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+    },
+    "accepted": "afbab5ae4ed13bf86d7bb7b5b74b3460bef2c01009279ec60d78524b418c1290"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "卡片状态",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "放弃的事项没有终态，会阻断发布，删卡又会复用卡号；一张未闭环 Hotfix 使所有普通卡停摆，而 24 小时时限因缺少日期无法核对；小改动没有合适的流程，v1.10.1 自身就绕过了建卡。",
+  "precheck": {
+    "description": "在 v1.10.1 上以临时项目复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前失败，修复后通过",
+    "is_completed": false,
+    "evidence": "该回归文件为本次新增，修复前不存在。在 v1.10.1 的临时仓库中复现：未闭环 Hotfix 时领取无关卡 Exit 4；放弃的任务使发布预检 Exit 4，删卡后复用卡号。缺少日期与自身绕过建卡由阅读代码和提交历史确认"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "卡片状态",
+      "before": "没有取消终态",
+      "after": "cancelled 为终态，须有理由与人工确认，保留卡号",
+      "impact": "双轨、归档、发布预检"
+    },
+    {
+      "scope": "Hotfix",
+      "before": "任何未闭环 Hotfix 阻断普通卡",
+      "after": "建卡次日内不阻断其他卡，逾期后恢复阻断",
+      "impact": "领取、预检、同步"
+    },
+    {
+      "scope": "小改动",
+      "before": "必须走完整 C 卡",
+      "after": "轻量 C 卡：一条记录，实测后直接关闭，不挂设计、不单独签收",
+      "impact": "变更轨"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "双轨没有取消终态；任何未闭环 Hotfix 阻断全部普通卡；所有改动都走完整 C 卡。",
+      "after": "cancelled 为双轨终态，须有理由与人工确认原话并保留卡号；建卡次日内的 Hotfix 不阻断其他卡，逾期或日期未知时阻断；轻量 C 卡实测后直接关闭。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261222-225837",
+    "user_quote": "Accepted.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261222-225837",
+    "checks": [
+      {
+        "item": "取消闭环",
+        "true_if": "取消后发布预检、归档检查通过，卡号不复用；缺理由或原话时拒绝",
+        "false_if": "取消卡阻断发布、卡号被复用，或无依据可取消",
+        "evidence": "取消后 --release 与归档检查通过，--next-id 不复用卡号；缺原话、非执行者、已收口的卡、不存在或损坏的卡均被拒绝；取消中断后可续写或撤回",
+        "result": true
+      },
+      {
+        "item": "Hotfix 时效",
+        "true_if": "时限内普通卡可领取并收口，逾期后恢复阻断",
+        "false_if": "时限内仍阻断，或逾期后不阻断",
+        "evidence": "建卡当日与次日内普通卡可领取；第 2 天起、日期缺失、格式无效或为未来日期时拒绝领取",
+        "result": true
+      },
+      {
+        "item": "轻量边界",
+        "true_if": "轻量卡不经签收可关闭，但改设计规则、Hotfix 或缺实测时被拒绝",
+        "false_if": "轻量卡可用于改规则或未实测即关闭",
+        "evidence": "轻量卡不经签收关闭；实测过期、结果未通过、未写原因、带设计主题、T 轨、Hotfix、改设计规则均被拒绝",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：302 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "Accepted.",
+    "signed_rejection_count": 0,
+    "input_digest": "3214c99f020fd3b94e0178e8726758f126fee114dce8f36b76e393eff1465a9c",
+    "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+  },
+  "owner": "claude"
+}

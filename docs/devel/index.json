@@ -2,7 +2,7 @@
   "$schema": "adflow-devel-index-v1",
   "project": "ad-flow",
   "created": "2026-11-17",
-  "last_change": "2026-12-15",
+  "last_change": "2026-12-22",
   "status": "active",
   "subsystems": [
     {
@@ -45,6 +45,12 @@
           "topic": "CommitEvidence",
           "status": "baseline",
           "title": "提交证据校验"
+        },
+        {
+          "file": "docs/devel/design/07-流程可靠性.md",
+          "topic": "WorkflowReliability",
+          "status": "draft",
+          "title": "流程可靠性"
         }
       ]
     },

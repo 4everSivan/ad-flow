@@ -1,14 +1,21 @@
 {
   "$schema": "adflow-change-index-v1",
-  "updated_at": "2026-12-15",
+  "updated_at": "2026-12-22",
   "topics": {
     "AgentWorkflow": {
       "design_doc": "docs/devel/design/03-研发协作与交接.md",
-      "changes": []
+      "changes": [
+        "C013",
+        "C014",
+        "C015",
+        "C016"
+      ]
     },
     "CommitEvidence": {
       "design_doc": "docs/devel/design/06-提交证据校验.md",
-      "changes": []
+      "changes": [
+        "C012"
+      ]
     },
     "VerifierModularization": {
       "design_doc": "docs/devel/design/05-校验器模块化重写与性能优化.md",
@@ -19,5 +26,46 @@
       "changes": []
     }
   },
-  "cards": {}
+  "cards": {
+    "C012": {
+      "status": "verified",
+      "title": "合入方式与主干前进不再造成收口死路",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C012.json",
+      "topic": "CommitEvidence"
+    },
+    "C013": {
+      "status": "verified",
+      "title": "验收记录可核对且不误伤真实确认",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C013.json",
+      "topic": "AgentWorkflow"
+    },
+    "C014": {
+      "status": "verified",
+      "title": "补齐取消、轻量与 Hotfix 时效",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C014.json",
+      "topic": "AgentWorkflow"
+    },
+    "C015": {
+      "status": "verified",
+      "title": "初始化保留已跟踪文档并提供可选 CI 门禁",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C015.json",
+      "topic": "AgentWorkflow"
+    },
+    "C016": {
+      "status": "verified",
+      "title": "规则单一来源与流程路径回归、行为评测",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C016.json",
+      "topic": "AgentWorkflow"
+    }
+  }
 }

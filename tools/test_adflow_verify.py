@@ -14,6 +14,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "scripts/adflow_verify.py"
 BUMP = REPO / "tools/bump_version.py"
+sys.path.insert(0, str(REPO / "scripts"))
+from adflow import core  # noqa: E402
 # 版本号只在校验器中维护；测试随之读取，发版时无需手改。
 VERSION = re.search(r'^VERSION = "([^"]+)"', TOOL.read_text(encoding="utf-8"), re.M).group(1)
 
@@ -334,6 +336,10 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(card["status"], "pending")
         card["status"] = "completed"
         self.save_card(card, "task")
+        # 新模板的卡手改终态会被发现；经受管写入留下封记后才通过。
+        self.assertIn("SEAL_BROKEN", {f["code"] for f in self.run_tool(expect=4)["findings"]})
+        core.seal(card, "task", "2026-10-12")
+        self.save_card(card, "task")
         self.run_tool()
         archived = "docs/archive/v0.1.0/task/T01.json"
         card["target"]["design_doc"] = "docs/devel/design/removed-historical-design.md"
@@ -473,7 +479,7 @@ class VerifyTests(unittest.TestCase):
             self.assertEqual(self.read_json("docs/devel/change/%s.json" % cid)["gate"]["exit_code"], 4)
         self.write_json("docs/index.json", {"adflow_version": "1.1.0"})
         result = self.run_tool(expect=4)
-        self.assertEqual({f["code"] for f in result["findings"]}, {"GATE_EXIT_NONZERO"})
+        self.assertEqual({f["code"] for f in result["findings"] if f["sev"] != "ADVISORY"}, {"GATE_EXIT_NONZERO"})
         self.run_tool("--record")
         self.run_tool()
 
@@ -1575,6 +1581,8 @@ class VerifyTests(unittest.TestCase):
                     if isinstance(value, dict):
                         self.assertEqual(set(value) - set(card[key]), set(), key)
                 self.assertTrue(card["version"])
+                self.assertRegex(card["created"], r"^\d{4}-\d{2}-\d{2}$")
+                self.assertIsNone(core.seal_issue(card, "change" if "change" in sample else "task"))
                 self.assertEqual(card["gate"]["exit_code"], 0)
                 self.assertTrue(card["sync"]["commit"])
                 for check in (card.get("verification") or card["acceptance"])["checks"]:

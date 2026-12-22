@@ -48,6 +48,7 @@ T 卡把已批准设计拆成可执行、可验收的能力单元，用 `depends
 | `pending` | 等待开工 | 目标、设计与验收定义已登记 |
 | `in_progress` | 正在交付 | 所有前置任务已 `completed`，执行范围已明确 |
 | `completed` | 能力验收、人工确认及完成预检通过 | 业务验收满足、人工已确认、提交可追溯，卡片与索引同步 |
+| `cancelled` | 用户决定不再推进 | 保留卡号、理由与原话；按[写入与交接](../../README.md#5-写入与交接)取消，依赖它的卡先调整依赖 |
 
 由现行总账或归档批次总账（`docs/archive/<version>/index.json`）的 `file` 定位依赖卡，核对文件、卡号和状态；归档依赖同样可用。归档卡只读解析身份与状态，不按当前规则重新验收或回写 `gate`。依赖缺失、未完成或成环时应先澄清，不假定任务已就绪。
 
@@ -57,7 +58,7 @@ T 卡把已批准设计拆成可执行、可验收的能力单元，用 `depends
 2. **选择就绪任务**：从 `pending` 卡中筛选所有依赖均已 `completed` 的任务，同步卡片与索引为 `in_progress`；不跨过未完成依赖。
 3. **预检与实现**：运行授权范围内的 `precheck.command`。已实现时记录证据并跳过重复编码，仍做验收；否则执行适用回调、能力实现与对应测试。
 4. **逐项验收与确认**：核对 `tasks[].done` 与 `acceptance.checks`，保存真实命令、输出和 `run_id`，随即按[写入与交接](../../README.md#5-写入与交接)用 `--checkpoint` 的同值 `evidence_run_id` 绑定当前实现和验收项。`completed` 同步要求绑定为 match。实现、条件或证据变化后须使用新流水重测。业务验收项须全部满足后运行 `scripts/adflow-verify --card <卡号> --receipt`，以节点回执汇报并请求确认；人工明确确认后摘录真实 `acceptance.user_quote` 与 `signoff`，并把本轮确认对应的流水号写入 `signoff_run_id`（换绑新流水后须重新确认，原话可相同），不得用测试输出代替确认。工具的 `ADVISORY`（如 `TASK_SIGNOFF_MISSING`、`TASKS_NOT_ALL_DONE`）不代替业务判断，也不新增硬门槛。
-5. **完成预检**：提交已实测的实现，回填该提交号到 `sync.commit`（不用 HEAD、分支或标签），核对其为当前 HEAD 祖先且提交树与实测快照一致（否则提示 `COMMIT_EVIDENCE_GAP`）；保持当前状态，运行以下命令。Exit 0 后同步卡片与索引为 `completed`，再以节点回执复核。
+5. **完成预检**：提交已实测的实现，回填该提交号到 `sync.commit`（不用 HEAD、分支或标签），核对其为当前 HEAD 祖先且提交树与实测快照一致（否则提示 `COMMIT_EVIDENCE_GAP`）；保持当前状态，在本卡分支运行以下命令。Exit 0 后同步卡片与索引为 `completed`，再以节点回执复核。合入在完成之后按授权进行；squash 或 rebase 合入后按[写入与交接](../../README.md#5-写入与交接)用 `--relink` 重新关联提交。
 
 以下以 `T01` 为例，执行时使用真实卡号；命令均在项目根目录运行：
 

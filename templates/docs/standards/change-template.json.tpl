@@ -3,6 +3,7 @@
   "id": "C[001~999]",
   "title": "简述变更核心要义",
   "version": "",
+  "created": "",
   "type": "BugFix",
   "status": "draft",
   "branch": "fix/C[001~999]-[short-desc]",
@@ -93,6 +94,9 @@
     "changelog": false,
     "commit": "",
     "tag": ""
+  },
+  "seal": {
+    "contract": 1
   },
   "gate": {
     "tool": "adflow-verify",

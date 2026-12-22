@@ -13,6 +13,7 @@ TOOL = REPO / "scripts/adflow_verify.py"
 VERSION = re.search(r'^VERSION = "([^"]+)"', TOOL.read_text(encoding="utf-8"), re.M).group(1)
 sys.path.insert(0, str(REPO / "scripts"))
 import adflow_verify as av  # noqa: E402
+from adflow.catalog import SYNC_BLOCKERS  # noqa: E402
 
 
 def string_literal(node):
@@ -159,7 +160,7 @@ class CatalogTests(unittest.TestCase):
                         "findings.append 必须位于 Ctx.add 内：%r" % all_appends)
 
     def test_registry_entries_are_complete_and_sorted(self):
-        self.assertEqual(len(av.CHECKS), 77)
+        self.assertEqual(len(av.CHECKS), 79)
         severity = {"ERROR": 0, "WARN": 0, "ADVISORY": 0}
         for code, (sev, meaning, hint) in av.CHECKS.items():
             self.assertIn(sev, severity, code)
@@ -168,18 +169,24 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(isinstance(value, str) and value.strip(), "%s.%s 不能为空" % (code, field))
                 self.assertEqual(value, value.strip(), "%s.%s 不应带首尾空白" % (code, field))
             self.assertNotIn("TODO", hint.upper(), code)
-        self.assertEqual(severity, {"ERROR": 44, "WARN": 7, "ADVISORY": 26})
+        self.assertEqual(severity, {"ERROR": 46, "WARN": 6, "ADVISORY": 27})
         catalog = av.check_catalog()
         self.assertEqual([item["code"] for item in catalog], sorted(av.CHECKS))
         for item in catalog:
-            self.assertEqual(set(item), {"code", "severity", "meaning", "hint"})
+            self.assertEqual(set(item), {"code", "severity", "meaning", "hint", "blocks_sync"})
+            if item["severity"] != "ADVISORY":
+                self.assertTrue(item["blocks_sync"], item["code"])
+        # 只有与收口依据直接相关的提示才拒绝 --sync；名单须是已登记的 ADVISORY。
+        self.assertEqual({av.CHECKS[code][0] for code in SYNC_BLOCKERS}, {"ADVISORY"})
+        self.assertFalse(SYNC_BLOCKERS & {"LEGACY_SCHEMA_URL", "UPDATE_AVAILABLE", "SIGNOFF_SHARED",
+                                          "HOTFIX_PARALLEL", "SOURCE_PATH_DEAD"})
 
     def test_list_checks_is_target_independent(self):
         with tempfile.TemporaryDirectory() as empty:
             text = subprocess.run([sys.executable, str(TOOL), empty, "--list-checks"],
                                   capture_output=True, text=True)
             self.assertEqual(text.returncode, 0, text.stderr)
-            self.assertIn("checks=77", text.stdout)
+            self.assertIn("checks=79", text.stdout)
             self.assertIn("ARCHIVE_NON_TERMINAL", text.stdout)
 
             data = subprocess.run([sys.executable, str(TOOL), empty, "--list-checks", "--json"],
@@ -189,11 +196,12 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(set(payload), {"tool", "version", "checks"})
             self.assertEqual(payload["tool"], "adflow-verify")
             self.assertEqual(payload["version"], VERSION)
-            self.assertEqual(len(payload["checks"]), 77)
+            self.assertEqual(len(payload["checks"]), 79)
             self.assertEqual([c["code"] for c in payload["checks"]], sorted(av.CHECKS))
             for item in payload["checks"]:
-                self.assertEqual(set(item), {"code", "severity", "meaning", "hint"})
-                self.assertTrue(all(item.values()), item["code"])
+                self.assertEqual(set(item), {"code", "severity", "meaning", "hint", "blocks_sync"})
+                self.assertTrue(all(item[k] for k in ("code", "severity", "meaning", "hint")), item["code"])
+                self.assertIsInstance(item["blocks_sync"], bool)
 
     def test_list_checks_is_exclusive_and_read_only(self):
         with tempfile.TemporaryDirectory() as empty:

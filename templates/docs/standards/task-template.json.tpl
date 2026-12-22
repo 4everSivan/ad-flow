@@ -3,6 +3,7 @@
   "id": "T[01~99]",
   "title": "简述任务目标",
   "version": "",
+  "created": "",
   "milestone": "M[1~99]-里程碑名",
   "status": "pending",
   "branch": "feat/T[01~99]-[short-desc]",
@@ -69,6 +70,9 @@
   },
   "sync": {
     "commit": ""
+  },
+  "seal": {
+    "contract": 1
   },
   "gate": {
     "tool": "adflow-verify",

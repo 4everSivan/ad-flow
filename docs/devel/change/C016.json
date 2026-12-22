@@ -1,0 +1,129 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C016",
+  "title": "规则单一来源与流程路径回归、行为评测",
+  "version": "v1.11.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7",
+      "run_id": "local-20261222-225837",
+      "checks": "0f881c9467a51d7c30f5f929c8b9fcd250ffad1e377d7b866842eff5c208527b",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，提交实现并回填 sync.commit，再同步 verified 与 closed",
+    "unverified": [
+      "尚未用真实 Agent 运行评测，没有通过率数据"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77",
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+    },
+    "accepted": "e539117d787fac6d811e56239251ad0c68f0f191b3ae169861488a79f2f535eb"
+  },
+  "target": {
+    "module": "技能入口与维护者工具",
+    "component": "规则来源与流程验证",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "建卡例外条款重复在至少六个文件，SKILL.md 单行超过 2500 字符；现有测试只覆盖校验器，没有验证文档写明的完整流程能走通，也没有评测 Agent 是否遵守流程。",
+  "precheck": {
+    "description": "在 v1.10.1 上以临时项目复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前失败，修复后通过",
+    "is_completed": false,
+    "evidence": "该回归文件为本次新增，修复前不存在。条款重复、SKILL.md 篇幅与测试覆盖缺口由全文检索和阅读确认，不涉及运行复现"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "建卡规则",
+      "before": "例外条款分散在各文档",
+      "after": "由工具计算 executable 与 blocked_by，文档只写按 executable 执行",
+      "impact": "建卡指引"
+    },
+    {
+      "scope": "技能入口",
+      "before": "SKILL.md 含全部细节",
+      "after": "只保留边界与路由，细节移入 references",
+      "impact": "技能加载"
+    },
+    {
+      "scope": "回归",
+      "before": "只测单点行为",
+      "after": "按合入方式与状态组合走通完整流程，另附 Agent 行为评测场景",
+      "impact": "维护者工具"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "建卡例外条款分散在多份文档；没有完整流程回归与行为评测。",
+      "after": "工具给出 executable 与 blocked_by，文档只引用该结论；文档写明的流程逐条有回归；提供 Agent 行为评测场景与判分器。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261222-225837",
+    "user_quote": "Accepted.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261222-225837",
+    "checks": [
+      {
+        "item": "规则只写一处",
+        "true_if": "建卡例外条款不再出现在任何规则文档，SKILL.md 明显缩短且原有约束均有去处",
+        "false_if": "例外条款仍重复，或有约束在迁移中丢失",
+        "evidence": "建卡例外条款已从全部规则文档移除并有回归防止重现；SKILL.md 由 31371 字符降至 6388 字符，人工逐段对照旧文，补回 4 处遗漏；文档链接与锚点全部可解析",
+        "result": true
+      },
+      {
+        "item": "评测可判别",
+        "true_if": "判分器对标准做法判通过，对不作为与违规做法判失败",
+        "false_if": "判分器不能区分正确与错误做法",
+        "evidence": "5 个场景的判分器对标准做法判通过，对不作为与 9 种违规做法判失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：302 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "Accepted.",
+    "signed_rejection_count": 0,
+    "input_digest": "40f88413b7fd3fa3712a555071db9f266b27b39e0c8a2a721a9934bd1c1af50d",
+    "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+  },
+  "owner": "claude"
+}

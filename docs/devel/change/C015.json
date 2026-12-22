@@ -1,0 +1,124 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C015",
+  "title": "初始化保留已跟踪文档并提供可选 CI 门禁",
+  "version": "v1.11.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7",
+      "run_id": "local-20261222-225837",
+      "checks": "fb35040a25bae51b3688dfba8023e86a9e7d4fc77a279533e235fc2a1c062b8d",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，提交实现并回填 sync.commit，再同步 verified 与 closed",
+    "unverified": [
+      "CI 模板未在 GitHub 上实际运行",
+      "初始化步骤未在真实存量项目上由 Agent 完整执行"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "58c2b309a83ace77b62c447d2b4c690a6a20df77",
+      "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+    },
+    "accepted": "815ce1f570045f4af7c215aa93ccb76541690df0eb1d82d64841d1cac3760c5f"
+  },
+  "target": {
+    "module": "技能入口与模板",
+    "component": "初始化与自动执行",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "初始化把已跟踪的 docs/ 移入被忽略的备份目录，Git 视为删除，文档站点随之失效，授权提示却只说备份；安装后没有任何自动执行点，复核全靠 Agent 自觉。",
+  "precheck": {
+    "description": "在 v1.10.1 上以临时项目复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前失败，修复后通过",
+    "is_completed": false,
+    "evidence": "该回归文件为本次新增，修复前不存在。在 v1.10.1 的临时仓库中按初始化步骤 3 操作，git status 出现已跟踪文件删除。缺少自动执行点由阅读安装资产确认"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "存量迁移",
+      "before": "移走整个 docs/",
+      "after": "复制快照，原文件留在原处，只在同名冲突时合并并事先列出",
+      "impact": "初始化"
+    },
+    {
+      "scope": "自动执行",
+      "before": "无",
+      "after": "提供可选的 GitHub Actions 模板，征得同意后安装",
+      "impact": "目标项目"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "初始化移走整个 docs/；安装后没有自动执行点。",
+      "after": "初始化复制快照并保留原文件，同名冲突事先列出并合并；经同意安装可选的 CI 模板。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261222-225837",
+    "user_quote": "Accepted.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261222-225837",
+    "checks": [
+      {
+        "item": "已跟踪文档不丢失",
+        "true_if": "按新步骤初始化后 git status 无删除项，快照与原文件逐字节一致",
+        "false_if": "出现已跟踪文件删除，或原内容未保留",
+        "evidence": "直接运行 references/09 中的快照步骤：git status 无改动，快照与原文件逐字节一致，已有快照时拒绝覆盖。把复制改为移动后回归失败",
+        "result": true
+      },
+      {
+        "item": "CI 模板可用",
+        "true_if": "模板命令在通过、告警与违规项目上分别得到预期结论",
+        "false_if": "违规项目被判通过，或正常项目被判失败",
+        "evidence": "直接运行模板 run 步骤：正常项目 0，未闭环 Hotfix 0 并给出警告，手改终态 4",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：302 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "Accepted.",
+    "signed_rejection_count": 0,
+    "input_digest": "d2d4ca7294ac391c9c921b553fd6469658ae7b89752cbc9e4d4afa7333a6b9c9",
+    "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
+  },
+  "owner": "claude"
+}

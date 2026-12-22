@@ -6,6 +6,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- [C012](docs/devel/change/C012.json) `--relink COMMIT`：squash 或 rebase 合入后，把已收口的卡重新关联到主干上的提交。工具核对增删内容一致才写入；无法核对时须有用户确认原话。过程记入 `sync.relinked`。
+- [C013](docs/devel/change/C013.json) 终态封记：新模板建立的卡进入终态时由 `--sync` 或 `--cancel` 写入 `seal`，手改终态或收口后改动验收记录报 `SEAL_BROKEN`（ERROR）。没有 `seal` 字段的旧卡不追溯。
+- [C014](docs/devel/change/C014.json) 双轨新增终态 `cancelled`（`--cancel REASON --confirm-quote`），保留卡号、理由与原话，可归档且不阻断发布。
+- [C014](docs/devel/change/C014.json) 轻量 C 卡（`--light`）：不改设计规则、非故障抢修的小改动只需一条记录，实测后直接关闭，不单独签收；越界报 `LIGHT_SCOPE`（ERROR）。
+- [C015](docs/devel/change/C015.json) 可选的 GitHub Actions 模板 `templates/ci/adflow.yml`，经用户同意后安装，不属于 24 个治理文件。
+- [C016](docs/devel/change/C016.json) 完整流程回归、Agent 行为评测场景与判分器（`evals/`），以及并行测试入口 `tools/run_tests.py`。
+
+### Changed
+
+- [C012](docs/devel/change/C012.json) C 卡改为在本卡分支先关闭、再合入，主干前进不再要求重测重签。
+- [C013](docs/devel/change/C013.json) 不再按字数和措辞判断确认原话，移除 `EVIDENCE_QUOTE_CANNED`；多张卡共用一句未写明卡号的确认时提示 `SIGNOFF_SHARED`。`--list-checks` 新增 `blocks_sync`，只有与收口依据有关的 `ADVISORY` 会拒绝同步。
+- [C014](docs/devel/change/C014.json) 卡片记录建卡日期 `created`。Hotfix 建卡当日与次日内不再阻断其他卡，逾期或日期缺失时恢复阻断。
+- [C015](docs/devel/change/C015.json) 初始化只复制快照，原文档留在原处；同名文件与文档站点影响在授权前列明。
+- [C016](docs/devel/change/C016.json) 建卡计划新增 `blocked_by`，`executable` 直接给出能否落盘，文档不再复述例外条款。其他卡的问题不再妨碍建卡和领取无关的卡。`SKILL.md` 只保留边界与路由，命令、初始化与升级移入 `references/08`–`10`，`workflow.yaml` 只保留数据。
+
+### Fixed
+
+- [C012](docs/devel/change/C012.json) `git merge --no-commit` 后的合入前检查不再把被合入分支上的提交误报为 `COMMIT_NOT_ANCESTOR`。
+- [C013](docs/devel/change/C013.json) 驳回的卡取得新实测与新确认后可直接转为 `verified`，与 SOP 一致。领取被拒时写明具体原因，实测过期时列出变化的文件。
+
 ## [1.10.1] - 2026-12-16
 
 ### Fixed

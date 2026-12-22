@@ -1,4 +1,5 @@
 """面向已安装项目的行为回归。所有写入均使用独立临时目录。"""
+from datetime import date, timedelta
 import json
 import subprocess
 import sys
@@ -82,6 +83,15 @@ class CollaborationFixture(fixture.ScaffoldFixture):
 
     change_path = "docs/devel/change/C001.json"
     change_args = ("--card", "C001", "--actor", "alpha", "--to")
+
+    @staticmethod
+    def days_ago(days):
+        return (date.today() - timedelta(days=days)).isoformat()
+
+    def set_created(self, ids, created):
+        for cid in ids:
+            rel = "docs/devel/change/%s.json" % cid
+            self.write_json(rel, dict(self.read(rel), created=created))
 
     def prepare_change(self, hotfix=False):
         self.create(("--design-topic", "Core", "--title", "排序", "--branch", "fix/sort",
@@ -284,7 +294,8 @@ class CollaborationTests(CollaborationFixture):
         self.assertNotIn("WRITE_REFUSED", result["summary"]["codes"])
         self.assertEqual(self.read(self.rel)["handoff"]["blockers"], ["C001 登记指向不存在的文件"])
         self.assertEqual(self.read(self.idx), ledger)
-        self.assertIn("先处理全局阻断", self.refused("--card", "T01", "--claim", "bob"))
+        # 其他卡的登记错误不拖住本卡：换人领取只因执行者不符被拒，同步收口仍要求全局无阻断。
+        self.assertIn("执行者不匹配", self.refused("--card", "T01", "--claim", "bob"))
         self.assertIn("先处理全局阻断", self.refused("--card", "T01", "--actor", "alice",
                                                   "--to", "completed", "--sync"))
         self.assertEqual(self.cli("--card", "T01", "--unclaim", "alice", expect=4)["updated"], "T01")
@@ -494,8 +505,12 @@ class CollaborationTests(CollaborationFixture):
         self.cli("--card", "C001", "--claim", "alpha")
         card = self.read(self.change_path)
         card["is_hotfix"] = True
+        # 逾期、建卡日期缺失或无法解析的 Hotfix 阻断其他卡领取；补票期内的行为见 test_lifecycle_paths。
+        for created in (self.days_ago(2), "", "2026/01/01", None):
+            with self.subTest(created=created):
+                self.write_json(self.change_path, dict(card, created=created))
+                self.assertIn("HOTFIX_OPEN", self.refused("--card", "T01", "--claim", "alpha"))
         self.write_json(self.change_path, card)
-        self.assertIn("HOTFIX_OPEN", self.refused("--card", "T01", "--claim", "alpha"))
         self.assertIn("执行者不匹配", self.refused(*self.handoff("C001", "beta", next_action="接手")))
         bind = self.handoff("C001", "alpha", evidence_run_id="123")
         self.assertEqual(self.cli(*bind, expect=6)["updated"], "C001")
@@ -610,7 +625,7 @@ class CollaborationTests(CollaborationFixture):
             self.assertEqual(synced["updated"], cid)
 
     def test_parallel_hotfixes(self):
-        self.create()  # 普通卡先登记；Hotfix 未闭环时同样可登记，但不能领取或同步
+        self.create()  # 普通卡先登记；Hotfix 逾期未闭环时同样可登记，但不能领取或同步
         self.define_task()
         ids = self.make_hotfixes(3)
         self.assertEqual(self.cli(expect=6)["summary"]["codes"], {"HOTFIX_OPEN": {"WARN": 3}})
@@ -621,10 +636,13 @@ class CollaborationTests(CollaborationFixture):
             self.assertEqual(bound["summary"]["codes"], {"HOTFIX_OPEN": {"WARN": 3}})
         focused = self.cli("--card", "C002", "--to", "verified")
         self.assertEqual(focused["summary"]["codes"], {"HOTFIX_PARALLEL": {"ADVISORY": 2}})
-        # 普通卡仍须等待补票：领取被其他 Hotfix 告警拦截。
+        # 补票逾期后普通卡须等待：领取被其他 Hotfix 告警拦截；Hotfix 之间仍可逐张补票。
+        self.set_created(ids, self.days_ago(2))
         before = self.snapshot()
         self.assertIn("HOTFIX_OPEN", self.refused("--card", "T01", "--claim", "alpha"))
         self.assertEqual(before, self.snapshot())
+        focused = self.cli("--card", "C002", "--to", "verified")
+        self.assertEqual(focused["summary"]["codes"], {"HOTFIX_PARALLEL": {"ADVISORY": 2}})
         # 执行者不符与全局错误仍拒绝写入。
         self.assertIn("执行者不匹配", self.refused(*self.handoff("C002", "beta", next_action="接手")))
         self.write_json("docs/index.json", {"adflow_version": "0.0.1"})
@@ -654,7 +672,7 @@ class CollaborationTests(CollaborationFixture):
         self.cli("--release", "1.0.0", expect=4)  # 普通卡 T01 未完成，发布仍按全部卡判定
 
     def test_cards_can_be_created_while_hotfix_open(self):
-        # 另一起故障的补卡可经 A6 登记；普通卡可登记但在补票完成前不能领取。
+        # 另一起故障的补卡与普通卡均可经 A6 登记；补票逾期后普通卡不能领取。
         self.prepare_change(hotfix=True)
         self.cli("--card", "C001", "--claim", "alpha", expect=6)
         options = ("--design-topic", "Core", "--title", "第二起故障", "--branch", "fix/b", "--card-version", "1.0.0")
@@ -666,15 +684,20 @@ class CollaborationTests(CollaborationFixture):
         plan = self.run_json(*self.task, expect=6)["scaffold"]
         self.assertEqual(self.apply(self.task, plan["plan_id"], expect=6)["applied"], ["T01"])
         self.define_task()
+        self.set_created(["C001"], self.days_ago(2))
         self.assertIn("HOTFIX_OPEN", self.refused("--card", "T01", "--claim", "agent1"))
-        # 其他告警仍阻断建卡。
-        card = self.read(self.change_path)
-        card["target"]["note_file"] = None
-        self.write_json(self.change_path, dict(card, files=["src/core/sort.py"]))
+        # 一张卡自身的告警不妨碍登记无关的卡；全局错误与撞号仍阻断，且计划已提前写明。
+        self.write_json(self.change_path, dict(self.read(self.change_path), files=["src/core/sort.py"]))
         plan = self.run_json(*options, expect=6)["scaffold"]
+        self.assertEqual((plan["executable"], plan["blocked_by"]), (True, []))
+        self.write_json("docs/index.json", {"adflow_version": "0.0.1"})
+        plan = self.run_json(*options, expect=4)["scaffold"]
+        self.assertFalse(plan["executable"])
+        self.assertTrue(plan["blocked_by"])
+        self.assertEqual(plan["missing"], [])
         before = self.snapshot()
-        self.assertIn("DECOUPLING_VIOLATION", json.dumps(self.apply(options, plan["plan_id"], expect=4),
-                                                         ensure_ascii=False))
+        self.assertIn(plan["blocked_by"][0], json.dumps(self.apply(options, plan["plan_id"], expect=4),
+                                                        ensure_ascii=False))
         self.assertEqual(before, self.snapshot())
 
     def test_task_card_flag_does_not_focus_hotfix(self):
@@ -687,7 +710,7 @@ class CollaborationTests(CollaborationFixture):
         card["is_hotfix"] = True
         self.write_json(self.rel, card)
         hotfix = self.read(self.change_path)
-        hotfix["is_hotfix"] = True
+        hotfix.update(is_hotfix=True, created=self.days_ago(2))
         self.write_json(self.change_path, hotfix)
         result = self.cli("--card", "T01", "--to", "completed", expect=4)  # T01 未填实测，另有硬错误
         self.assertNotIn("HOTFIX_PARALLEL", result["summary"]["codes"])

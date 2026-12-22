@@ -1,4 +1,5 @@
-"""指令层回归：所有 CLI 参数都必须由 Agent 在 SKILL/AGENTS 中使用。"""
+"""指令层回归：命令参数、规则出处与文档链接都能对上，且同一规则只写一处。"""
+import json
 import re
 import subprocess
 import sys
@@ -9,9 +10,10 @@ REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "scripts/adflow_verify.py"
 NEW_FLAGS = ["--list-checks", "--scaffold", "--plan", "--track", "--design-topic",
              "--title", "--card-version", "--branch", "--design-doc", "--todo",
-             "--milestone"]
+             "--milestone", "--light", "--cancel", "--relink"]
 SURFACES = {
     "SKILL.md": REPO / "SKILL.md",
+    "command reference": REPO / "references/08-agent-commands.md",
     "source AGENTS": REPO / "AGENTS.md",
     "AGENTS template": REPO / "templates/AGENTS.md.tpl",
     "change SOP": REPO / "references/02-change-sop.md",
@@ -20,6 +22,32 @@ SURFACES = {
     "task README": REPO / "templates/docs/task/README.md.tpl",
     "workflow": REPO / "workflow.yaml",
 }
+LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def anchors(text):
+    """GitHub 的标题锚点：小写、去标点、空格转连字符。"""
+    body = re.sub(r"^ *```.*?^ *```", "", text, flags=re.M | re.S)
+    titles = re.findall(r"^#{1,6} (.+?)\s*$", body, re.M)
+    return {re.sub(r"[^\w\- ]", "", re.sub(r"[`*]", "", t).lower()).replace(" ", "-") for t in titles}
+
+
+def links(text):
+    """正文中的链接；代码块与行内代码只是示例。"""
+    return LINK_RE.findall(re.sub(r"`[^`\n]*`", "", re.sub(r"^ *```.*?^ *```", "", text, flags=re.M | re.S)))
+
+
+def installed_sources():
+    """安装后路径 -> 模板源，用于按目标项目的布局核对模板中的链接。"""
+    text = (REPO / "workflow.yaml").read_text(encoding="utf-8")
+    found = {}
+    for name in ("install-agents", "install-readmes", "install-hubs"):
+        block = re.search(r"manifest-begin %s\n(.*?)# @adflow:manifest-end" % name, text, re.S).group(1)
+        rows = json.loads(block)
+        for row in rows if isinstance(rows, list) else [rows]:
+            dest = row.get("dest") or row.get("readme") or row["target_file"]
+            found[dest.replace("${target_dir}/", "")] = REPO / row["template"]
+    return found
 
 
 class AgentSurfaceTests(unittest.TestCase):
@@ -36,10 +64,11 @@ class AgentSurfaceTests(unittest.TestCase):
         for flag in NEW_FLAGS:
             self.assertIn(flag, self.cli_flags(), flag)
 
-    def test_every_cli_flag_is_in_skill_and_agents(self):
+    def test_every_cli_flag_is_in_reference_and_agents(self):
         flags = self.cli_flags()
         self.assertGreaterEqual(len(flags), 20, flags)
-        for name in ("SKILL.md", "AGENTS template"):
+        self.assertIn("references/08-agent-commands.md", self.text(SURFACES["SKILL.md"]))
+        for name in ("command reference", "AGENTS template"):
             text = self.text(SURFACES[name])
             for flag in flags:
                 self.assertIn(flag, text, "%s 缺少 %s" % (name, flag))
@@ -50,7 +79,7 @@ class AgentSurfaceTests(unittest.TestCase):
             self.assertGreaterEqual(len(hits), 2, "%s 只出现在 %r" % (flag, hits))
 
     def test_agent_consumes_hint_and_summary_codes(self):
-        for name in ("SKILL.md", "AGENTS template"):
+        for name in ("SKILL.md", "command reference", "AGENTS template"):
             text = self.text(SURFACES[name])
             for token in ("hint", "summary.codes", "--list-checks"):
                 self.assertIn(token, text, "%s 缺少 %s" % (name, token))
@@ -83,11 +112,61 @@ class AgentSurfaceTests(unittest.TestCase):
         self.assertIn("自然语言", text)
         self.assertIn("Agent 执行", text)
 
-    def test_workflow_contract_names_the_surface(self):
+    def test_workflow_names_where_each_rule_lives(self):
         text = self.text(SURFACES["workflow"])
-        self.assertIn("agent_command_surface", text)
-        for token in ("--list-checks", "--scaffold", "--design-topic", "--todo"):
-            self.assertIn(token, text)
+        self.assertIn('agent_command_surface: "references/08-agent-commands.md"', text)
+        targets = re.findall(r'^\s+(?:details|rule|boundaries|version_routing|agent_command_surface|'
+                             r'diagnostic_policy): "([^",]+)', text, re.M)
+        self.assertGreaterEqual(len(targets), 14, targets)
+        for target in targets:
+            with self.subTest(target=target):
+                self.resolve(REPO / target.split("#")[0], target.partition("#")[2])
+
+    def resolve(self, path, anchor):
+        self.assertTrue(path.exists(), path)
+        if anchor and path.suffix in (".md", ".tpl"):
+            self.assertIn(anchor, anchors(self.text(path)), path)
+
+    def test_document_links_resolve(self):
+        sources = [REPO / n for n in ("SKILL.md", "AGENTS.md", "README.md")] + sorted((REPO / "references").glob("*.md"))
+        for path in sources:
+            for link in links(self.text(path)):
+                if re.match(r"[a-z]+:", link) or "<" in link:
+                    continue
+                target, _, anchor = link.partition("#")
+                with self.subTest(source=path.name, link=link):
+                    self.resolve((path.parent / target).resolve() if target else path, anchor)
+
+    def test_installed_links_resolve_in_the_target_layout(self):
+        installed = installed_sources()
+        for dest, source in installed.items():
+            if not dest.endswith(".md"):
+                continue
+            for link in links(self.text(source)):
+                if re.match(r"[a-z]+:", link) or "<" in link:
+                    continue
+                target, _, anchor = link.partition("#")
+                resolved = str((REPO / dest).parent.joinpath(target).resolve().relative_to(REPO)) if target else dest
+                if not re.search(r"\.(md|json)$", resolved) or resolved not in installed:
+                    continue  # 目录与示例路径
+                with self.subTest(source=dest, link=link):
+                    if anchor and resolved.endswith(".md"):
+                        self.assertIn(anchor, anchors(self.text(installed[resolved])))
+
+    def test_card_creation_condition_is_not_restated(self):
+        # 能否建卡由工具给出 executable 与 blocked_by；各文档只引用结论，不再复述例外条款。
+        docs = [p for p in SURFACES.values()] + sorted((REPO / "references").glob("*.md")) + \
+            sorted((REPO / "templates").rglob("*.md.tpl"))
+        for path in docs:
+            text = self.text(path)
+            self.assertIsNone(re.search(r"(?:唯一例外|sole exception|every WARN|所有 WARN)[^\n]*HOTFIX_OPEN", text), path)
+        for name in ("source AGENTS", "AGENTS template", "change SOP", "task SOP", "command reference"):
+            self.assertIn("blocked_by", self.text(SURFACES[name]), name)
+
+    def test_skill_entry_stays_small(self):
+        text = self.text(SURFACES["SKILL.md"])
+        self.assertLess(len(text), 9000)
+        self.assertLess(max(map(len, text.splitlines())), 1200)
 
 
 if __name__ == "__main__":
