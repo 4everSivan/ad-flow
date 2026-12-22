@@ -28,7 +28,7 @@
   },
   "cards": {
     "C012": {
-      "status": "verified",
+      "status": "closed",
       "title": "合入方式与主干前进不再造成收口死路",
       "version": "v1.11.0",
       "branch": "fix/C012-workflow-reliability",
@@ -36,7 +36,7 @@
       "topic": "CommitEvidence"
     },
     "C013": {
-      "status": "verified",
+      "status": "closed",
       "title": "验收记录可核对且不误伤真实确认",
       "version": "v1.11.0",
       "branch": "fix/C012-workflow-reliability",
@@ -44,7 +44,7 @@
       "topic": "AgentWorkflow"
     },
     "C014": {
-      "status": "verified",
+      "status": "closed",
       "title": "补齐取消、轻量与 Hotfix 时效",
       "version": "v1.11.0",
       "branch": "fix/C012-workflow-reliability",
@@ -52,7 +52,7 @@
       "topic": "AgentWorkflow"
     },
     "C015": {
-      "status": "verified",
+      "status": "closed",
       "title": "初始化保留已跟踪文档并提供可选 CI 门禁",
       "version": "v1.11.0",
       "branch": "fix/C012-workflow-reliability",
@@ -60,7 +60,7 @@
       "topic": "AgentWorkflow"
     },
     "C016": {
-      "status": "verified",
+      "status": "closed",
       "title": "规则单一来源与流程路径回归、行为评测",
       "version": "v1.11.0",
       "branch": "fix/C012-workflow-reliability",

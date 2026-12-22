@@ -4,7 +4,7 @@
   "title": "验收记录可核对且不误伤真实确认",
   "version": "v1.11.0",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "fix/C012-workflow-reliability",
   "is_hotfix": false,
   "handoff": {
@@ -116,7 +116,7 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "548b2fcb543a6f1b4118e4f3321ae2351667583f",
     "tag": ""
   },
   "gate": {
@@ -124,12 +124,11 @@
     "version": "1.10.1",
     "ran_at": "2026-12-22",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "Accepted.",
     "signed_rejection_count": 0,
-    "input_digest": "d3372966a0ed0728a3b0adb251fb5fdb229fbe3e13ddf714ca34837e11d76158",
+    "input_digest": "c33a6aac616a0a37e22f00a4572ec634ee0957fd8ee93b5fe808fb9f5f3fb02d",
     "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
-  },
-  "owner": "claude"
+  }
 }

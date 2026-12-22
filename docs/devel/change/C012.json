@@ -4,7 +4,7 @@
   "title": "合入方式与主干前进不再造成收口死路",
   "version": "v1.11.0",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "fix/C012-workflow-reliability",
   "is_hotfix": false,
   "handoff": {
@@ -108,7 +108,7 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "548b2fcb543a6f1b4118e4f3321ae2351667583f",
     "tag": ""
   },
   "gate": {
@@ -116,12 +116,11 @@
     "version": "1.10.1",
     "ran_at": "2026-12-22",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "Accepted.",
     "signed_rejection_count": 0,
-    "input_digest": "cc5af7fa0455abae06eefb9c400eb3f809c6f1f6dcdcf8bbd1bb67486bfa65e5",
+    "input_digest": "7d6cb9b96b6f9290075510cde3cce2a661d4fd8ea14aaeb95556000af128cba6",
     "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
-  },
-  "owner": "claude"
+  }
 }

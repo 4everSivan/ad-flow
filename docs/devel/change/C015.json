@@ -4,7 +4,7 @@
   "title": "初始化保留已跟踪文档并提供可选 CI 门禁",
   "version": "v1.11.0",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "fix/C012-workflow-reliability",
   "is_hotfix": false,
   "handoff": {
@@ -105,7 +105,7 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "548b2fcb543a6f1b4118e4f3321ae2351667583f",
     "tag": ""
   },
   "gate": {
@@ -113,12 +113,11 @@
     "version": "1.10.1",
     "ran_at": "2026-12-22",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "Accepted.",
     "signed_rejection_count": 0,
-    "input_digest": "d2d4ca7294ac391c9c921b553fd6469658ae7b89752cbc9e4d4afa7333a6b9c9",
+    "input_digest": "c537eca242ce191c9ca7f3f20fc5e721fa7158e6c0b993d68ef7f19e86d08ab8",
     "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
-  },
-  "owner": "claude"
+  }
 }

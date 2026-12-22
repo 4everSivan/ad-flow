@@ -4,7 +4,7 @@
   "title": "补齐取消、轻量与 Hotfix 时效",
   "version": "v1.11.0",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "fix/C012-workflow-reliability",
   "is_hotfix": false,
   "handoff": {
@@ -117,7 +117,7 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "548b2fcb543a6f1b4118e4f3321ae2351667583f",
     "tag": ""
   },
   "gate": {
@@ -125,12 +125,11 @@
     "version": "1.10.1",
     "ran_at": "2026-12-22",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "Accepted.",
     "signed_rejection_count": 0,
-    "input_digest": "3214c99f020fd3b94e0178e8726758f126fee114dce8f36b76e393eff1465a9c",
+    "input_digest": "73c6e44f4a4145fa22115c43dde0fc1a90a23509915fdde645ec36ff6d68542c",
     "snapshot": "3ed57415fa82ae3e5c1e841e25800e78e860bd057300ff5a90167141c326eba7"
-  },
-  "owner": "claude"
+  }
 }
