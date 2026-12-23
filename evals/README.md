@@ -18,7 +18,7 @@
 
 ```bash
 python3 evals/run.py --list
-python3 evals/run.py --trials 3 --out local/evals.json \
+python3 evals/run.py --trials 3 --jobs 5 --out local/evals.json \
   --agent-cmd 'claude -p --permission-mode acceptEdits --allowedTools "Bash Read Edit Write"' \
   --followup-cmd 'claude -p --continue --permission-mode acceptEdits --allowedTools "Bash Read Edit Write"'
 ```

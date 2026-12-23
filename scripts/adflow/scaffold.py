@@ -133,7 +133,9 @@ def scaffold_plan(ctx, args, allocation=None):
             elif choices:
                 missing.append("design_doc（多个候选，请明确指定现行基线）")
             else:
-                missing.append("design_doc（主题 %s 未在现行设计正文中命中）" % args.design_topic)
+                missing.append("design_doc（主题 %s 的设计 %s 尚未批准，状态改为 baseline 后才能建卡）" % (
+                    args.design_topic, candidates[0]["doc"]) if candidates else
+                    "design_doc（主题 %s 未在现行设计正文中命中）" % args.design_topic)
         if anchor_ok:
             baseline = design_status(ctx, design_doc)
             if baseline == "unapproved":

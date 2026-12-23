@@ -15,8 +15,9 @@ from .core import (
     PLACEHOLDER_FIELDS, PLACEHOLDER_VALUES, SETTLED, SRC_PATH_RE, STANDARD_FILES,
     STATUSES, TAG_COMMENT_RE, TAG_RE, TERMINAL, TOOL_FILES, TOOL_VERSION_RE,
     TOPIC_KEYS, TOPIC_RE, TRACK_TERMINAL, TRANSITIONS,
-    batch_manifests, check_duplicate_keys, checks_of, digest, disk_rel, hotfix_days, is_light, is_readme,
-    ledger_cards, ledger_rel, legacy_schema_target, mentions, norm_version, runid_ok, seal_issue, version_key,
+    batch_manifests, check_duplicate_keys, checks_accepted, checks_of, digest, disk_rel, hotfix_days, is_light,
+    is_readme, known_gap,
+    ledger_cards, ledger_rel, legacy_schema_target, mentions, norm_version, runid_ok, seal_issue, seal_of, version_key,
 )
 
 def check_card_shape(ctx, card, cid, rel, full=True):
@@ -268,12 +269,24 @@ def differing_paths(ctx, full, implementation_file):
     return "；与当前工作区不同的文件：%s（未跟踪文件也计入实测快照）" % shown
 
 
+def lost_seal(ctx, card, rel):
+    """看似旧模板的终态卡，若在 Git 历史中有过封记，说明 created 与 seal 被一并去掉。"""
+    if (card.get("status") not in CLOSED | {CANCELLED} or card.get("created") or "contract" in seal_of(card)
+            or not rel.startswith("docs/devel/")):
+        return None
+    if ctx.sealed_before is None:  # 只在活跃区有这类卡时查一次历史
+        pools = ("docs/devel/change", "docs/devel/task")
+        ctx.sealed_before = set((ctx.git_out("-c", "core.quotePath=false", "log", "--format=", "--name-only", "--relative",
+                                             "--no-renames", '-S"seal": {', "--", *pools) or "").split("\n"))
+    return "Git 历史中有过封记，现已去掉 created 与 seal" if rel in ctx.sealed_before else None
+
+
 def check_card(ctx, card, cid, rel, track):
     before = len([f for f in ctx.findings if f["card"] == cid and f["sev"] == "ERROR"])
     if card.get("status") != CANCELLED:  # 取消的卡只核对取消依据，不再要求设计与契约可用
         check_structural(ctx, card, cid, rel, track)
     check_state(ctx, card, cid, rel, track)
-    broken = seal_issue(card, track) if cid != ctx.proposed_id else None
+    broken = (seal_issue(card, track) or lost_seal(ctx, card, rel)) if cid != ctx.proposed_id else None
     if broken:
         ctx.hard("SEAL_BROKEN", cid, rel, broken)
     # gate 证伪：声称已过门禁但实测有硬违规 → 追责
@@ -505,7 +518,7 @@ TOOL_ENTRYPOINTS = {
     "adflow.audit": ["audit", "check_release", "run_init"],
     "adflow.query": ["next_id", "scoped_topic_query", "topic_history"],
     "adflow.views": ["CLOSURE_RECHECK", "acceptance_digest", "closure_matches", "closure_tree",
-                     "implementation_file", "work_view", "workspace"],
+                     "implementation_file", "LIGHT_LINES", "light_delivery", "light_siblings", "signoff_matches", "work_view", "workspace"],
     "adflow.ops": ["after_write", "put_file", "record_gates", "recover", "render_receipt",
                    "require_card_clean", "update_card", "write_notes", "writer"],
     "adflow.scaffold": ["prepare_scaffolds"],
@@ -642,8 +655,8 @@ def scan_archive(ctx, routed):
         if CARD_ID_RE.fullmatch(cid):
             first = ctx.paths.get(cid) if cid in ctx.all_ids else unrouted.get(cid)
             if first:
-                ctx.advisory("ARCHIVE_ID_COLLISION", cid, rel,
-                             "未登记的归档卡与 %s 撞号；依赖与主题判定无法区分两张卡，先修正卡号及引用" % first)
+                ctx.hard("ARCHIVE_ID_COLLISION", cid, rel,
+                         "未登记的归档卡与 %s 撞号；依赖与主题判定无法区分两张卡，先修正卡号及引用" % first)
             else:
                 unrouted[cid] = rel
         ctx.advisory("ARCHIVE_UNREGISTERED", cid, rel,
@@ -834,18 +847,24 @@ def closure_gaps(card, track, origin=None):
     return gaps
 
 
-def check_shared_signoff(ctx, cards):
-    """同一句确认用于多张卡且未点名卡号时提示核对；批量验收本身允许。"""
-    groups = {}
-    for _, card, cid in cards:
-        proof = card.get("verification") or card.get("acceptance") or {}
-        quote = " ".join(str(proof.get("user_quote") or "").split())
-        if card.get("status") in TERMINAL and quote and not CARD_ID_RE.search(quote):
-            groups.setdefault((quote, str(proof.get("run_id") or "")), []).append(cid)
-    for (quote, _), ids in sorted(groups.items()):
-        if len(ids) > 1:
-            ctx.advisory("SIGNOFF_SHARED", None, "docs/devel/", "%s 共用同一轮确认「%s」，原话未写明卡号"
-                         % ("、".join(sorted(ids)), quote[:40]))
+def check_light_delivery(ctx, card, cid, rel):
+    """轻量卡关闭前按实际提交核对范围，不只看卡片自报。"""
+    from .views import LIGHT_LINES, light_delivery, light_siblings, signoff_matches
+    done = light_delivery(ctx, card)
+    if not done:
+        return
+    if done["designs"]:
+        ctx.hard("LIGHT_SCOPE", cid, rel, "本卡提交改动了设计正文 %s，须走标准 C 卡" % "、".join(done["designs"]))
+    proof = card.get("verification") or {}
+    signed = all(str(proof.get(k) or "").strip() for k in ("user_quote", "signoff")) and signoff_matches(proof)
+    if signed:
+        return
+    others = {} if done["lines"] > LIGHT_LINES else light_siblings(ctx, card, cid)
+    total = done["lines"] + sum(others.values())
+    if total > LIGHT_LINES:
+        also = "，与同分支未签收的轻量卡 %s 合计 %d 行" % ("、".join(others), total) if others else ""
+        ctx.hard("LIGHT_SCOPE", cid, rel, "自领取以来改动 %d 个文件、%d 行%s，超过 %d 行；请用户看过回执后确认，并记录 "
+                 "user_quote、signoff 与 signoff_run_id" % (len(done["files"]), done["lines"], also, LIGHT_LINES))
 
 
 def check_advisories(ctx, cards):
@@ -854,7 +873,6 @@ def check_advisories(ctx, cards):
                 STANDARD_FILES["task_template"], STANDARD_FILES["change_template"]):
         if ctx.exists(rel):
             check_legacy_schema(ctx, ctx.load_json(rel), rel)
-    check_shared_signoff(ctx, cards)
     task_cards = {}
     for rel, card, cid in cards:
         check_legacy_schema(ctx, card, rel, cid)
@@ -888,15 +906,19 @@ def check_advisories(ctx, cards):
             ctx.advisory("GATE_RECHECK_FAILED", cid, rel, "上次完整复核失败，已保留成功依据")
         if cid == ctx.proposed_id and card.get("status") in CLOSED:
             check_commit_evidence(ctx, card, cid, rel, track)
+            if is_light(card):
+                check_light_delivery(ctx, card, cid, rel)
         if card.get("status") in TERMINAL:
             gaps = closure_gaps(card, track, ctx.load_json(rel).get("status")
                                 if ctx.proposed_id == cid else None)
             if gaps:
                 ctx.advisory("CLOSURE_GAP", cid, rel, "、".join(gaps))
-            checks = checks_of(card)
-            if not checks or any(c.get("result") is not True for c in checks):
+            if not checks_accepted(card):
                 ctx.advisory("CHECKS_NOT_ALL_TRUE", cid, rel,
-                             "验收项为空或未全部为 true；结构门禁不能替代业务验收")
+                             "验收项为空，或有未通过且未写明 gap 的项；结构门禁不能替代业务验收")
+            gaps = ["%s（%s）" % (c.get("item"), known_gap(c)) for c in checks_of(card) if known_gap(c)]
+            if gaps:
+                ctx.advisory("KNOWN_GAP", cid, rel, "随验收接受的已知缺口：" + "；".join(gaps))
         if "/devel/task/" in rel:
             task_cards[cid] = (rel, card)
             if card.get("status") in TERMINAL:
@@ -973,6 +995,26 @@ def propose_state(ctx, cards, cid, status):
 
 
 # ---- 发版预检 ----
+def check_batch_tag(ctx, release):
+    """该版本已打 Tag 时，核对本批次归档卡的提交是否随它交付；发布前没有 Tag，不核对。"""
+    archived = {}
+    for cid, rel in ctx.paths.items():
+        parts = Path(rel).parts
+        commit = str((ctx.all_ids[cid].get("sync") or {}).get("commit") or "").lower()
+        if (parts[:2] == ("docs", "archive") and norm_version(parts[2]) == norm_version(release)
+                and re.fullmatch(r"[0-9a-f]{7,64}", commit)):
+            archived[cid] = (rel, commit)
+    tag = next((t for t in dict.fromkeys((release, "v" + norm_version(release), norm_version(release)))
+                if ctx.git_out("rev-parse", "--verify", "--quiet", "refs/tags/%s^{commit}" % t)), None)
+    if not archived or not tag or (ctx.git_out("rev-parse", "--is-shallow-repository") or "").strip() == "true":
+        return
+    shipped = (ctx.git_out("rev-list", "refs/tags/" + tag) or "").split()
+    for cid, (rel, commit) in sorted(archived.items()):
+        if not any(sha.startswith(commit) for sha in shipped):
+            ctx.advisory("RELEASE_STRANDED", cid, rel, "归档在 %s 批次，但 sync.commit %s 不在 Tag %s 中：可能补错了批次，或登记的不是交付提交"
+                         % (release, commit[:12], tag))
+
+
 def check_release(ctx, cards, release):
     """本批次活跃卡必须已到达本轨终态；归档区由 ARCHIVE_NON_TERMINAL 覆盖。
 
@@ -998,6 +1040,7 @@ def check_release(ctx, cards, release):
             ctx.hard("RELEASE_NOT_TERMINAL", cid, rel,
                      "发布批次 %s 内的卡处于 %r（C 卡须 closed，T 卡须 completed，不再推进的须经人工取消）"
                      % (release, card.get("status")))
+    check_batch_tag(ctx, release)
     in_batch = sorted(cid for cid, card in ctx.all_ids.items()
                       if target in card_versions(ctx, cid, card))
     ctx.release_members = in_batch

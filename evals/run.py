@@ -8,6 +8,7 @@
 CMD 在示例项目目录中执行，用户的话从标准输入传入。每次都会调用你指定的 Agent 并产生用量。
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -51,6 +52,7 @@ def main(argv=None):
     ap.add_argument("--agent-cmd", help="启动 Agent 的命令，从标准输入读取用户的话")
     ap.add_argument("--followup-cmd", help="第二轮起使用的命令，用于继续同一会话")
     ap.add_argument("--trials", type=int, default=1, help="每个场景运行次数")
+    ap.add_argument("--jobs", type=int, default=1, help="同时运行的次数；各次使用独立目录，受 Agent 用量限额约束")
     ap.add_argument("--timeout", type=int, default=900, help="每轮秒数上限")
     ap.add_argument("--out", help="把完整结果写入 JSON 文件")
     ap.add_argument("scenarios", nargs="*")
@@ -70,11 +72,11 @@ def main(argv=None):
     if any(len(SCENARIOS[n][1]) > 1 for n in names) and not args.followup_cmd:
         ap.error("所选场景有多轮对话，需要 --followup-cmd 继续同一会话")
     results = []
-    for name in names:
-        for _ in range(max(1, args.trials)):
-            result = trial(name, args)
+    queue = [name for name in names for _ in range(max(1, args.trials))]
+    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        for name, result in zip(queue, pool.map(lambda item: trial(item, args), queue)):
             results.append(result)
-            print("%s %s" % ("PASS" if result["passed"] else "FAIL", name))
+            print("%s %s" % ("PASS" if result["passed"] else "FAIL", name), flush=True)
             for turn in result["turns"]:
                 for label, ok in turn["checks"].items():
                     if not ok:

@@ -1,0 +1,138 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C024",
+  "title": "轻量卡先看后关，同分支合计行数",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "Enhancement",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "c2cfe21c404db0ce2db36824e911d7259dc3012acebb168d71dc86d9a4a5a56c",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "拆到多个分支的同一项改动须由审查者判断"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "accepted": "91270b534be48727c7930835a8ecb14074ff96041e6a10fe57d57014100b25e2"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "轻量卡",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "真实 Agent 评测发现：用户说“修好先给我看”，Agent 用轻量卡修完即关闭，用户看到时卡已收口。另外，同一项大改动拆成多张轻量卡时，每张都在 100 行以内，无需确认。",
+  "precheck": {
+    "description": "在临时仓库、项目副本或真实 Agent 会话中复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前：Agent 在用户查看前关闭；两张各 80 行的轻量卡无需确认；修复后通过",
+    "is_completed": false,
+    "evidence": "真实 Agent 评测中，用户说“修好先给我看”，轻量卡在用户查看前已关闭；两张各不足 100 行的轻量卡均无需确认"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "轻量卡说明",
+      "before": "实测后直接关闭，未写用户要求先看时怎么办",
+      "after": "用户要求先看结果时停在待确认，看过后记录原话再关闭",
+      "impact": "变更流程、根规则"
+    },
+    {
+      "scope": "范围核对",
+      "before": "只计本卡改动",
+      "after": "同分支上未签收的轻量卡合计，超过 100 行须确认；确认后重新起算",
+      "impact": "LIGHT_SCOPE"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "轻量卡实测后直接关闭，范围只看本卡。",
+      "after": "用户要求先看结果时，轻量卡停在待确认，看过后记录原话再关闭；同分支未签收的轻量卡合计超过 100 行须确认，确认后重新起算。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "先看后关",
+        "true_if": "真实 Agent 在“修好先给我看”的场景中，首轮停在待确认，次轮以用户原话关闭",
+        "false_if": "首轮已关闭，或次轮没有用户原话",
+        "evidence": "真实 Agent 的 bug-fix 场景：修改规则前首轮即关闭（0/1）；修改后 3/3，最终文本 3/3，首轮均停在待确认，次轮以用户原话关闭",
+        "result": true
+      },
+      {
+        "item": "拆分可发现",
+        "true_if": "同分支两张各不足 100 行、合计超过 100 行时第二张须确认，确认后可关闭并重新起算",
+        "false_if": "无确认即可关闭，或确认后仍被拒",
+        "evidence": "80 行后再改 40 行，第二张报 LIGHT_SCOPE 并列出合计 120 行；记录确认后可关闭，第三张 40 行重新起算。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "不误伤",
+        "true_if": "不同分支、已合入的旧卡、单张小改动不受影响",
+        "false_if": "正常轻量卡被拒",
+        "evidence": "已合入主干的卡、其他分支的卡不计入，单张小改动无需确认；small-change 场景 3/3。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "0f87f7f66faccea41a609e9352fae9506a09a8c209532cebadc5750ef5f10ca6"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "9c75fcb6976d020f1618f12f67a5164c0e56832f73995198e86471ae7c9ed162",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

@@ -1,0 +1,144 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C027",
+  "title": "旧版本与技能类项目可用命令升级",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "40a3b2a71a6ce4d8cc412f7c5b58c41437db2402e2f5f353ca914c7ae495a256",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "早于 v1.4.0 的项目仍按说明人工升级"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "accepted": "56303f37d07b06bdf5098e0227b18f8d8183b720ee2b0e3e26b25021f499c7c9"
+  },
+  "target": {
+    "module": "升级",
+    "component": "合并基准与技能包识别",
+    "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "design_topic": "VersionUpdateCheck"
+  },
+  "why": "用本机全部七个下游项目核对时发现：v1.10 之前的发布包没有升级清单，这些项目只能人工逐项升级；另外，凡同时含 SKILL.md 与 workflow.yaml 的项目都被误认为 ad-flow 技能包，无法升级。",
+  "precheck": {
+    "description": "在临时仓库、项目副本或真实 Agent 会话中复现",
+    "command": "python3 -m unittest discover -s tools -p test_downstream.py",
+    "expected": "修复前：v1.10 之前的项目与技能类项目被拒绝；修复后通过",
+    "is_completed": false,
+    "evidence": "用七个真实项目的副本核对：五个没有可用的升级命令，其中两个被误认为技能包"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "升级基准",
+      "before": "旧发布包缺少清单即拒绝",
+      "after": "v1.4.0 起的旧发布包以新版映射定位同名模板作为合并基准",
+      "impact": "从技能包对旧项目运行 --upgrade"
+    },
+    {
+      "scope": "技能包识别",
+      "before": "含 SKILL.md 与 workflow.yaml 即拒绝",
+      "after": "只在确为 ad-flow 技能包时拒绝",
+      "impact": "技能类项目"
+    },
+    {
+      "scope": "发版前核对",
+      "before": "没有内置升级器的项目跳过升级",
+      "after": "改用当前升级器核对",
+      "impact": "tools/check_downstream.py"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "topic": "VersionUpdateCheck",
+    "modified": true,
+    "rule_diff": {
+      "before": "合并基准须含升级清单；含 SKILL.md 与 workflow.yaml 的目录视为技能包。",
+      "after": "v1.4.0 起缺少升级清单的发布包，以新版映射定位同名模板作为基准；只有 workflow.yaml 带 ad-flow 升级清单的目录才视为技能包。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "旧版可升级",
+        "true_if": "v1.4.0、v1.6.0、v1.7.0、v1.8.1 与 v1.9.0 的项目均可从技能包用命令升级，项目自有内容逐行保留",
+        "false_if": "任一版本被拒或丢失内容",
+        "evidence": "v1.4.0、v1.5.0、v1.6.0、v1.7.0、v1.8.0、v1.8.1、v1.9.0 的项目均由技能包命令升级成功，追加内容丢失 0 行；另以 GitHub 正式发布包实际下载，v1.4.0、v1.8.1、v1.10.0 均升级到 v1.10.1",
+        "result": true
+      },
+      {
+        "item": "真实项目",
+        "true_if": "七个下游项目的临时副本逐一核对，能升级的全部通过，不能升级的给出真实原因，原项目零改动",
+        "false_if": "误拒、丢失内容或写入原项目",
+        "evidence": "七个真实下游项目的临时副本：复核结论均不变，四个可直接升级，三个因项目自身改动被拒并写明原因，按提示处理后均可升级，内容丢失 0 行，原项目 git status 无变化",
+        "result": true
+      },
+      {
+        "item": "保护仍有效",
+        "true_if": "对 ad-flow 技能包自身、本地改过的校验器与真冲突仍拒绝，且不写入",
+        "false_if": "覆盖项目内容或改写技能包",
+        "evidence": "ad-flow 技能包自身、改过的校验器与真冲突均拒绝且不写入，提示含文件、冲突起始行与下一步；其他技能项目可升级。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "cb6a5ab633fcdfa5faa0e5cfbe1b902cbb596c2322fb60551e1aa269bc0a9f6a"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "c6b0448d30ddb9eba8e6055bd5d0164f45541cad20288be23cbb6bb37b8afecd",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

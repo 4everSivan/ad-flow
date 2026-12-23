@@ -1,0 +1,148 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C018",
+  "title": "项目在受管文档末尾追加内容时仍可自动升级",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "22bf8a902ab0f10fcd66e384edf1855ffb29df700bacfe395b489277aafa3101",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "拒绝升级的三个项目须由负责人决定是否放弃本地改动"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "retired_run_ids": [
+      "local-20261222-233400",
+      "local-20261222-233944"
+    ],
+    "accepted": "2fb97db356eb9778a2c863fa60a257f375ad1630646d6f7bad908c349fcce275"
+  },
+  "target": {
+    "module": "升级",
+    "component": "三方合并与发版核对",
+    "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "design_topic": "VersionUpdateCheck"
+  },
+  "why": "本批次改写了变更卡池 README 的最后一段，而下游项目把自有约定追加在该文件末尾，已发布的 v1.10.1 升级器三方合并冲突，拒绝升级。",
+  "precheck": {
+    "description": "在临时仓库或项目副本上复现",
+    "command": "python3 -m unittest discover -s tools -p test_downstream.py",
+    "expected": "修复前：文末有项目追加内容时升级被拒绝；修复后通过",
+    "is_completed": false,
+    "evidence": "以 v1.10.1 自身的升级器在真实下游项目副本上复现：change/README.md 无法安全合并，升级被拒绝"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "模板",
+      "before": "末段文字随版本改写",
+      "after": "相对上一发布版保持文末段落不变，并有回归",
+      "impact": "受管 Markdown"
+    },
+    {
+      "scope": "升级合并",
+      "before": "文末追加与末段改动相邻即冲突",
+      "after": "先分离项目追加的尾部再合并，尾部原样保留",
+      "impact": "后续版本的升级"
+    },
+    {
+      "scope": "发版核对",
+      "before": "无真实项目的升级核对",
+      "after": "tools/check_downstream.py 在临时副本上比较新旧复核并模拟升级",
+      "impact": "维护者工具"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/04-版本更新检查与清理.md",
+    "topic": "VersionUpdateCheck",
+    "modified": true,
+    "rule_diff": {
+      "before": "三方合并直接比较整份 Markdown，文末追加与末段改动冲突。",
+      "after": "合并前分离项目在文末追加的内容并原样接回；发布版之间保持受管文档末段不变；发版前用真实项目副本核对升级。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "已发布的升级器可用",
+        "true_if": "v1.10.1 的升级器对每份受管 Markdown 末尾都有追加内容的项目升级成功，追加内容逐字保留",
+        "false_if": "任一文件冲突或追加内容丢失",
+        "evidence": "test_downstream：v1.10.1 项目的全部受管 Markdown 与 AGENTS 末尾各追加一节，由 v1.10.1 升级器装上当前版本，追加内容丢失 0 行。改写末段后回归失败",
+        "result": true
+      },
+      {
+        "item": "真实项目副本",
+        "true_if": "在下游项目的临时副本上升级成功，复核结论不变，卡片零改动，原项目零改动",
+        "false_if": "升级被拒、结论变化或写入原项目",
+        "evidence": "七个真实下游项目的临时副本：复核结论均不变，四个可直接升级，三个因项目自身改动被拒并写明原因，按提示处理后均可升级，内容丢失 0 行，原项目 git status 无变化",
+        "result": true
+      },
+      {
+        "item": "真冲突仍拒绝",
+        "true_if": "项目改写了同一段正文时拒绝升级且不写入",
+        "false_if": "覆盖项目内容或留下冲突标记",
+        "evidence": "项目改写同一段正文时报告无法安全合并；分离追加内容后，末段或正文真冲突仍拒绝",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "46184caf8c682734add5ad0d88c7393ee5ee5b9b2268219b06547cedc3d00920"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "039dada2a33d8d2a2c118c164098f1c32f72453eb0b156c886219a214a0a4b40",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

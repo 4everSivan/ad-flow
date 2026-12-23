@@ -146,6 +146,7 @@ class Ctx:
         self.capture = None         # 非 None 时 write_group 只收集拟写内容，不落盘
         self.op = None              # 本次受管写入的操作输入，写入清单供恢复重算
         self.hotfix_focus = None    # 本次命令针对的 Hotfix 卡号（逐张补票）
+        self.sealed_before = None   # Git 历史中有过封记的活跃卡路径，首次用到时查询
         self.card_focus = None      # 本次命令针对的卡号；时限内的其他 Hotfix 不阻断它
 
     def fork(self):
@@ -409,6 +410,18 @@ def cell(value):
     return text.replace("|", "\\|") or "—"
 
 
+def known_gap(check):
+    """验收项写明的已知缺口；只有如实记为 false 的项才算，供用户确认时一并接受。"""
+    return str(check.get("gap") or "").strip() if check.get("result") is False else ""
+
+
+def checks_accepted(card):
+    """每项为 true，或为写明缺口的 false。轻量卡不签收，不能接受缺口；全部是缺口等于没有验收。"""
+    checks = checks_of(card)
+    return any(c.get("result") is True for c in checks) and all(
+        c.get("result") is True or (known_gap(c) and not is_light(card)) for c in checks)
+
+
 def mark(result):
     return "✓" if result is True else ("✗" if result is False else "待定")
 
@@ -488,10 +501,12 @@ def seal(card, track, today):
 
 
 def seal_issue(card, track):
-    """模板带 seal.contract 的卡须经受管写入进入终态；没有该字段的旧卡不追溯。"""
+    """新模板的卡须经受管写入进入终态；没有 created 与 seal 的旧卡不追溯。"""
     saved = seal_of(card)
-    if "contract" not in saved or card.get("status") not in TERMINAL | {CANCELLED}:
+    if card.get("status") not in TERMINAL | {CANCELLED}:
         return None
+    if "contract" not in saved:  # created 与 seal 由同一版模板写入，只剩前者说明封记被去掉
+        return "缺少封记字段 seal.contract" if card.get("created") else None
     if saved.get("status") != card["status"]:
         return "状态 %s 未经 --sync/--cancel 写入" % card["status"]
     if saved.get("rejections") != len(card.get("rejections") or []):
@@ -508,11 +523,11 @@ def contract(card, track):
 
 
 def check_duplicate_keys(ctx, idx_rel):
-    """同一登记表内卡号重名：解析时只保留最后一条，另一张卡的登记被静默吞掉；先旁路观察，不新增阻断。"""
+    """同一登记表内卡号重名：解析时只保留最后一条，另一张卡的登记被静默吞掉。"""
     for key, n in sorted((ctx.dup_keys.get(idx_rel) or {}).items()):
         if CARD_ID_RE.fullmatch(key):
-            ctx.advisory("LEDGER_DUPLICATE_KEY", key, idx_rel,
-                         "总账中卡号 %s 登记了 %d 次（JSON 重名键只保留最后一条，常见于合并冲突保留两侧登记）；"
+            ctx.hard("LEDGER_DUPLICATE_KEY", key, idx_rel,
+                     "总账中卡号 %s 登记了 %d 次（JSON 重名键只保留最后一条，常见于合并冲突保留两侧登记）；"
                          "先修正卡号及引用" % (key, n))
 
 

@@ -93,11 +93,11 @@ class CardIdTests(CollaborationFixture):
         raw = (self.root / idx_rel).read_text(encoding="utf-8")
         self.write(idx_rel, raw.replace('"C1000": {', '"C1000": {"status": "pending", "file": '
                                         '"docs/devel/change/C1000.json"}, "C1000": {', 1))
-        codes = self.cli()["summary"]["codes"]
+        codes = self.cli(expect=4)["summary"]["codes"]
         self.assertIn("LEDGER_DUPLICATE_KEY", codes)
         self.write(idx_rel, raw)
         self.write_json("docs/archive/v0.1.0/change/C1000.json", {"id": "C1000", "status": "closed"})
-        self.assertIn("ARCHIVE_ID_COLLISION", self.cli()["summary"]["codes"])
+        self.assertIn("ARCHIVE_ID_COLLISION", self.cli(expect=4)["summary"]["codes"])
         (self.root / "docs/archive/v0.1.0/change/C1000.json").unlink()
         self.write("docs/devel/todo/now.md", "| 事项 |\n|---|\n| 处理C1000遗留 |\n| C100 不是卡号 |\n")
         result = self.cli(expect=4)

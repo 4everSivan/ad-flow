@@ -20,4 +20,4 @@
 
 接手先用 `--resume ID`，审查用 `--review ID --base REF`，协作写入与恢复遵循[写入与交接](templates/docs/README.md.tpl#5-写入与交接)。
 
-发版时按[归档 SOP](references/07-release-archive-sop.md)确认批次范围并执行预检。
+发版时按[归档 SOP](references/07-release-archive-sop.md)确认批次范围并执行预检，另用 `tools/check_downstream.py PROJECT` 在真实下游项目的临时副本上核对复核结论与升级。

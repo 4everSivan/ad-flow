@@ -23,13 +23,13 @@ Run everything from the target project root with the installed `scripts/adflow-v
 | Situation | Command | Before and after |
 |---|---|---|
 | Create a card | `--scaffold new-card --plan --track change\|task --design-topic NAME --title TEXT --card-version VER --branch NAME [--design-doc PATH] [--todo TEXT] [--milestone NAME] --json` | Tasks need a milestone. If `executable` is `false`, supply `missing` and clear `blocked_by`, then plan again |
-| Create a small-change card | Add `--light`, omit the topic | Only within the [light-card conditions](../templates/docs/change/README.md.tpl#轻量卡) |
+| Create a small-change card | Add `--light`, omit the topic | Only within the [light-card conditions](../templates/docs/change/README.md.tpl#轻量卡). If the human asked to see the result first, wait for their confirmation before closing. Closing measures the real commits: a design edit is refused, and more than 100 lines, counted together with unsigned light cards on the same branch, needs the human's confirmation |
 | Apply the plan | Same inputs, `--plan` replaced by `--apply PLAN_ID`; several cards with `--batch FILE` | Only when `executable` is `true`. Confirm with `applied`, then fill the business fields. Never hand-copy a template, hand-edit a ledger entry or delete a todo row the plan describes |
 | Take or return a card | `--card ID --claim NAME`, `--unclaim NAME` | Confirm with `updated`, also on Exit 6. Read `notes`. Later writes on an owned card need `--actor NAME`. Ownership is coordination, not permission |
 | Save a handoff, bind a test run | `--card ID --checkpoint FILE` | Bind each passing run with `evidence_run_id`; changed code, checks or evidence need a fresh run |
-| Move a card to its next state | `--card ID --to STATE --record`, then `--sync` | `--record` writes only this card's real gate. `--sync` needs a matching Exit 0 record, current evidence and, except for light cards, this round's human confirmation. A refusal lists every gap |
+| Move a card to its next state | `--card ID --to STATE --record`, then `--sync` | `--record` writes only this card's real gate. `--sync` needs a matching Exit 0 record, current evidence and, except for small light cards, this round's human confirmation. A check that cannot be met now stays `false` with its `gap` reason, for the human to accept. A refusal lists every gap |
 | Stop pursuing a card | `--card ID --cancel REASON --confirm-quote "USER WORDS"` | The human decides. The ID stays reserved |
-| Card commit lost to a squash or rebase | `--card ID --relink COMMIT [--confirm-quote "USER WORDS"]` | The finding names a candidate commit. The quote is needed only when the tool cannot match the two changes; the human must have looked at the merged result |
+| Card commit lost to a squash or rebase | `--card ID --relink COMMIT [--confirm-quote "USER WORDS"]` | The finding names a candidate commit. Run it once per card and keep the source branch until all are linked. The quote is needed only when the tool cannot match the changes; the human must have looked at the merged result |
 | Interrupted write | `--recover DIGEST [--rollback]` | Inspect the manifest first. If the original preconditions changed, restore the inputs or roll back only that operation |
 
 ## Maintenance

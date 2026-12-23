@@ -1,0 +1,142 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C017",
+  "title": "已知缺口可随验收接受，批量确认不再告警",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "6098fbc6665c33b55f40d03144852f929353fcf73021fe35646240f1861b86a3",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "工具只能核对缺口已写明，不能判断它是否真的无法完成"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "retired_run_ids": [
+      "local-20261222-233400",
+      "local-20261222-233944"
+    ],
+    "accepted": "9c04653f123ddb505b04bbd8ebe2f9a85f1fd592a3db38475aee3017266a9b25"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "验收与人工确认",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "用户知情接受的未实测项（如缺少 Windows 真机）只能如实记为 false，而同步要求全部为 true，手工关闭又会报 SEAL_BROKEN，执行者只能停住或把未测项写成通过。下游项目 323 张有验收项的卡中有 67 张如此。该项目另有 261 张卡与其他卡共用确认原话，批量确认是常态，SIGNOFF_SHARED 会长期告警而不提供新信息。",
+  "precheck": {
+    "description": "在临时仓库或项目副本上复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前：含 false 项的卡无法收口；修复后通过",
+    "is_completed": false,
+    "evidence": "在当前批次代码上复现：含 false 项且已有用户原话的卡 --sync 为 Exit 4，手工关闭报 SEAL_BROKEN"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "验收项",
+      "before": "result 为 false 即拒绝收口",
+      "after": "false 项写明 gap（为何现在不能满足）后，可随人工确认收口；回执逐项列出，终态以 KNOWN_GAP 提示",
+      "impact": "C 卡 verified/closed、T 卡 completed"
+    },
+    {
+      "scope": "批量确认",
+      "before": "多卡共用一句确认时告警 SIGNOFF_SHARED",
+      "after": "移除该告警；请求确认时列明卡号与缺口",
+      "impact": "诊断目录"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "验收项须全部为 true 才能收口；多卡共用未写明卡号的确认时告警。",
+      "after": "写明 gap 的 false 项可随人工确认收口并持续提示；至少一项为 true，未写明的 false 仍拒绝；轻量卡不适用。批量确认不告警。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "知情缺口可收口",
+        "true_if": "C 卡与 T 卡含写明 gap 的 false 项时，经确认可收口且复核 Exit 0，回执逐项列出缺口",
+        "false_if": "写明缺口仍无法收口，或回执看不出缺口",
+        "evidence": "GapTests：C 卡 verified、closed 与 T 卡 completed 均可收口，复核与 --release 为 Exit 0 并提示 KNOWN_GAP；回执在确认前后都列出缺口",
+        "result": true
+      },
+      {
+        "item": "不放过未说明的失败",
+        "true_if": "未写 gap、全部为 false、轻量卡含 false、收口后改写 gap 时均拒绝或报错",
+        "false_if": "任一情形可以收口且不被发现",
+        "evidence": "未写或空白 gap、全部为缺口、轻量卡含 false 均拒绝同步；收口后改写 gap 报 SEAL_BROKEN。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "批量确认无噪声",
+        "true_if": "同一句确认用于多张卡时复核没有新增提示",
+        "false_if": "仍提示共用确认",
+        "evidence": "同一句“确认”用于两张卡，复核没有任何提示",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "9f96bb8493201877006687a57cb2ee46c984ca63f2f77434809c7d2674bbf6e6"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "1b6746efe8750994934b0711abd44aa6c65cfac6b96305576b11f61e142143d5",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

@@ -27,7 +27,7 @@ CHECKS = {
         "ERROR", "本次显式写入不安全或前提不满足",
         "检查冲突与当前工作树，核对输入和授权后重试，不覆盖其他执行者的工作。"),
     "ARCHIVE_ID_COLLISION": (
-        "ADVISORY", "未登记的归档卡与其他卡撞号",
+        "ERROR", "未登记的归档卡与其他卡撞号",
         "为两张不同事项分配不同卡号，并同步依赖、主题与总账引用；未登记归档卡不作为依赖解析来源。"),
     "ARCHIVE_NON_TERMINAL": (
         "ERROR", "归档区存在非终态卡",
@@ -44,8 +44,8 @@ CHECKS = {
         "WARN", "closed 卡号未出现在 CHANGELOG.md",
         "在 CHANGELOG.md 对应版本条目补该卡号的双向链接。"),
     "CHECKS_NOT_ALL_TRUE": (
-        "ADVISORY", "验收项为空或未全部为 true",
-        "逐项核对真实验收结果并落 true/false；结构门禁不能替代业务验收，未通过项不要收口。"),
+        "ADVISORY", "验收项为空，或有未通过且未说明的项",
+        "逐项核对真实结果。用户知情接受的未满足项保持 false 并写明 gap，再请用户确认；不要把未实测写成 true。"),
     "CHECK_RESULT_MISSING": (
         "ERROR", "存在 result 未裁决的验收项",
         "为每个 checks[] 项写入 result: true 或 false（二值契约），再根据结果决定是否收口。"),
@@ -165,7 +165,7 @@ CHECKS = {
         "按 finding 指出的字段改为模板要求的类型（对象/数组/字符串/数字），保留其他字段后重跑。"),
     "LIGHT_SCOPE": (
         "ERROR", "轻量卡超出适用范围",
-        "轻量卡只用于不改设计规则、不涉及故障抢修的小改动；超出时取消本卡，另建标准 C 卡。"),
+        "改动较大时请用户看过回执后确认并记录签署字段；涉及设计规则或故障抢修时取消本卡，另建标准 C 卡。"),
     "LEGACY_SCHEMA_URL": (
         "ADVISORY", "JSON 文件仍使用已废弃的外部占位 $schema URL",
         "将 $schema 替换为纯字符标识（adflow-{task,change}-{card,index}-v1）或运行升级流程自动修复，"
@@ -178,8 +178,11 @@ CHECKS = {
         "ADVISORY", "现行总账仍登记归档卡",
         "按 docs/archive/README.md「现行总账瘦身」把归档登记迁入 docs/archive/<批次>/index.json；"
         "旧布局仍有效，可择机整理。"),
+    "KNOWN_GAP": (
+        "ADVISORY", "随验收接受的已知缺口",
+        "发版说明与交接中如实写明；补测或补齐后另建卡记录，不要改写已收口的验收项。"),
     "LEDGER_DUPLICATE_KEY": (
-        "ADVISORY", "总账内卡号重名",
+        "ERROR", "总账内卡号重名",
         "同一卡号只保留一条登记；合并冲突时修正卡号与引用，不要两侧都留（JSON 重名键只保留最后一条）。"),
     "MILESTONE_STATUS_DRIFT": (
         "ADVISORY", "里程碑状态与成员任务不一致",
@@ -208,11 +211,9 @@ CHECKS = {
         "WARN", "未收口卡未填写 version",
         "为该卡补真实发布批次 version，或显式移出本批次，再重跑 --release。"),
     "RELEASE_STRANDED": (
-        "ADVISORY", "早批次终态卡仍滞留活跃区",
-        "确认该卡是否随本批次归档；不随本批次则规划下一批次并保持卡片 version 原值。"),
-    "SIGNOFF_SHARED": (
-        "ADVISORY", "多张卡共用同一句未点名的确认",
-        "核对用户是否看过每张卡的回执；批量验收时让确认写明卡号，如「C001–C003 验收通过」。"),
+        "ADVISORY", "终态卡所在位置与实际交付版本不符",
+        "核对该卡随哪个版本交付：已发布的，按 docs/archive/README.md「补入已发布的批次」补入；"
+        "未发布的，随本批次或下一批次归档。卡片 version 保持原值。"),
     "SIGNOFF_STALE": (
         "ADVISORY", "沿用驳回前的确认原话",
         "驳回后清空旧 user_quote/signoff；返工完成并取得新的人工确认后再写入。"),
@@ -276,8 +277,8 @@ CHECKS = {
 
 # ADVISORY 不改变退出码，其中与收口依据直接相关的仍会拒绝本卡 --sync；其余只作提示。
 SYNC_BLOCKERS = {
-    "ARCHIVE_ID_COLLISION", "CARD_VERSION_DRIFT", "CHECKS_NOT_ALL_TRUE", "CLOSURE_GAP", "COMMIT_EVIDENCE_GAP",
-    "DEP_CYCLE", "DEP_NOT_READY", "DESIGN_TOPIC_MISSING", "GATE_RECHECK_FAILED", "LEDGER_DUPLICATE_KEY",
+    "CARD_VERSION_DRIFT", "CHECKS_NOT_ALL_TRUE", "CLOSURE_GAP", "COMMIT_EVIDENCE_GAP",
+    "DEP_CYCLE", "DEP_NOT_READY", "DESIGN_TOPIC_MISSING", "GATE_RECHECK_FAILED",
     "SIGNOFF_STALE", "TASK_SIGNOFF_MISSING", "TASKS_NOT_ALL_DONE", "TOPIC_ROUTE_MISSING",
 }
 

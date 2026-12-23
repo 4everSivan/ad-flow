@@ -2,7 +2,7 @@
   "$schema": "adflow-devel-index-v1",
   "project": "ad-flow",
   "created": "2026-11-17",
-  "last_change": "2026-12-22",
+  "last_change": "2026-12-23",
   "status": "active",
   "subsystems": [
     {
@@ -49,7 +49,7 @@
         {
           "file": "docs/devel/design/07-流程可靠性.md",
           "topic": "WorkflowReliability",
-          "status": "draft",
+          "status": "baseline",
           "title": "流程可靠性"
         }
       ]

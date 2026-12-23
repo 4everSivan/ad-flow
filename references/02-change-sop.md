@@ -10,7 +10,7 @@
 
    | 情形 | 流程 |
    |---|---|
-   | 不改设计规则、非故障抢修、一项实测即可验收 | [轻量卡](../templates/docs/change/README.md.tpl#轻量卡)：加 `--light`，不填设计主题，实测后直接 `closed` |
+   | 不改设计规则、非故障抢修、一项实测即可验收 | [轻量卡](../templates/docs/change/README.md.tpl#轻量卡)：加 `--light`，不填设计主题，实测后直接 `closed`；用户要求先看或超过 100 行时，确认后再关闭 |
    | 其他修复、调整与重构 | 标准 C 卡，以下各阶段 |
    | S1/P0 故障抢修 | 先修后补的标准 C 卡，见 [Hotfix](06-exception-and-hotfix.md#二hotfix-紧急通道规则-emergency-fast-track) |
 
@@ -35,10 +35,10 @@
 
 ## 阶段三：取证与人工确认
 
-1. **逐项取证**：把真实输出填入 `checks[].evidence`，对照事先写好的条件给出 `result`。命中 `false_if` 时如实记为 `false`，向用户说明并转入异常流。
+1. **逐项取证**：把真实输出填入 `checks[].evidence`，对照事先写好的条件给出 `result`。命中 `false_if` 时如实记为 `false`：能修的先修；现在无法满足、需用户决定是否接受的项（如缺少目标设备）写明 `gap`，规则见[实测与确认](../templates/docs/README.md.tpl#实测与确认)；用户不接受则转入异常流。
 2. **绑定实测**：记录脱敏流水号 `run_id`（CI 纯数字编号或 `local-YYYYMMDD-HHMMSS`），随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现。之后实现、条件或证据有变化，须重测并使用新流水号。
 3. **呈报**：运行 `scripts/adflow-verify --card Cxxx --receipt`，原样转交事实行，只填「未覆盖」「需要你」，并请求确认。
-4. **记录确认**：用户明确同意后，把原话写入 `user_quote`，不要求字数或措辞；填写 `signoff`（`用户名 (AI代签)`）与本轮对应的 `signoff_run_id`。没有确认就保持当前状态，不得编造。一次确认多张卡时，请用户写明卡号，否则会提示 `SIGNOFF_SHARED`。
+4. **记录确认**：用户明确同意后，把原话写入 `user_quote`，不要求字数或措辞；填写 `signoff`（`用户名 (AI代签)`）与本轮对应的 `signoff_run_id`。没有确认就保持当前状态，不得编造。一次确认可覆盖多张卡：请求时列明卡号与各卡的已知缺口，再把同一原话记入所列各卡。
 5. **同步 `verified`**：先 `--to verified --record`，Exit 0 且核对验收证据后 `--to verified --sync`，再取回执。工具只核对结构与绑定关系，不证明业务正确。
 
 ---
@@ -49,13 +49,13 @@
 
 1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`、`sync.changelog`。提交后将提交号写入 `sync.commit`。
 2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再 `--to closed --record`、`--to closed --sync`，取回执并提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
-3. **合入前检查**：取得合入授权后，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 且没有 `LEDGER_DUPLICATE_KEY`、`ARCHIVE_ID_COLLISION` 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
+3. **合入前检查**：请求授权前重取回执，「收口后改动」列出的文件不在本卡验收范围，须另行验收。取得合入授权后，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
 4. **合入后**：
 
    | 合入方式 | 处理 |
    |---|---|
    | 普通合并、快进 | 复核 Exit 0 即可 |
-   | squash、rebase（含平台按钮） | 复核会报 `COMMIT_NOT_ANCESTOR` 并给出候选提交，用 `--card Cxxx --relink COMMIT` 重新关联后再复核 |
+   | squash、rebase（含平台按钮） | 复核会报 `COMMIT_NOT_ANCESTOR` 并给出候选提交，用 `--card Cxxx --relink COMMIT` 逐卡重新关联后再复核；关联完成前保留原分支，供工具核对 |
 
 修复只针对具体发现，最多 3 轮；同一阻断连续两次则停止相关操作并汇报。不手工把 `gate.exit_code` 改为 0，不手改状态。
 

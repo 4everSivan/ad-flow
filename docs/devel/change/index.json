@@ -8,13 +8,21 @@
         "C013",
         "C014",
         "C015",
-        "C016"
+        "C016",
+        "C017",
+        "C019",
+        "C021",
+        "C022",
+        "C024",
+        "C025",
+        "C026"
       ]
     },
     "CommitEvidence": {
       "design_doc": "docs/devel/design/06-提交证据校验.md",
       "changes": [
-        "C012"
+        "C012",
+        "C020"
       ]
     },
     "VerifierModularization": {
@@ -23,7 +31,23 @@
     },
     "ArchiveCardQuery": {
       "design_doc": "docs/devel/design/01-归档与卡片查询.md",
-      "changes": []
+      "changes": [
+        "C023",
+        "C028"
+      ]
+    },
+    "VersionUpdateCheck": {
+      "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+      "changes": [
+        "C018",
+        "C027"
+      ]
+    },
+    "WorkflowReliability": {
+      "design_doc": "docs/devel/design/07-流程可靠性.md",
+      "changes": [
+        "C029"
+      ]
     }
   },
   "cards": {
@@ -66,6 +90,110 @@
       "branch": "fix/C012-workflow-reliability",
       "file": "docs/devel/change/C016.json",
       "topic": "AgentWorkflow"
+    },
+    "C017": {
+      "status": "verified",
+      "title": "已知缺口可随验收接受，批量确认不再告警",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C017.json",
+      "topic": "AgentWorkflow"
+    },
+    "C018": {
+      "status": "verified",
+      "title": "项目在受管文档末尾追加内容时仍可自动升级",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C018.json",
+      "topic": "VersionUpdateCheck"
+    },
+    "C019": {
+      "status": "verified",
+      "title": "轻量卡按实际改动核对范围",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C019.json",
+      "topic": "AgentWorkflow"
+    },
+    "C020": {
+      "status": "verified",
+      "title": "多卡分支 squash 后可逐卡重新关联",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C020.json",
+      "topic": "CommitEvidence"
+    },
+    "C021": {
+      "status": "verified",
+      "title": "去掉封记与收口后的改动可被发现",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C021.json",
+      "topic": "AgentWorkflow"
+    },
+    "C022": {
+      "status": "verified",
+      "title": "压缩安装后必读规则",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C022.json",
+      "topic": "AgentWorkflow"
+    },
+    "C023": {
+      "status": "verified",
+      "title": "已发布批次可补入滞留卡",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C023.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C024": {
+      "status": "verified",
+      "title": "轻量卡先看后关，同分支合计行数",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C024.json",
+      "topic": "AgentWorkflow"
+    },
+    "C025": {
+      "status": "verified",
+      "title": "从历史发现同时去掉 created 与 seal 的卡",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C025.json",
+      "topic": "AgentWorkflow"
+    },
+    "C026": {
+      "status": "verified",
+      "title": "回执不显示模板占位与驳回前的门禁",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C026.json",
+      "topic": "AgentWorkflow"
+    },
+    "C027": {
+      "status": "verified",
+      "title": "旧版本与技能类项目可用命令升级",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C027.json",
+      "topic": "VersionUpdateCheck"
+    },
+    "C028": {
+      "status": "verified",
+      "title": "卡号冲突阻断，核对归档批次的交付版本",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C028.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C029": {
+      "status": "verified",
+      "title": "可靠性设计定稿与真实 Agent 评测",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/devel/change/C029.json",
+      "topic": "WorkflowReliability"
     }
   }
 }

@@ -59,7 +59,7 @@ If a destination already exists, stop; never overwrite a snapshot or repeat this
 | `AGENTS.md`, `Agent.md`, `agents.md` | Step 4 |
 | A directory README | Keep the project's title and text, then append the governance sections. Links such as `docs/README.md#5-写入与交接` must still resolve |
 | `docs/index.json` or another mapped JSON file | Add the governance keys to an object without touching existing keys. If a key already has another meaning, stop and ask |
-| `CHANGELOG.md` | Keep every entry; add an empty `## [Unreleased]` if missing |
+| `CHANGELOG.md` | Keep every entry and heading. An existing unreleased section in any spelling, such as `## Unreleased`, is used as is; add an empty `## [Unreleased]` only when there is none |
 | Coding standards | Keep byte-for-byte (Step 6) |
 | Anything under `scripts/adflow*` that is not the ad-flow verifier | Stop and ask |
 

@@ -1,0 +1,135 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C021",
+  "title": "去掉封记与收口后的改动可被发现",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "e20e2007c94ab105bebddc7315cb080f1446fd137a6b359e2b6a1e83c57499b8",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "从未提交过封记的卡无法识别，封记不能防止蓄意伪造"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "retired_run_ids": [
+      "local-20261222-233400",
+      "local-20261222-233944"
+    ],
+    "accepted": "d606339efa1211a8dc419ccea4f2d6a95238da5d7cebb61291c779770cd2df01"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "封记与收口后改动",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "新卡删去 seal 字段后，手改为 closed 复核与发布预检均为 Exit 0。C 卡改为先关闭再合入后，关闭与合入之间新增的改动没有任何节点会告诉用户。",
+  "precheck": {
+    "description": "在临时仓库或项目副本上复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前：删去 seal 后手改 closed 为 Exit 0；修复后通过",
+    "is_completed": false,
+    "evidence": "在当前批次代码上复现：删去 seal 并手改 closed 后，复核与发布预检均为 Exit 0"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "封记",
+      "before": "缺少 seal 一律视为旧卡",
+      "after": "带 created 的卡必须有 seal",
+      "impact": "SEAL_BROKEN"
+    },
+    {
+      "scope": "回执",
+      "before": "只反映收口时的事实",
+      "after": "本卡分支上收口后的实现改动单列一行",
+      "impact": "--receipt"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": true,
+    "rule_diff": {
+      "before": "缺少 seal 字段的卡视为旧卡，不核对。",
+      "after": "带 created 的卡由新模板建立，缺少 seal 即报 SEAL_BROKEN；收口后本卡分支上的实现改动列入回执。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "去掉封记可发现",
+        "true_if": "带 created 的卡删去 seal 后处于终态时 Exit 4；旧模板的卡不受影响",
+        "false_if": "仍为 Exit 0，或旧卡新增阻断",
+        "evidence": "删去 seal 后处于 verified、closed 时复核与 --release 均报 SEAL_BROKEN（Exit 4），同步也拒绝；补回后可正常收口。旧模板的 C 卡与 T 卡不受影响。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "收口后改动可见",
+        "true_if": "收口后在本卡分支上改动实现，回执列出文件；无改动或已合入主干时不显示",
+        "false_if": "回执没有提示，或正常情况下出现",
+        "evidence": "收口后改动与新增的文件列入回执；仅改 CHANGELOG、有后续卡在做、已合入主干时不列。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "e2711b9d283edf4c1c0e6e6e41ceaee4c9d9ee5ae474afd2efd0a2acd4ef8b0e"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "d49d290accfb579892d99dcf3801ce1ebec4696dc43b8f9a0dfb1a0ab9c045d2",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

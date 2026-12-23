@@ -948,40 +948,39 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual((text.returncode, text.stdout), (0, "C021\n"))
         self.assertIn("最大卡号 C020 位于 工作树", text.stderr)
 
-    def test_duplicate_ledger_keys_are_advisory(self):
+    def test_duplicate_ledger_keys_block(self):
         self.card("C001")
         entry = '"C001": {"status": "pending", "file": "docs/devel/change/C001.json"}'
         # 合并冲突保留两侧登记：JSON 重名键会被静默折叠成一条。
         self.write("docs/devel/change/index.json", '{"updated_at": "a", "updated_at": "b", "cards": {%s, %s}}'
                    % (entry, entry))
-        result = self.run_tool("--card", "C001", "--record")
+        result = self.run_tool("--card", "C001", "--record", expect=4)
         notes = [f for f in result["findings"] if f["code"] == "LEDGER_DUPLICATE_KEY"]
         self.assertEqual([(f["card"], f["path"], f["sev"]) for f in notes],
-                         [("C001", "docs/devel/change/index.json", "ADVISORY")])
+                         [("C001", "docs/devel/change/index.json", "ERROR")])
         self.assertIn("登记了 2 次", notes[0]["msg"])
         self.assertNotIn("ID_DUPLICATE", self.codes(result))
-        # 旁路提示不阻断既有的指定卡回写。
-        self.assertEqual(self.read_json("docs/devel/change/C001.json")["gate"]["exit_code"], 0)
+        self.assertEqual(self.read_json("docs/devel/change/C001.json")["gate"]["exit_code"], 4)
         archived = self.archived("v0.1.0", "C009")
         self.write("docs/archive/v0.1.0/index.json",
                    '{"$schema": "adflow-archive-batch-v1", "cards": {"C009": %s, "C009": %s}}'
                    % (json.dumps(archived), json.dumps(archived)))
         self.assertIn(("C009", "docs/archive/v0.1.0/index.json"),
-                      {(f["card"], f["path"]) for f in self.run_tool()["findings"]
+                      {(f["card"], f["path"]) for f in self.run_tool(expect=4)["findings"]
                        if f["code"] == "LEDGER_DUPLICATE_KEY"})
 
-    def test_unregistered_archived_collisions_are_advisory_and_do_not_resolve_dependencies(self):
+    def test_unregistered_archived_collisions_block_and_do_not_resolve_dependencies(self):
         self.card("C002")
         self.archived("v0.1.0", "C002")
-        result = self.run_tool()
+        result = self.run_tool(expect=4)
         self.assertEqual([(f["path"], f["sev"]) for f in result["findings"] if f["code"] == "ARCHIVE_ID_COLLISION"],
-                         [("docs/archive/v0.1.0/change/C002.json", "ADVISORY")])
+                         [("docs/archive/v0.1.0/change/C002.json", "ERROR")])
         self.assertIn("ARCHIVE_UNREGISTERED", self.codes(result))
         # 两个批次各有一份未登记的同号卡。
         (self.root / "docs/devel/change/C002.json").unlink()
         self.write_json("docs/devel/change/index.json", {"cards": {}})
         self.archived("v0.2.0", "C002")
-        self.assertEqual([f["path"] for f in self.run_tool()["findings"] if f["code"] == "ARCHIVE_ID_COLLISION"],
+        self.assertEqual([f["path"] for f in self.run_tool(expect=4)["findings"] if f["code"] == "ARCHIVE_ID_COLLISION"],
                          ["docs/archive/v0.2.0/change/C002.json"])
         # 未登记的归档前置卡仍不可作为依赖，DEP_DANGLING 照常阻断。
         self.archived("v0.1.0", "T01", "task")

@@ -1,0 +1,136 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C028",
+  "title": "卡号冲突阻断，核对归档批次的交付版本",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "be7640cfec0a878a653f67f3a2201d0c1e1797791b3133fc6b4ca32b94ccc654",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "accepted": "9053d09978768a1f0f3aef0c53ef7508dbba6365de4bb71553b63c238db5bdc7"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "卡号与归档批次",
+    "design_doc": "docs/devel/design/01-归档与卡片查询.md",
+    "design_topic": "ArchiveCardQuery"
+  },
+  "why": "总账重名会静默丢失一张卡的登记，归档撞号使依赖无法区分，负责人此前决定后续版本改为阻断；七个真实项目均无此问题。补入批次时工具不核对提交是否确在该版本中。",
+  "precheck": {
+    "description": "在临时仓库、项目副本或真实 Agent 会话中复现",
+    "command": "python3 -m unittest discover -s tools -p test_adflow_verify.py",
+    "expected": "修复前：总账重名与归档撞号为 Exit 0；修复后通过",
+    "is_completed": false,
+    "evidence": "总账重名与归档撞号时复核为 Exit 0"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "卡号冲突",
+      "before": "LEDGER_DUPLICATE_KEY 与 ARCHIVE_ID_COLLISION 仅提示",
+      "after": "改为 ERROR，普通复核与 CI 即失败",
+      "impact": "复核、发布预检"
+    },
+    {
+      "scope": "批次核对",
+      "before": "不核对归档卡的提交",
+      "after": "--release 在 Tag 已存在时核对本批次归档卡的提交是否包含在内，不符以 RELEASE_STRANDED 提示",
+      "impact": "--release"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/01-归档与卡片查询.md",
+    "topic": "ArchiveCardQuery",
+    "modified": true,
+    "rule_diff": {
+      "before": "总账重名与归档撞号仅提示，不改变退出码；补入批次由执行者自行核对。",
+      "after": "总账重名与归档撞号为 ERROR；--release 在该版本 Tag 已存在时核对本批次归档卡的提交是否包含在内。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "冲突阻断",
+        "true_if": "总账重名、归档撞号时复核与发布预检为 Exit 4，提示可照做，修正后恢复",
+        "false_if": "仍为 Exit 0，或修正后不能恢复",
+        "evidence": "总账重名与归档撞号时复核与指定卡预检均为 Exit 4，修正后恢复。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "不新增误报",
+        "true_if": "七个真实下游项目复核结论不变",
+        "false_if": "任一项目新增阻断",
+        "evidence": "七个真实下游项目均没有这两类冲突，复核结论不变",
+        "result": true
+      },
+      {
+        "item": "补错批次可发现",
+        "true_if": "提交不在该 Tag 中的归档卡在 --release 中被提示，正确批次不提示",
+        "false_if": "补错无提示，或正确批次被提示",
+        "evidence": "Tag 不含该卡提交时提示，包含或没有 Tag 时不提示。故意破坏对应代码后回归失败。在真实项目的 16 个历史批次上提示 9 张，逐一核对属实：8 张登记的提交首见于后来的版本，1 张不在任何 Tag 中",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "cea2cd96ff2fc2f9d87c6779855ffb0e371d3470883d15df3a20dc0902dfae35"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "d26aafe7080e34154598e69cbe54bbd1aa0c903dbfaa8448ceebee080f750511",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

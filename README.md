@@ -52,7 +52,7 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 
 - 「修复登录失败时缺少错误提示的问题」
 - 「按 T 卡推进新的消息推送模块」（Agent 会先按任务 README 中的 `grill-me` 提示词至少讨论一轮，再生成建卡计划）
-- 「把登录页的错字改掉」（不改设计规则的小改动走轻量卡，实测后直接关闭，不需要单独签收）
+- 「把登录页的错字改掉」（不改设计规则的小改动走轻量卡，实测后直接关闭；超过 100 行，或你说了要先看，才等你确认）
 - 「继续 T05」「审查本分支相对 main 的变更」「哪些工作可以并行」「T03 不做了」
 
 具体流程见 [变更 SOP](references/02-change-sop.md)、[任务 SOP](references/03-task-sop.md) 与 [写入与交接协议](templates/docs/README.md.tpl#5-写入与交接)。
@@ -71,7 +71,7 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 
 安装新版校验器后，普通复核每 24 小时查询一次 GitHub 稳定版，同一用户的项目共用缓存。超时或限流也冷却 24 小时，检查结果不改变门禁退出码。离线环境可设 `ADFLOW_NO_UPDATE_CHECK=1`。Agent 可用 `--check-update --json` 查询，必要时加 `--force` 重试。返回 `error` 表示本次未能确认最新版本。
 
-看到 `UPDATE_AVAILABLE` 后，Agent 先说明版本与发布链接。用户确认后，Agent 用 `--upgrade VERSION --confirm-quote "原话" --json` 拉取官方新旧版本，在临时目录核对并合并受管文件。遇到本地校验器补丁、文档冲突或旧布局时保留原件并报告。写入操作沿用 POSIX 工作树锁，文档合并需要 Git。只更新当前项目，保留回滚快照。复核看 `applied` 与各检查的退出码，已有卡片问题单独处理。旧项目首次接入仍由技能执行保留式升级。
+看到 `UPDATE_AVAILABLE` 后，Agent 先说明版本与发布链接。用户确认后，Agent 用 `--upgrade VERSION --confirm-quote "原话" --json` 拉取官方新旧版本，在临时目录核对并合并受管文件。遇到本地校验器补丁、文档冲突或旧布局时保留原件并报告。写入操作沿用 POSIX 工作树锁，文档合并需要 Git。只更新当前项目，保留回滚快照。复核看 `applied` 与各检查的退出码，已有卡片问题单独处理。v1.4.0 起没有内置升级命令的旧项目，由技能包自带的同一命令升级；更早的版本或旧布局由技能执行保留式升级。
 
 需要清理时，`--clean` 仅处理可确认归属的闲置缓存。只有用户点名备份或运行目录后才可运行 `--clean --target backup --plan --json` 或对应的 `local` 预览。展示清单、文件数、字节数和摘要后，取得本轮明确确认，再以相同目标执行 `--apply PLAN_ID --confirm-quote "原话"`。清单变化须重新确认，删除无法撤回。
 
@@ -257,6 +257,7 @@ skills/ad-flow/
 └── tools/                            # 维护者测试与发版工具（不安装到目标项目）
     ├── check.sh                      # 统一检查入口：单测 + 版本校验 + 包映射 + shell 语法
     ├── run_tests.py                  # 并行运行全部用例，可按名称筛选
+    ├── check_downstream.py           # 发版前用真实项目的临时副本核对复核结论与升级
     ├── check_package.py              # 校验 workflow.yaml 机器块与 24 + 12 映射
     ├── bump_version.py               # 同步全部版本锚点并切分 CHANGELOG
     └── test_*.py                     # 校验器、完整流程、初始化步骤、文档链接、协作、判分器与 3.7 兼容测试
@@ -267,13 +268,14 @@ skills/ad-flow/
 ```bash
 ./tools/check.sh                      # 本地与 CI 统一入口（单测 + 版本一致性 + 包校验 + 语法检查）
 python3 tools/run_tests.py lifecycle  # 只运行名称包含 lifecycle 的用例
+python3 tools/check_downstream.py ../my-app  # 在临时副本上核对已安装 ad-flow 的项目，不写入原项目
 ```
 
 改动规则、模板或 SOP 后，建议再用真实 Agent 跑一遍 [行为评测](evals/README.md)。
 
 发版流程（治理版本号统一由 `tools/bump_version.py` 同步，勿手工逐处修改）：
 
-1. 收口并归档本批次卡片（见 [发版归档 SOP](references/07-release-archive-sop.md)），确保改动已写入 `CHANGELOG.md` 的 `[Unreleased]` 且 `./tools/check.sh` 通过。
+1. 收口并归档本批次卡片（见 [发版归档 SOP](references/07-release-archive-sop.md)），确保改动已写入 `CHANGELOG.md` 的 `[Unreleased]`，`./tools/check.sh` 通过，且 `tools/check_downstream.py` 对至少一个真实下游项目通过。
 2. 运行 `python3 tools/bump_version.py <X.Y.Z>` 同步所有版本锚点并切分 `CHANGELOG.md`。
 3. 检查 `git diff` 后重跑 `./tools/check.sh`，提交 `chore(release): publish vX.Y.Z`。
 4. 在该提交上打 annotated tag `vX.Y.Z`，确认后推送。

@@ -72,7 +72,7 @@ $$\text{执行卡片 (C/T)} \longleftrightarrow \text{索引总账 (index.json)}
 
 ### 归档批次总账 (`docs/archive/<version>/index.json`)
 
-发版归档时为本批次新建，两轨共用一份，归档后只读：
+发版归档时为本批次新建，两轨共用一份。归档后只读，仅可按归档 README「补入已发布的批次」追加漏归档的卡：
 
 ```json
 {

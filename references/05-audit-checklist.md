@@ -22,7 +22,7 @@
 - [ ] 检查已标记为 `closed` 的变更卡中的 `sync.commit`；
 - [ ] 执行 `git merge-base --is-ancestor <commit> HEAD`；合并尚未提交时，`MERGE_HEAD` 一侧的提交同样有效；
 - [ ] **断言**：关联的提交必须真实存在于 Git 历史中，且必须是当前 HEAD 的祖先提交（是否已进入主干需另行核对）（防止伪造假 Commit Hash）。
-- [ ] **重新关联**：squash 或 rebase 合入后以 `--relink` 更新提交号，过程记入 `sync.relinked`。`basis` 为“同一改动”表示工具核对过增删内容一致；为“人工确认”时核对 `user_quote` 与实际合入差异。
+- [ ] **重新关联**：squash 或 rebase 合入后以 `--relink` 更新提交号，过程记入 `sync.relinked`。`basis` 为“同一改动”表示工具核对过本卡增删内容一致；为“所在分支整体合入”表示目标提交带入了 `via` 所示的分支末端，原提交是它的祖先；为“人工确认”时核对 `user_quote` 与实际合入差异。
 - [ ] **浅克隆边界**：浅克隆或历史截断导致提交对象不可见时，报告 `COMMIT_SHALLOW_UNVERIFIED`（`WARN`，Exit 6，存疑不阻断），先 `git fetch --unshallow` 或取回该提交后重验；非浅克隆下对象缺失或无法解析仍按 `COMMIT_NOT_ANCESTOR`（`ERROR`，Exit 4）阻断，不得据此把浅克隆当作伪造结论。
 - [ ] **交付提交对应实测**：新的 T 卡 `completed` 与 C 卡 `closed` 转换要求 `sync.commit` 为提交号（不接受 HEAD、分支、标签）；T 卡提交树须与绑定的实测快照一致，C 卡提交树须与 verified 固定的收口基准一致（仅放行根 `CHANGELOG.md` 与本卡设计正文）。不一致时预检报 `COMMIT_EVIDENCE_GAP`（`ADVISORY`），同步拒绝。只检查本次拟转入终态的卡，历史终态卡不追溯。
 
@@ -30,10 +30,11 @@
 - [ ] 检查 C 卡 `verification` 与 T 卡 `acceptance` 中的 `run_id`、`user_quote` 与 `signoff`；
 - [ ] **断言**：
   - `run_id` 必须为非空安全流水号（如纯数字或 `local-` 前缀），严禁包含内网 URL；
-  - `user_quote` 必须为非空人类会话原话引用，严禁由 AI 代拟。工具不按字数或措辞判断真伪，审查者对照会话核实；多张卡共用一句未写明卡号的确认时提示 `SIGNOFF_SHARED`；
-  - 轻量卡（`lane: light`）不要求确认原话与代签，核对它确实未改设计规则、不是 Hotfix；
+  - `user_quote` 必须为非空人类会话原话引用，严禁由 AI 代拟。工具不按字数或措辞判断真伪，审查者对照会话核实。一次确认可覆盖多张卡，但请求中须列明卡号与缺口；
+  - `result: false` 的项须写明 `gap` 才能随确认收口，并持续提示 `KNOWN_GAP`。审查时核对缺口是否确实无法在本次完成；
+  - 轻量卡（`lane: light`）100 行以内且用户没有要求先看时，不要求确认原话与代签。工具按提交核对是否改动设计正文，并合并计算同分支未签收的轻量卡；不改正文却改变了业务规则、或拆到多个分支的情况须由审查者判断；
   - `cancelled` 卡必须有取消日期、理由与人工确认原话；
-  - 带 `seal` 字段的卡，终态须由 `--sync` 或 `--cancel` 写入，缺失或内容不符报 `SEAL_BROKEN`；没有该字段的旧卡不追溯。封记能发现绕过流程的改动，不能防止蓄意伪造；
+  - 新模板的卡（带 `created`），终态须由 `--sync` 或 `--cancel` 写入 `seal`，缺失或内容不符报 `SEAL_BROKEN`，同时去掉 `created` 与 `seal` 的卡按 Git 历史识别；旧模板的卡不追溯。封记能发现绕过流程的改动，不能防止蓄意伪造；
   - `rejected` 卡不得保留驳回前的确认原话，返工后的确认须为驳回之后的新原话（`SIGNOFF_STALE`）；
   - T 卡 `completed` 缺少确认原话或代签人报 `TASK_SIGNOFF_MISSING`（ADVISORY，旧卡不追溯阻断）。
 
@@ -83,13 +84,13 @@ Reviewer Agent 必须站在“尝试证伪（Falsify）”的立场审视改动�
   | 规则 | 适用范围 |
   |---|---|
   | 验收同步须有匹配的实测绑定与 `signoff_run_id`；完成与关闭须有匹配的提交证据（`COMMIT_EVIDENCE_GAP`） | 本次拟转入终态的卡 |
-  | 终态封记（`SEAL_BROKEN`，ERROR） | 由带 `seal` 字段的模板建立的卡 |
+  | 终态封记（`SEAL_BROKEN`，ERROR） | 由带 `created` 与 `seal` 字段的模板建立的卡 |
   | 轻量卡范围（`LIGHT_SCOPE`，ERROR） | 带 `lane` 字段的卡 |
   | Hotfix 补票期 | 有 `created` 日期的卡；没有日期时沿用旧规则，未闭环即阻断其他卡 |
 
   后三项自 v1.11.0 起生效，其中两个 ERROR 只核对新字段，升级不会使已有卡片新增阻断。
-- 分层总账：归档批次总账 `docs/archive/<version>/index.json`（`adflow-archive-batch-v1`）的条目与现行总账适用同一组路由硬检查，参与撞号与依赖判定。现行总账仍登记归档卡时只报聚合的 `LEDGER_ARCHIVED_ENTRIES`（ADVISORY），旧布局不追溯阻断；`--release` 另以 `RELEASE_STRANDED`（ADVISORY）提示批次早于本次发布、仍滞留活跃区的终态卡。
-- `LEDGER_DUPLICATE_KEY`（同一总账或批次总账内卡号重名，JSON 只保留最后一条）与 `ARCHIVE_ID_COLLISION`（未登记的归档卡与其他卡撞号）暂为 `ADVISORY`，计划在后续版本升级为阻断；未登记的归档卡只参与撞号判定，不作为依赖解析来源。合入主干前在合并结果上复核。
+- 分层总账：归档批次总账 `docs/archive/<version>/index.json`（`adflow-archive-batch-v1`）的条目与现行总账适用同一组路由硬检查，参与撞号与依赖判定。现行总账仍登记归档卡时只报聚合的 `LEDGER_ARCHIVED_ENTRIES`（ADVISORY），旧布局不追溯阻断；`--release` 另以 `RELEASE_STRANDED`（ADVISORY）提示批次早于本次发布、仍滞留活跃区的终态卡；该版本已打 Tag 时，也提示归档在本批次、提交却不在 Tag 中的卡。
+- `LEDGER_DUPLICATE_KEY`（同一总账或批次总账内卡号重名，JSON 只保留最后一条）与 `ARCHIVE_ID_COLLISION`（未登记的归档卡与其他卡撞号）自 v1.11.0 起为 ERROR：前者会静默丢失一张卡的登记，后者使依赖无法区分。这是少数会使旧项目新增 Exit 4 的诊断，按提示修正卡号与引用即可恢复，升级本身不受影响。未登记的归档卡只参与撞号判定，不作为依赖解析来源。合入主干前在合并结果上复核。
 - `--next-id change|task`、`--topic <主题>`、`--list-checks` 与 `--scaffold new-card --plan` 为独占只读查询，不能与 `--card`、`--to`、`--record`、`--receipt`、`--release`、`--warn-only` 或 `--mode init` 合用。前两者分别输出覆盖全部批次及本机其他工作树、本地/远端跟踪分支的下一卡号（看不到他人未推送的分支）、主题在现行总账与各批次中的全部卡片（查不到主题时报 `TOPIC_EMPTY`，ADVISORY），并执行完整普通复核、退出码语义不变；`--scaffold` 只输出建卡计划，不写文件，缺失输入时计划标记为不可执行。
 - `--release <version>` 为发版/归档前的只读批次预检：本批次活跃卡未达终态报 `RELEASE_NOT_TERMINAL`（Exit 4），无 `version` 的未收口卡报 `RELEASE_SCOPE_UNKNOWN`（Exit 6）。它不能与 `--card`、`--to`、`--record` 合用，也不证明发布范围完整。
 - `--card <卡号> --receipt` 在状态同步后执行完整普通复核（退出码语义不变），并按固定格式输出节点回执：事实行取自卡片与本次复核，执行者只填写「未覆盖」「需要你」。审查时可对照回执与卡片原文，事实行被改写即视为汇报失真。它不能与 `--to`、`--record`、`--warn-only` 合用。

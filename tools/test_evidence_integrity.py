@@ -377,12 +377,15 @@ class CommitEvidenceTests(CollaborationFixture):
         self.prepare_change()
         card = self.read(self.change_path)
         card.update(status="closed", gate={"exit_code": 0})
-        del card["seal"]  # 旧版建立的卡没有封记字段，不追溯
+        del card["seal"], card["created"]  # 旧版建立的卡没有这两个字段，不追溯
         card["sync"]["commit"] = "HEAD"  # 旧卡的可变引用不追溯
         self.write_json(self.change_path, card)
         idx = self.read("docs/devel/change/index.json")
         idx["cards"]["C001"]["status"] = "closed"
         self.write_json("docs/devel/change/index.json", idx)
+        self.git("checkout", "-q", "--orphan", "old-template")  # 历史中从未有过封记
+        self.git("add", "-A")
+        self.git("commit", "-qm", "project from the old template")
         self.assertNotIn("COMMIT_EVIDENCE_GAP", self.cli()["summary"]["codes"])
 
 

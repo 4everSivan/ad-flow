@@ -163,6 +163,26 @@ class AgentSurfaceTests(unittest.TestCase):
         for name in ("source AGENTS", "AGENTS template", "change SOP", "task SOP", "command reference"):
             self.assertIn("blocked_by", self.text(SURFACES[name]), name)
 
+    def test_rules_read_for_every_fix_stay_small_and_in_one_place(self):
+        """修一个缺陷必读根规则、文档中心与变更卡池说明；上限取 v1.10.1 的 15287 字符。"""
+        daily = ["templates/AGENTS.md.tpl", "templates/docs/README.md.tpl", "templates/docs/change/README.md.tpl"]
+        self.assertLess(sum(len(self.text(REPO / path)) for path in daily), 15287)
+        self.assertLess(len(self.text(REPO / "templates/docs/task/README.md.tpl")), 4055)
+        # 规则正文只在文档中心第 5 节，卡池说明不再复述。
+        center = self.text(REPO / daily[1])
+        for token in ("evidence_run_id", "COMMIT_EVIDENCE_GAP", "sync.relinked", "KNOWN_GAP", "SEAL_BROKEN",
+                      "HOTFIX_PARALLEL", "绑定为 match"):
+            self.assertIn(token, center)
+            for path in (daily[2], "templates/docs/task/README.md.tpl"):
+                self.assertNotIn(token, self.text(REPO / path), path)
+
+    def test_options_and_codes_do_not_grow(self):
+        """上限取 v1.11.0：新增参数或诊断码前，先合并或删除一个；确有必要时连同理由一起上调。"""
+        source = self.text(REPO / "scripts/adflow_verify.py")
+        self.assertLessEqual(len(set(re.findall(r'add_argument\("(--[a-z-]+)"', source))), 48)
+        self.assertLessEqual(len(json.loads(subprocess.check_output(
+            [sys.executable, str(REPO / "scripts/adflow_verify.py"), "--list-checks", "--json"]))["checks"]), 79)
+
     def test_skill_entry_stays_small(self):
         text = self.text(SURFACES["SKILL.md"])
         self.assertLess(len(text), 9000)

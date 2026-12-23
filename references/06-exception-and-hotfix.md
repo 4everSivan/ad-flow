@@ -10,7 +10,7 @@
 
 ```
 人类判定驳回 ──► 卡片 status 改为 "rejected"
-                     └─► rejections[] 追加驳回事实与原因，清空旧 user_quote / signoff
+                     └─► rejections[] 追加驳回事实与原因，清空旧 user_quote / signoff / sync.commit
                           └─► 同卡返工修复 (不占新号，保留历史教训)
                                └─► 重新跑测试并进入第二轮 verification
 ```
@@ -29,7 +29,7 @@
      }
    ]
    ```
-   同时清空 `verification.user_quote` 与 `signoff`：驳回即作废此前的确认，旧原话只留在 Git 历史中。驳回卡仍保留确认原话时，校验器报 `SIGNOFF_STALE`（ADVISORY）；`--record` 会在 `gate.signed_quote` / `gate.signed_rejection_count` 记下所依据的原话与当时的驳回次数，返工后仍沿用该原话时同样报 `SIGNOFF_STALE`，并保留旧记录直至写入新的确认原话。
+   同时清空 `verification.user_quote`、`signoff` 与 `sync.commit`：驳回即作废此前的确认与交付提交，旧值只留在 Git 历史中，返工提交后重新填写。驳回卡仍保留确认原话时，校验器报 `SIGNOFF_STALE`（ADVISORY）；`--record` 会在 `gate.signed_quote` / `gate.signed_rejection_count` 记下所依据的原话与当时的驳回次数，返工后仍沿用该原话时同样报 `SIGNOFF_STALE`，并保留旧记录直至写入新的确认原话。
 3. **修复后重验**：
    - 修复完成后，重新收集 `evidence`，更新 `checks[].result`；卡片与索引保持一致；
    - 用新流水重测并以 `--checkpoint` 绑定；以节点回执再次呈报，取得新的确认原话写入 `user_quote` / `signoff`，并把本轮流水号写入 `signoff_run_id`；
@@ -62,7 +62,7 @@
    - 创建分支时显式以卡号命名（如 `fix/C027-market-cache`）；分支名只标识上下文，不提供全局唯一性；
    - 创建卡片时以 `scripts/adflow-verify --next-id change|task` 取号；它覆盖现行总账、全部归档批次，以及本机其他工作树与本地/远端跟踪分支，但看不到他人尚未推送的分支，仍不是原子预占；
    - 合入主干前先校验合并结果，做法见[变更 SOP 阶段四](02-change-sop.md#阶段四在本卡分支收口再合入)；rebase 流程在 rebase 并重新关联提交后的分支上做同一检查。撞号先修正卡号及所有引用，不得覆盖另一事项的卡片；
-   - 撞号不一定产生 Git 冲突：主干已把某张卡归档进批次总账、另一分支又新建同号活跃卡时，两份文件路径不同、合并可能完全干净，只有校验器报 `ID_DUPLICATE`。反之，冲突处理若保留了同一卡号的两份登记，JSON 只认最后一条，校验器以 `LEDGER_DUPLICATE_KEY` 提示；
+   - 撞号不一定产生 Git 冲突：主干已把某张卡归档进批次总账、另一分支又新建同号活跃卡时，两份文件路径不同、合并可能完全干净，只有校验器报 `ID_DUPLICATE`。反之，冲突处理若保留了同一卡号的两份登记，JSON 只认最后一条，校验器报 `LEDGER_DUPLICATE_KEY`（Exit 4）；
 2. **基线落地队列 (Land Queue)**：
    - 实现可以完全并行，每卡使用独立 git worktree：实测快照覆盖整个工作树，同一工作树里任一卡的改动都会使其他卡的实测过期；
    - 设计方案回写与合入主干串行进行；

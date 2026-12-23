@@ -4,8 +4,8 @@ Read this for an older or unversioned ad-flow project, an explicit synchronizati
 
 ## Two ways to upgrade
 
-- **By command:** a confirmed `--upgrade VERSION --confirm-quote "USER WORDS" --json` in a project that already has the command. It downloads both official releases and uses them as merge inputs for the steps below. It needs a POSIX worktree lock, Git, canonical templates and a known release base, and never touches the host skill.
-- **By the skill:** follow the steps below when the project predates that command, or when the request comes through the skill.
+- **By command, preferred:** a confirmed `--upgrade VERSION --confirm-quote "USER WORDS" --json`. It downloads both official releases and uses them as merge inputs for the steps below. It needs a POSIX worktree lock, Git, canonical templates and a known release base, and never touches the host skill. Projects from v1.10.0 run their own `scripts/adflow-verify`. For v1.4.0 to v1.9.0, or when the installed command refuses because it mistakes the project for the skill package, run the skill's copy: `python3 <skill>/scripts/adflow_verify.py <target> --upgrade ...`.
+- **By hand:** follow the steps below when the command refuses for a reason it cannot resolve, such as an older layout or a version before v1.4.0. A refusal writes nothing and names the file and the conflicting line. Fix that and retry before falling back to these steps.
 
 Report custom verifier patches and unresolved merge conflicts without replacing them. If installation fails, the command reverses unchanged writes and keeps the snapshot and ignore rule; check `rollback_conflicts` before continuing. Judge success by `applied` and each verification result. Existing process violations are separate from installation results.
 

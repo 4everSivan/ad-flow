@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import tarfile
+import tempfile
 from unittest.mock import patch
 
 from test_maintenance import Isolated, Response, metadata
@@ -120,6 +121,28 @@ class Upgrades(Isolated):
         self.cli(*self.args, code=4)
         self.archives.assert_not_called()
         self.assertFalse(list(self.staging.iterdir()))
+
+    def test_section_added_at_the_end_survives_a_changed_last_paragraph(self):
+        base = b"# T\n\nintro\n\n**Hotfix** old\n"
+        new = b"# T\n\nintro 2\n\n**Cancel** new\n\n**Hotfix** new\n"
+        tail = b"\n---\n\n## Ours\n\nkeep  this\n\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            merge = lambda local: u.merge_document(Path(tmp), "docs/x.md", base, local, new)  # noqa: E731
+            self.assertEqual(merge(base + tail), new + tail)
+            self.assertEqual(merge(base.replace(b"# T", b"# Mine") + tail), new.replace(b"# T", b"# Mine") + tail)
+            for local in (base.replace(b"Hotfix** old", b"Hotfix** ours") + tail, base.replace(b"intro", b"ours") + tail):
+                with self.assertRaisesRegex(ValueError, "无法安全合并 docs/x.md，冲突始于：.*ours"):
+                    merge(local)
+
+    def test_other_skill_projects_upgrade_but_the_skill_itself_does_not(self):
+        (self.root / "SKILL.md").write_text("# other skill\n", encoding="utf-8")
+        (self.root / "workflow.yaml").write_text("skill: other\n", encoding="utf-8")
+        self.assertTrue(self.cli(*self.args)["upgrade"]["applied"])
+        self.assertEqual((self.root / "workflow.yaml").read_text(encoding="utf-8"), "skill: other\n")
+        (self.root / "workflow.yaml").write_bytes((SOURCE / "workflow.yaml").read_bytes())
+        before = self.files()
+        self.assertIn("拒绝原地修改技能包", self.cli(*self.args, code=4)["upgrade"]["error"])
+        self.assertEqual(before, self.files())
 
     def test_patch_conflict_has_no_target_side_effects(self):
         with (self.root / TOOL_FILES[0]).open("a") as stream:

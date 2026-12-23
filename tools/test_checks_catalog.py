@@ -169,7 +169,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(isinstance(value, str) and value.strip(), "%s.%s 不能为空" % (code, field))
                 self.assertEqual(value, value.strip(), "%s.%s 不应带首尾空白" % (code, field))
             self.assertNotIn("TODO", hint.upper(), code)
-        self.assertEqual(severity, {"ERROR": 46, "WARN": 6, "ADVISORY": 27})
+        self.assertEqual(severity, {"ERROR": 48, "WARN": 6, "ADVISORY": 25})
         catalog = av.check_catalog()
         self.assertEqual([item["code"] for item in catalog], sorted(av.CHECKS))
         for item in catalog:
@@ -178,7 +178,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(item["blocks_sync"], item["code"])
         # 只有与收口依据直接相关的提示才拒绝 --sync；名单须是已登记的 ADVISORY。
         self.assertEqual({av.CHECKS[code][0] for code in SYNC_BLOCKERS}, {"ADVISORY"})
-        self.assertFalse(SYNC_BLOCKERS & {"LEGACY_SCHEMA_URL", "UPDATE_AVAILABLE", "SIGNOFF_SHARED",
+        self.assertFalse(SYNC_BLOCKERS & {"LEGACY_SCHEMA_URL", "UPDATE_AVAILABLE", "KNOWN_GAP",
                                           "HOTFIX_PARALLEL", "SOURCE_PATH_DEAD"})
 
     def test_list_checks_is_target_independent(self):

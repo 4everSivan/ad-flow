@@ -105,6 +105,13 @@ class ScaffoldPlanTests(ScaffoldFixture):
         self.assertTrue(any("未在现行设计正文中命中" in item for item in plan["missing"]),
                         plan["missing"])
 
+    def test_unapproved_design_is_named(self):
+        self.write("docs/devel/design/09-draft.md", "# D\n\n> **status**: draft\n\n<!-- @topic: Draft -->\n")
+        plan = self.run_json("--design-topic", "Draft", "--title", "x", "--card-version", "v0.1.0",
+                             "--branch", "fix/x")["scaffold"]
+        self.assertFalse(plan["executable"])
+        self.assertIn("docs/devel/design/09-draft.md 尚未批准，状态改为 baseline 后才能建卡", "".join(plan["missing"]))
+
     def test_readme_example_is_not_a_design_document(self):
         readme = "docs/devel/design/README.md"
         self.write(readme, "<!-- @topic: TopicName -->")

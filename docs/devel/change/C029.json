@@ -1,0 +1,145 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C029",
+  "title": "可靠性设计定稿与真实 Agent 评测",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "Enhancement",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "cd266684df8baea607af8731191496d2b3811a2461b897e318e7ba0acc8b228e",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "其他模型与其他 Agent 未测",
+      "CI 模板须推送后才能在 GitHub 上运行，目前只在全新克隆中逐字执行过其步骤"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "accepted": "d99db1159a9bdaf2220f51386fc9997378b86b9525addca1086278c54268f335"
+  },
+  "target": {
+    "module": "评测与设计",
+    "component": "可靠性",
+    "design_doc": "docs/devel/design/07-流程可靠性.md",
+    "design_topic": "WorkflowReliability"
+  },
+  "why": "设计 07 仍列有未决选项，发版条件中的真实 Agent 评测与存量项目初始化从未执行；诊断码与参数持续增加而没有上限。",
+  "precheck": {
+    "description": "在临时仓库、项目副本或真实 Agent 会话中复现",
+    "command": "python3 -m unittest discover -s tools -p test_evals.py",
+    "expected": "修复前：没有真实 Agent 的运行记录；修复后有记录且通过",
+    "is_completed": false,
+    "evidence": "设计 07 列有四项待定；没有真实 Agent 的运行记录"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "后续选项",
+      "before": "四项待定",
+      "after": "逐项写明采用或不采用及重议条件",
+      "impact": "设计 07"
+    },
+    {
+      "scope": "评测",
+      "before": "只自检判分器",
+      "after": "以真实 Agent 每个场景至少运行 3 次并记录结果，支持并行",
+      "impact": "evals/"
+    },
+    {
+      "scope": "规模",
+      "before": "诊断码与参数无上限",
+      "after": "以回归固定上限，新增须先合并或删除",
+      "impact": "tools/test_agent_surface.py"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/07-流程可靠性.md",
+    "topic": "WorkflowReliability",
+    "modified": true,
+    "rule_diff": {
+      "before": "真实 Agent 评测与存量项目初始化列为发版条件但未执行；3.4 列四项待定。",
+      "after": "3.4 写明各项采用与否及重议条件；记录真实 Agent 评测与初始化的结果；诊断码与参数数量由回归固定上限。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "真实 Agent 评测",
+        "true_if": "五个场景各运行至少 3 次，全部通过；失败的先修复规则再重跑全部场景",
+        "false_if": "仍有场景未通过或未运行",
+        "evidence": "五个场景首轮 4/5，修复规则后 15/15，最终文本再次 15/15（Claude Code 2.1.354，sonnet，沙箱内临时项目）",
+        "result": true
+      },
+      {
+        "item": "存量项目初始化",
+        "true_if": "真实 Agent 在带文档站点的公开项目副本上完成初始化，原文件零丢失，复核 Exit 0",
+        "false_if": "丢失或改写原文件，或复核失败",
+        "evidence": "真实 Agent 两次在公开项目 encode/httpcore 的副本上完成初始化：授权前无写入，原文档逐字节保留，复核与 --mode init 均 Exit 0；按项目固定版本构建站点，仍为原有 13 页",
+        "result": true
+      },
+      {
+        "item": "没有未决项",
+        "true_if": "设计 07 没有等待决定的选项，规模上限有回归",
+        "false_if": "仍有未决项",
+        "evidence": "设计 07 的 3.4 逐项写明不采用的原因与重议条件，状态为 baseline；参数不超过 48、诊断码不超过 79，超出时回归失败。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "75b70ec754f498a2c6033f0ecd4cd34cade924872291c1a31b5a3f40d9adddcb"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "d421a62dbe28735aa0913289c9165b7a132101346c061fde690f78c51473766c",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

@@ -1,0 +1,136 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C020",
+  "title": "多卡分支 squash 后可逐卡重新关联",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "fix/C012-workflow-reliability",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
+      "run_id": "local-20261223-082641",
+      "checks": "79688563d93d7c5d260d68584cb5fd2aed151f75cf0aab1c207c21ecc104528b",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
+    },
+    "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
+    "unverified": [
+      "分支已删除且收口后又有提交改动同一文件时，仍须人工确认"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C012-workflow-reliability",
+      "head": "7a473335e88794e9569e579a3a27b72f8947fb79",
+      "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+    },
+    "retired_run_ids": [
+      "local-20261222-233400",
+      "local-20261222-233944"
+    ],
+    "accepted": "1f5c1d39302ae5cd2f0da063f423bb156b7294aea0cefdace6e2340faf4e432b"
+  },
+  "target": {
+    "module": "校验器",
+    "component": "提交证据",
+    "design_doc": "docs/devel/design/06-提交证据校验.md",
+    "design_topic": "CommitEvidence"
+  },
+  "why": "--relink 只比较单张卡自身的改动。分支上有多张卡，或收口后还有提交时，CHANGELOG 与后续改动使比较必然不一致。用本分支模拟 squash，五张卡全部被拒绝。",
+  "precheck": {
+    "description": "在临时仓库或项目副本上复现",
+    "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
+    "expected": "修复前：多卡分支 squash 后全部拒绝关联；修复后通过",
+    "is_completed": false,
+    "evidence": "在本仓库副本上复现：squash 本分支后 C012–C016 全部被拒绝关联"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "重新关联",
+      "before": "只认单卡改动一致",
+      "after": "目标提交与包含原提交的分支末端整体一致时同样成立，等同普通合并；单卡比较不计根 CHANGELOG 与本卡设计正文",
+      "impact": "--relink"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/06-提交证据校验.md",
+    "topic": "CommitEvidence",
+    "modified": true,
+    "rule_diff": {
+      "before": "单张卡自身的改动与目标提交逐字一致才可自动关联。",
+      "after": "目标提交与包含原提交的分支末端整体一致时同样可关联；单卡比较不计根 CHANGELOG 与本卡设计正文。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-082641",
+    "user_quote": "I'm fine with all the rule change.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-082641",
+    "checks": [
+      {
+        "item": "多卡 squash",
+        "true_if": "同一分支两张卡改动不同文件、同一文件，以及收口后另有提交时，squash 后均可关联",
+        "false_if": "任一情形须人工确认才能关联",
+        "evidence": "两张卡改动不同文件、同一文件、收口后另有提交，以及同一文件且分支已删除，四种 squash 后均可关联并回到 Exit 0",
+        "result": true
+      },
+      {
+        "item": "本分支实测",
+        "true_if": "在本仓库副本上 squash 本分支，全部已收口卡可关联并回到 Exit 0",
+        "false_if": "任一卡被拒",
+        "evidence": "本分支 squash 到前进后的主干，C012–C016 全部关联成功，复核 Exit 0",
+        "result": true
+      },
+      {
+        "item": "不放过不一致",
+        "true_if": "合入时改动过内容、目标提交与分支无关时仍须人工确认",
+        "false_if": "内容不同仍自动关联",
+        "evidence": "合入时改动过内容、目标提交与分支无关时两张卡均须人工确认。故意破坏对应代码后回归失败",
+        "result": true
+      },
+      {
+        "item": "全量回归",
+        "true_if": "全部测试模块通过，版本、包映射、wrapper 与本仓复核均为 Exit 0",
+        "false_if": "任一测试失败或任一检查非 0",
+        "evidence": "./tools/check.sh Exit 0：334 个用例全部运行，失败 0，跳过 0；版本、包映射、wrapper 语法与本仓复核均通过",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "7d79bbed5b3a1ce85e467852be5b9147886696bb32bace2580d7a897c3767b96"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "I'm fine with all the rule change.",
+    "signed_rejection_count": 0,
+    "input_digest": "37a2d3bb3721b70d3d3308fb57fc93fec7da5fe6012bab6950a091cb0b2f4b98",
+    "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
+  },
+  "owner": "claude"
+}

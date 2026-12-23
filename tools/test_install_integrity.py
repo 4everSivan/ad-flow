@@ -45,14 +45,17 @@ def isolating_shim(directory):
     return directory
 
 
-def install(root):
-    """按 workflow.yaml 的安装映射逐字复制校验器文件（保留执行位），渲染治理模板的占位符。"""
-    blocks, problems = check_package.load_blocks((REPO / "workflow.yaml").read_text(encoding="utf-8"))
+def install(root, repo=REPO, like=None):
+    """按 workflow.yaml 的安装映射逐字复制校验器文件（保留执行位），渲染治理模板的占位符。
+
+    v1.10 之前的发布版没有映射清单，用 like 指定的新版映射定位，旧版没有的文件跳过。
+    """
+    blocks, problems = check_package.load_blocks(((like or repo) / "workflow.yaml").read_text(encoding="utf-8"))
     assert not problems, problems
-    entries = check_package.install_entries(blocks)
+    entries = [e for e in check_package.install_entries(blocks) if not like or (repo / e["source"]).is_file()]
     verifier = set(blocks["verifier-files"])
     for entry in entries:
-        dest, source = root / entry["dest"], REPO / entry["source"]
+        dest, source = root / entry["dest"], repo / entry["source"]
         dest.parent.mkdir(parents=True, exist_ok=True)
         if entry["dest"] in verifier:
             shutil.copyfile(str(source), str(dest))

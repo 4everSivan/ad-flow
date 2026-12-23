@@ -8,25 +8,40 @@
 
 ### Added
 
-- [C012](docs/devel/change/C012.json) `--relink COMMIT`：squash 或 rebase 合入后，把已收口的卡重新关联到主干上的提交。工具核对增删内容一致才写入；无法核对时须有用户确认原话。过程记入 `sync.relinked`。
-- [C013](docs/devel/change/C013.json) 终态封记：新模板建立的卡进入终态时由 `--sync` 或 `--cancel` 写入 `seal`，手改终态或收口后改动验收记录报 `SEAL_BROKEN`（ERROR）。没有 `seal` 字段的旧卡不追溯。
+- [C012](docs/devel/change/C012.json)、[C020](docs/devel/change/C020.json) `--relink COMMIT`：squash 或 rebase 合入后，把已收口的卡重新关联到主干上的提交。单张卡的改动一致，或目标提交整体带入了包含原提交的分支时写入，同一分支有多张卡也可逐卡关联；无法核对时须有用户确认原话。过程记入 `sync.relinked`。
+- [C013](docs/devel/change/C013.json)、[C021](docs/devel/change/C021.json) 终态封记：新模板建立的卡进入终态时由 `--sync` 或 `--cancel` 写入 `seal`，手改终态、去掉封记或收口后改动验收记录报 `SEAL_BROKEN`（ERROR）。旧模板的卡不追溯。
 - [C014](docs/devel/change/C014.json) 双轨新增终态 `cancelled`（`--cancel REASON --confirm-quote`），保留卡号、理由与原话，可归档且不阻断发布。
-- [C014](docs/devel/change/C014.json) 轻量 C 卡（`--light`）：不改设计规则、非故障抢修的小改动只需一条记录，实测后直接关闭，不单独签收；越界报 `LIGHT_SCOPE`（ERROR）。
+- [C014](docs/devel/change/C014.json)、[C019](docs/devel/change/C019.json) 轻量 C 卡（`--light`）：不改设计规则、非故障抢修的小改动只需一条记录，实测后直接关闭。关闭时按领取以来的实际提交核对：改动设计正文即拒绝，超过 100 行（不计 CHANGELOG 与锁文件）须有用户确认，越界报 `LIGHT_SCOPE`（ERROR）。
 - [C015](docs/devel/change/C015.json) 可选的 GitHub Actions 模板 `templates/ci/adflow.yml`，经用户同意后安装，不属于 24 个治理文件。
 - [C016](docs/devel/change/C016.json) 完整流程回归、Agent 行为评测场景与判分器（`evals/`），以及并行测试入口 `tools/run_tests.py`。
+- [C017](docs/devel/change/C017.json) 已知缺口：现在无法满足、由用户知情接受的验收项保持 `result: false` 并写明 `gap`，可随确认收口。回执逐项列出，收口后持续提示 `KNOWN_GAP`（ADVISORY）。
+- [C018](docs/devel/change/C018.json) 维护者工具 `tools/check_downstream.py`：在真实项目的临时副本上比较新旧复核并模拟升级，原项目不写入。
+- [C021](docs/devel/change/C021.json) 回执列出收口后又在本卡分支上改动的文件。
+- [C027](docs/devel/change/C027.json) v1.4.0 至 v1.9.0 的项目可从技能包用 `--upgrade` 升级，合并冲突时指出起始行与下一步。
+- [C028](docs/devel/change/C028.json) 版本已打 Tag 时，`--release` 提示归档在该批次、提交却不在 Tag 中的卡。
+- [C029](docs/devel/change/C029.json) 行为评测支持 `--jobs` 并行，诊断码与参数数量设上限。
 
 ### Changed
 
 - [C012](docs/devel/change/C012.json) C 卡改为在本卡分支先关闭、再合入，主干前进不再要求重测重签。
-- [C013](docs/devel/change/C013.json) 不再按字数和措辞判断确认原话，移除 `EVIDENCE_QUOTE_CANNED`；多张卡共用一句未写明卡号的确认时提示 `SIGNOFF_SHARED`。`--list-checks` 新增 `blocks_sync`，只有与收口依据有关的 `ADVISORY` 会拒绝同步。
+- [C013](docs/devel/change/C013.json)、[C017](docs/devel/change/C017.json) 不再按字数和措辞判断确认原话，移除 `EVIDENCE_QUOTE_CANNED`。一次确认可覆盖多张卡，请求时列明卡号与缺口。`--list-checks` 新增 `blocks_sync`，只有与收口依据有关的 `ADVISORY` 会拒绝同步。
 - [C014](docs/devel/change/C014.json) 卡片记录建卡日期 `created`。Hotfix 建卡当日与次日内不再阻断其他卡，逾期或日期缺失时恢复阻断。
 - [C015](docs/devel/change/C015.json) 初始化只复制快照，原文档留在原处；同名文件与文档站点影响在授权前列明。
 - [C016](docs/devel/change/C016.json) 建卡计划新增 `blocked_by`，`executable` 直接给出能否落盘，文档不再复述例外条款。其他卡的问题不再妨碍建卡和领取无关的卡。`SKILL.md` 只保留边界与路由，命令、初始化与升级移入 `references/08`–`10`，`workflow.yaml` 只保留数据。
+- [C024](docs/devel/change/C024.json) 用户要求先看结果时，轻量卡等其确认后再关闭。同一分支上未签收的轻量卡合并计算行数，合计超过 100 行须确认。
+- [C028](docs/devel/change/C028.json) `LEDGER_DUPLICATE_KEY` 与 `ARCHIVE_ID_COLLISION` 由提示改为 ERROR。存在卡号冲突的旧项目升级后会报 Exit 4，按提示修正卡号与引用即可恢复。
+- [C022](docs/devel/change/C022.json) 写入、实测、确认与收口的规则正文集中到 `docs/README.md` 第 5 节，根规则只留红线与入口，卡池说明只留顺序与字段。
 
 ### Fixed
 
 - [C012](docs/devel/change/C012.json) `git merge --no-commit` 后的合入前检查不再把被合入分支上的提交误报为 `COMMIT_NOT_ANCESTOR`。
 - [C013](docs/devel/change/C013.json) 驳回的卡取得新实测与新确认后可直接转为 `verified`，与 SOP 一致。领取被拒时写明具体原因，实测过期时列出变化的文件。
+- [C018](docs/devel/change/C018.json) 升级合并先分离项目在受管文档末尾追加的内容，末段更新不再与之冲突，追加内容原样保留。
+- [C023](docs/devel/change/C023.json) 归档说明补充漏归档终态卡的去处：按 `sync.commit` 是否包含在 Tag 中确定批次，追加到该批次总账，Tag 与已有条目不变。`RELEASE_STRANDED` 的提示指向该步骤。
+- [C025](docs/devel/change/C025.json) 同时删去 `created` 与 `seal` 的卡不再被当作旧卡，按 Git 历史识别。
+- [C026](docs/devel/change/C026.json) 回执注明驳回前的门禁记录；取消的卡显示未收口交付，不再列出计划或模板占位内容。
+- [C027](docs/devel/change/C027.json) 含 `SKILL.md` 与 `workflow.yaml` 的其他技能项目不再被误认为 ad-flow 技能包而拒绝升级。
+- [C029](docs/devel/change/C029.json) 建卡时设计尚未批准，提示写明是哪份设计，不再误报为没有命中。
 
 ## [1.10.1] - 2026-12-16
 
