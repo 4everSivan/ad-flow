@@ -11,7 +11,7 @@
 # 成对界定，块内是 JSON（同时是合法 YAML 值），由维护者检查器 tools/check_package.py
 # 解析并比对：每块恰好出现一次，不接受未知或重复的字段与目的地，24 个治理文件与
 # verifier-files 须和校验器常量一致。
-version: "1.10.1"
+version: "1.11.0"
 workflow_id: "adflow_init"
 target_actor: "AI_AGENT"
 trigger_aliases:
@@ -57,7 +57,7 @@ pipeline:
         - "agents.md"
         - "docs/index.json"
       tag_pattern: "<!-- @ad-flow: initialized(?: v(?P<ver>[0-9.]+))? -->"
-      current_version: "1.10.1"
+      current_version: "1.11.0"
       states:
         VERSION_NEWER: "Stop without downgrade"
         VERSION_CONFLICT: "Report without writes"
@@ -254,7 +254,7 @@ pipeline:
 
 upgrade_pipeline:
   trigger: "state == 'NEEDS_UPGRADE' or an explicit synchronization request"
-  description: "Synchronize governance rules, README specifications, templates and the verifier; targets upgrade to v1.10.1"
+  description: "Synchronize governance rules, README specifications, templates and the verifier; targets upgrade to v1.11.0"
   details: "references/10-upgrade-and-cleanup.md#steps"
   steps:
     - step: "U1_SNAPSHOT_CURRENT_GOVERNANCE"
@@ -309,9 +309,9 @@ upgrade_pipeline:
         ]
         # @adflow:manifest-end upgrade-retire
     - step: "U5_SYNC_DOCS_INDEX_VERSION"
-      canonical_tag: "<!-- @ad-flow: initialized v1.10.1 -->"
+      canonical_tag: "<!-- @ad-flow: initialized v1.11.0 -->"
       target: "docs/index.json"
       field: "adflow_version"
-      value: "1.10.1"
+      value: "1.11.0"
     - step: "U6_UPGRADE_REPORT"
       details: "references/09-initialization.md#step-8-check-repair-and-report"

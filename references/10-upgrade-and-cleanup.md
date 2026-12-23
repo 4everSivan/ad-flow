@@ -22,7 +22,7 @@ Report custom verifier patches and unresolved merge conflicts without replacing 
    - Keep guide content and established guide filenames; point links and indexes at the actual files.
    - Replace deprecated `$schema` URLs (`https://ad-flow.org/schemas/*.v1.json`) in templates, live ledgers and cards with the plain identifiers `adflow-{task,change}-{card,index}-v1`, after snapshotting them and without touching any other card field or `gate` block.
    - Do not translate business cards, custom rules or quotations.
-5. **Publish the version last.** Set the canonical tag and `docs/index.json.adflow_version` to `1.10.1`, preserve other fields, and re-read both. These writes are not atomic across files; if interrupted between them, report the version conflict read-only instead of guessing.
+5. **Publish the version last.** Set the canonical tag and `docs/index.json.adflow_version` to `1.11.0`, preserve other fields, and re-read both. These writes are not atomic across files; if interrupted between them, report the version conflict read-only instead of guessing.
 6. **Check and report.** Run the [Step 8 loop](09-initialization.md#step-8-check-repair-and-report) without `--record`. Report the synchronized scope, preserved assets, results and unresolved project findings separately. Do not call the project fully compliant while checks fail.
 
 ## What an upgrade never does

@@ -1,7 +1,7 @@
 {
   "$schema": "adflow-change-card-v1",
-  "id": "C021",
-  "title": "去掉封记与收口后的改动可被发现",
+  "id": "C019",
+  "title": "轻量卡按实际改动核对范围",
   "version": "v1.11.0",
   "created": "2026-12-22",
   "type": "BugFix",
@@ -12,12 +12,12 @@
     "tested": {
       "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf",
       "run_id": "local-20261223-082641",
-      "checks": "e20e2007c94ab105bebddc7315cb080f1446fd137a6b359e2b6a1e83c57499b8",
+      "checks": "4740db98a0148f2e0568dc1c5e2f1d04739e8d10c92b9002e03c962918120167",
       "head": "7a473335e88794e9569e579a3a27b72f8947fb79"
     },
     "next_action": "负责人核对回执；确认后记录原话，同步 verified，提交并回填 sync.commit，再同步 closed",
     "unverified": [
-      "从未提交过封记的卡无法识别，封记不能防止蓄意伪造"
+      "改动不涉及设计正文却改变业务规则时，仍须审查者判断"
     ],
     "blockers": [],
     "pending_decisions": [],
@@ -30,21 +30,21 @@
       "local-20261222-233400",
       "local-20261222-233944"
     ],
-    "accepted": "d606339efa1211a8dc419ccea4f2d6a95238da5d7cebb61291c779770cd2df01"
+    "accepted": "66e7b2b113c4b13908c9d31c0511b7ee50bb75a2eefb9b0d2b34b5c46227e8db"
   },
   "target": {
     "module": "校验器",
-    "component": "封记与收口后改动",
+    "component": "轻量卡范围",
     "design_doc": "docs/devel/design/03-研发协作与交接.md",
     "design_topic": "AgentWorkflow"
   },
-  "why": "新卡删去 seal 字段后，手改为 closed 复核与发布预检均为 Exit 0。C 卡改为先关闭再合入后，关闭与合入之间新增的改动没有任何节点会告诉用户。",
+  "why": "轻量卡的边界只看卡片自报的 design.modified。实测一张轻量卡新增 800 行并改写设计正文，未经签收即以 Exit 0 关闭，回执也没有提示。",
   "precheck": {
     "description": "在临时仓库或项目副本上复现",
     "command": "python3 -m unittest discover -s tools -p test_lifecycle_paths.py",
-    "expected": "修复前：删去 seal 后手改 closed 为 Exit 0；修复后通过",
+    "expected": "修复前：800 行并改写设计的轻量卡可关闭；修复后通过",
     "is_completed": false,
-    "evidence": "在当前批次代码上复现：删去 seal 并手改 closed 后，复核与发布预检均为 Exit 0"
+    "evidence": "在当前批次代码上复现：新增 800 行并改写设计正文的轻量卡以 Exit 0 关闭"
   },
   "callback": {
     "before": [],
@@ -54,16 +54,10 @@
   },
   "changes": [
     {
-      "scope": "封记",
-      "before": "缺少 seal 一律视为旧卡",
-      "after": "带 created 的卡必须有 seal",
-      "impact": "SEAL_BROKEN"
-    },
-    {
-      "scope": "回执",
-      "before": "只反映收口时的事实",
-      "after": "本卡分支上收口后的实现改动单列一行",
-      "impact": "--receipt"
+      "scope": "轻量卡",
+      "before": "只核对自报字段",
+      "after": "领取时记录起点，关闭时按本卡提交核对：改动设计正文即拒绝，超过 100 行须有人工确认；回执列出实际文件数与行数",
+      "impact": "轻量 C 卡"
     }
   ],
   "design": {
@@ -71,8 +65,8 @@
     "topic": "AgentWorkflow",
     "modified": true,
     "rule_diff": {
-      "before": "缺少 seal 字段的卡视为旧卡，不核对。",
-      "after": "带 created 的卡由新模板建立，缺少 seal 即报 SEAL_BROKEN；收口后本卡分支上的实现改动列入回执。"
+      "before": "轻量卡范围按卡片自报字段判断。",
+      "after": "轻量卡范围按领取以来本卡提交的实际改动核对：改动设计正文拒绝，超过 100 行须有人工确认。"
     }
   },
   "verification": {
@@ -83,17 +77,24 @@
     "signoff_run_id": "local-20261223-082641",
     "checks": [
       {
-        "item": "去掉封记可发现",
-        "true_if": "带 created 的卡删去 seal 后处于终态时 Exit 4；旧模板的卡不受影响",
-        "false_if": "仍为 Exit 0，或旧卡新增阻断",
-        "evidence": "删去 seal 后处于 verified、closed 时复核与 --release 均报 SEAL_BROKEN（Exit 4），同步也拒绝；补回后可正常收口。旧模板的 C 卡与 T 卡不受影响。故意破坏对应代码后回归失败",
+        "item": "改设计被拒",
+        "true_if": "轻量卡的提交改动设计正文时预检 Exit 4 且不能关闭",
+        "false_if": "可以关闭",
+        "evidence": "改动设计正文（含拆成多个提交）时预检 Exit 4，同步拒绝。故意破坏对应代码后回归失败",
         "result": true
       },
       {
-        "item": "收口后改动可见",
-        "true_if": "收口后在本卡分支上改动实现，回执列出文件；无改动或已合入主干时不显示",
-        "false_if": "回执没有提示，或正常情况下出现",
-        "evidence": "收口后改动与新增的文件列入回执；仅改 CHANGELOG、有后续卡在做、已合入主干时不列。故意破坏对应代码后回归失败",
+        "item": "大改动须确认",
+        "true_if": "超过 100 行时无确认被拒，补齐确认后可关闭；锁文件与 CHANGELOG 不计行数",
+        "false_if": "无确认可关闭，或确认后仍无出路",
+        "evidence": "121 行无确认被拒，补齐确认后关闭；500 行锁文件与 200 行 CHANGELOG 不计",
+        "result": true
+      },
+      {
+        "item": "不误伤",
+        "true_if": "小改动不需签收；合入主干、其他卡的提交不使正常轻量卡被拒",
+        "false_if": "正常轻量卡被拒",
+        "evidence": "小改动无需签收即可关闭；合并主干、变基到更新的主干、同分支其他卡的提交均不计入；直接在主干上开发仍会核对",
         "result": true
       },
       {
@@ -110,14 +111,14 @@
     "design_pinned": true,
     "changelog": true,
     "commit": "f9ea50368e4c271921c3720500937e5bf8ec0b39",
-    "tag": ""
+    "tag": "v1.11.0"
   },
   "seal": {
     "contract": 1,
     "status": "closed",
     "at": "2026-12-22",
     "rejections": 0,
-    "digest": "67ed50e9ea4975c644991cb96831af7bd036d19337054b95771c6b6327af8f3c"
+    "digest": "481ac6577fd3c562fc3925f3d305f92d86f48509c8ecf1a493ce26bcdf2b7254"
   },
   "gate": {
     "tool": "adflow-verify",
@@ -128,7 +129,7 @@
     "target_status": "closed",
     "signed_quote": "I'm fine with all the rule change.",
     "signed_rejection_count": 0,
-    "input_digest": "3b98113113c7113dd50c7c53d55c5a01f7912d0d298fb75ba718cbd9583b17fe",
+    "input_digest": "54d761dce29180848d8aa4b4c0d6f1bfc71af421df63a14d935a463932836eb7",
     "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
   }
 }

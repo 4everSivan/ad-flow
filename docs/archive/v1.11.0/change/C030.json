@@ -130,7 +130,7 @@
     "design_pinned": false,
     "changelog": true,
     "commit": "521a4ccf2fca23a363223a2ec21f45722911374c",
-    "tag": ""
+    "tag": "v1.11.0"
   },
   "seal": {
     "contract": 1,

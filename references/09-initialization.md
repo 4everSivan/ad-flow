@@ -67,7 +67,7 @@ If the content cannot be merged without loss, leave the file unchanged, continue
 
 ## Step 4: Install project rules
 
-Render `templates/AGENTS.md.tpl` to `${target_dir}/AGENTS.md` with `<!-- @ad-flow: initialized v1.10.1 -->`.
+Render `templates/AGENTS.md.tpl` to `${target_dir}/AGENTS.md` with `<!-- @ad-flow: initialized v1.11.0 -->`.
 
 - First collect project-specific rules from every distinct existing agent file, with their source, under `## 项目自定义规则 (Project Custom Rules)` (also recognize `## Project Custom Rules`).
 - An untagged original without that section keeps its rules in full. In a previously managed file, keep text outside the identifiable managed sections and drop old initialization markers and managed rules. Keep uncertain text and report conflicts; do not drop rules silently.

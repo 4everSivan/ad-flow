@@ -1,7 +1,7 @@
 {
   "$schema": "adflow-task-index-v1",
   "phase": "v1.10.0 校验器重构与协作证据、版本更新与清理",
-  "updated_at": "2026-12-15",
+  "updated_at": "2026-12-23",
   "milestones": {
     "M1": {
       "title": "轻量查询入口",
@@ -88,6 +88,10 @@
     },
     "VersionUpdateCheck": {
       "design_doc": "docs/devel/design/04-版本更新检查与清理.md",
+      "tasks": []
+    },
+    "WorkflowOptimization": {
+      "design_doc": "docs/devel/design/09-研发全流程优化.md",
       "tasks": []
     }
   },

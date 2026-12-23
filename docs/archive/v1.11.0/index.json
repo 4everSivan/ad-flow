@@ -1,0 +1,201 @@
+{
+  "$schema": "adflow-archive-batch-v1",
+  "release": "v1.11.0",
+  "archived_at": "2026-12-23",
+  "cards": {
+    "C012": {
+      "status": "closed",
+      "title": "合入方式与主干前进不再造成收口死路",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C012.json",
+      "topic": "CommitEvidence"
+    },
+    "C013": {
+      "status": "closed",
+      "title": "验收记录可核对且不误伤真实确认",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C013.json",
+      "topic": "AgentWorkflow"
+    },
+    "C014": {
+      "status": "closed",
+      "title": "补齐取消、轻量与 Hotfix 时效",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C014.json",
+      "topic": "AgentWorkflow"
+    },
+    "C015": {
+      "status": "closed",
+      "title": "初始化保留已跟踪文档并提供可选 CI 门禁",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C015.json",
+      "topic": "AgentWorkflow"
+    },
+    "C016": {
+      "status": "closed",
+      "title": "规则单一来源与流程路径回归、行为评测",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C016.json",
+      "topic": "AgentWorkflow"
+    },
+    "C017": {
+      "status": "closed",
+      "title": "已知缺口可随验收接受，批量确认不再告警",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C017.json",
+      "topic": "AgentWorkflow"
+    },
+    "C018": {
+      "status": "closed",
+      "title": "项目在受管文档末尾追加内容时仍可自动升级",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C018.json",
+      "topic": "VersionUpdateCheck"
+    },
+    "C019": {
+      "status": "closed",
+      "title": "轻量卡按实际改动核对范围",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C019.json",
+      "topic": "AgentWorkflow"
+    },
+    "C020": {
+      "status": "closed",
+      "title": "多卡分支 squash 后可逐卡重新关联",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C020.json",
+      "topic": "CommitEvidence"
+    },
+    "C021": {
+      "status": "closed",
+      "title": "去掉封记与收口后的改动可被发现",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C021.json",
+      "topic": "AgentWorkflow"
+    },
+    "C022": {
+      "status": "closed",
+      "title": "压缩安装后必读规则",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C022.json",
+      "topic": "AgentWorkflow"
+    },
+    "C023": {
+      "status": "closed",
+      "title": "已发布批次可补入滞留卡",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C023.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C024": {
+      "status": "closed",
+      "title": "轻量卡先看后关，同分支合计行数",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C024.json",
+      "topic": "AgentWorkflow"
+    },
+    "C025": {
+      "status": "closed",
+      "title": "从历史发现同时去掉 created 与 seal 的卡",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C025.json",
+      "topic": "AgentWorkflow"
+    },
+    "C026": {
+      "status": "closed",
+      "title": "回执不显示模板占位与驳回前的门禁",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C026.json",
+      "topic": "AgentWorkflow"
+    },
+    "C027": {
+      "status": "closed",
+      "title": "旧版本与技能类项目可用命令升级",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C027.json",
+      "topic": "VersionUpdateCheck"
+    },
+    "C028": {
+      "status": "closed",
+      "title": "卡号冲突阻断，核对归档批次的交付版本",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C028.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C029": {
+      "status": "closed",
+      "title": "可靠性设计定稿与真实 Agent 评测",
+      "version": "v1.11.0",
+      "branch": "fix/C012-workflow-reliability",
+      "file": "docs/archive/v1.11.0/change/C029.json",
+      "topic": "WorkflowReliability"
+    },
+    "C030": {
+      "status": "closed",
+      "title": "优化 C/T 卡片字段：去掉重复与无用字段，补齐实现所需内容",
+      "version": "v1.11.0",
+      "branch": "fix/C030-card-template-fields",
+      "file": "docs/archive/v1.11.0/change/C030.json",
+      "topic": "AgentWorkflow"
+    }
+  },
+  "tasks": {},
+  "topics": {
+    "AgentWorkflow": {
+      "changes": [
+        "C013",
+        "C014",
+        "C015",
+        "C016",
+        "C017",
+        "C019",
+        "C021",
+        "C022",
+        "C024",
+        "C025",
+        "C026",
+        "C030"
+      ]
+    },
+    "CommitEvidence": {
+      "changes": [
+        "C012",
+        "C020"
+      ]
+    },
+    "ArchiveCardQuery": {
+      "changes": [
+        "C023",
+        "C028"
+      ]
+    },
+    "VersionUpdateCheck": {
+      "changes": [
+        "C018",
+        "C027"
+      ]
+    },
+    "WorkflowReliability": {
+      "changes": [
+        "C029"
+      ]
+    }
+  }
+}

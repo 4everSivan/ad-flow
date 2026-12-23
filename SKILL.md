@@ -12,7 +12,7 @@ description: >-
 
 ## 1. Purpose
 
-Initialize or upgrade the ad-flow governance assets in `target_dir` (default: the current project). Current governance version: **1.10.1**.
+Initialize or upgrade the ad-flow governance assets in `target_dir` (default: the current project). Current governance version: **1.11.0**.
 
 - Accept `$ad-flow`, `/ad-flow`, `ad-flow`, `adflow` and explicit initialization or upgrade requests, with an optional project path. This is the only entrypoint; `init`, `new-card` and `archive` are not subcommands.
 - After initialization, daily work uses the project's own `AGENTS.md`, directory READMEs, templates, indexes and `scripts/adflow-verify`. It needs neither this skill nor its source directory.
@@ -42,8 +42,8 @@ Read the initialization tag in `AGENTS.md` or `Agent.md` and `adflow_version` in
 |---|---|
 | No ad-flow tag or version | [Initialize](references/09-initialization.md) |
 | Older or unversioned ad-flow tag | [Upgrade](references/10-upgrade-and-cleanup.md) |
-| Version equals 1.10.1 | Check the installation as below. Explicit `--force` or `--upgrade` requests a preserving synchronization |
-| Version newer than 1.10.1 | Report it; never downgrade, even with `--force` |
+| Version equals 1.11.0 | Check the installation as below. Explicit `--force` or `--upgrade` requests a preserving synchronization |
+| Version newer than 1.11.0 | Report it; never downgrade, even with `--force` |
 
 **Same version.** Matching version fields do not prove a completed initialization. Run the installed verifier in init and process modes without `--record` (use the skill's copy read-only if it is missing) and check that source-backed designs are registered. If complete, exit unchanged and report the findings. If not, reuse the preserved sources and finish only the missing initialization Steps 4–8 within the existing authorization; never repeat the snapshot. Findings on existing cards are not an incomplete installation and do not authorize rewriting them. Older guide names, template paths and an optional `docs/devel/coding-standards.json` are accepted as they are.
 
