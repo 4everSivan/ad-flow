@@ -36,7 +36,7 @@
 
 ## 四、开发与测试
 
-编码前读 [coding.json](docs/standards/coding.json) 的 common 和当前语言规则，项目约定与已有工具配置优先。沿用项目测试布局，无约定时用 tests/ 或语言惯例。改动补独立、可重复的回归，提交前相关测试全绿。文档改动执行相应校验。按[资源规则](docs/assets/README.md)管理文档素材。
+编码前读 [coding.json](docs/standards/coding.json) 的 common 及语言/领域规则，项目约定与已有工具配置优先。沿用项目测试布局，无约定时用 tests/ 或语言惯例。改动补独立、可重复的回归，提交前相关测试全绿。文档改动执行相应校验。按[资源规则](docs/assets/README.md)管理文档素材。
 
 ## 五、分支与发布
 

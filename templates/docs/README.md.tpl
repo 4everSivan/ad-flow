@@ -12,7 +12,7 @@
 
 | 要做的事 | 阅读入口 | 路由或记录 | 交付内容 |
 |---|---|---|---|
-| 编写或审查代码 | [代码编写规范](standards/coding.json) | 通用规则及所选语言规则 | 符合项目约定的本次变动 |
+| 编写或审查代码 | [代码编写规范](standards/coding.json) | 通用规则及语言/领域规则 | 符合项目约定的本次变动 |
 | 理解或修订设计 | [设计中心](devel/design/README.md) | [研发索引](devel/index.json) | 具体设计正文及 `@topic` |
 | 修复缺陷、调整规则或重构 | [变更卡池](devel/change/README.md) | [变更总账](devel/change/index.json) | C 卡、验证证据及必要的设计回写 |
 | 推进新能力或阶段目标 | [任务卡池](devel/task/README.md) | [任务总账](devel/task/index.json) | T 卡、依赖及能力验收 |

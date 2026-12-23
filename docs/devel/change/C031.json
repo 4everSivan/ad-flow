@@ -1,0 +1,118 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C031",
+  "title": "新增前端领域代码编写规范",
+  "version": "v1.12.0",
+  "created": "2026-12-23",
+  "type": "Enhancement",
+  "status": "closed",
+  "branch": "feat/C031-frontend-standards",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "eaed501f1a35cfb77b818c92f945b3a4997748d115ac9b90136f0e66327ae135",
+      "run_id": "local-20261223-135012",
+      "checks": "bb2dbfde90bc97ba44bc8a59bf50068d65370df7f9824a8c0953b677835177a7",
+      "head": "b87aa329207a5f10c55e993c48a27096744393d5"
+    },
+    "next_action": "呈报回执，等待用户验收确认",
+    "blockers": [],
+    "unverified": [
+      "未在真实下游项目执行一次选择 frontend 的完整初始化；当前只验证了包契约、档案内容与安装映射"
+    ],
+    "ruled_out": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "feat/C031-frontend-standards",
+      "head": "b87aa329207a5f10c55e993c48a27096744393d5",
+      "snapshot": "eaed501f1a35cfb77b818c92f945b3a4997748d115ac9b90136f0e66327ae135"
+    },
+    "retired_run_ids": [
+      "local-20261223-132055",
+      "local-20261223-133021",
+      "local-20261223-133715"
+    ],
+    "accepted": "3957badf2be84683419ebe55e2f8e15711ea4562076a6db4cee8d11416cb0dbf"
+  },
+  "target": {
+    "module": "代码编写规范模板",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow",
+    "design_version": {
+      "commit": "f9ea50368e4c271921c3720500937e5bf8ec0b39",
+      "date": "2026-12-22"
+    }
+  },
+  "why": "初始化的代码编写规范只提供 8 种语言档案，没有前端领域规则。用户要求覆盖前端领域并加入指定规范：避免多余的次级标签与描述、递进式圆角与连续曲率圆角（超椭圆）；前端没有指定规则模板时默认按项目现有模式与约定处理，该回退属于初始化行为而非规范规则。",
+  "not_doing": [
+    "不新增用户未指定的其他前端或 UI 规则。",
+    "不把「未指定规则模板时按项目现有约定处理」写进 frontend.json 的 rules，只在初始化说明中约定。",
+    "不修改已有的 8 个语言档案、升级逻辑或其他已发布项目的 coding.json。",
+    "不修改设计文档中的规则。"
+  ],
+  "changes": [
+    {
+      "scope": "代码编写规范模板与初始化契约",
+      "before": "templates/coding-standards/ 只有 8 个语言档案；workflow.yaml 的 available_languages、初始化说明与 README 只列这 8 种语言，没有前端领域条目，初始化说明也没有前端无指定模板时的回退约定。",
+      "after": "新增 templates/coding-standards/frontend.json，rules 包含用户指定的 3 条规范：避免多余的次级标签与描述、递进式圆角（内圆角 = 外圆角 - 间距）、连续曲率圆角（border-radius 配合 corner-shape: superellipse(1.25) 及浏览器支持说明）；references/09-initialization.md Step 1 增加「前端没有指定规则模板时默认按项目现有模式与约定处理」；available_languages、初始化选择说明、文档中心、AGENTS 模板与 README 同步列出 frontend；补充包一致性与回退位置回归测试。",
+      "impact": "新初始化项目可按现状选择 frontend 档案并写入 docs/standards/coding.json；前端项目在初始化分析时若无指定规则模板，按项目现有模式与约定处理；既有项目的 coding.json 在初始化与升级中仍按原规则保留。"
+    }
+  ],
+  "design": {
+    "modified": false
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-135012",
+    "user_quote": "确认验收所有改动",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-135012",
+    "checks": [
+      {
+        "item": "全量测试",
+        "true_if": "tools/check.sh 退出码为 0，全部测试通过且包含本卡新增的 frontend 规范回归测试",
+        "false_if": "任一测试失败、报错、跳过或未运行 frontend 规范回归测试",
+        "evidence": "tools/check.sh Exit 0；ran 341/341 tests in 137.0s with 3 jobs, failures=0, skipped=0；package: consistent；含 test_check_package.PackageBaselineTests.test_frontend_profile_is_available 与 test_frontend_fallback_is_in_initialization。",
+        "result": true
+      },
+      {
+        "item": "frontend 规范档案与初始化契约",
+        "true_if": "templates/coding-standards/frontend.json 存在且 rules 包含「Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.」、递进式圆角公式「inner radius = outer radius - spacing」、连续曲率圆角「corner-shape: superellipse(1.25)」及浏览器支持说明，且不包含项目回退规则；references/09-initialization.md Step 1 写明「For frontend code, when no rule template is specified, default to the project's existing patterns and conventions.」；workflow.yaml available_languages 包含 frontend；check_package.verify 无问题",
+        "false_if": "档案缺失、任一规则内容不一致或缺失、回退规则仍在 frontend 的 rules 中、初始化说明缺少该回退、available_languages 未包含 frontend 或包一致性检查报错",
+        "evidence": "frontend.json 存在，rules 含 3 条规则：避免多余次级标签与描述、递进式圆角公式 inner radius = outer radius - spacing、连续曲率圆角 border-radius: 32px 与 corner-shape: superellipse(1.25) 及 Chrome/Edge 139+ 与 Safari/Firefox 回退说明，不含项目回退规则；references/09-initialization.md Step 1 含「For frontend code, when no rule template is specified, default to the project's existing patterns and conventions.」；workflow.yaml available_languages 含 frontend；python3 tools/check_package.py 输出 package: consistent；test_frontend_profile_is_available 与 test_frontend_fallback_is_in_initialization 通过。",
+        "result": true
+      },
+      {
+        "item": "既有语言档案与安装产物",
+        "true_if": "8 个既有语言档案与改动前一致；安装渲染仍为 36 个文件（24 个治理文件 + 12 个校验器文件）",
+        "false_if": "既有语言档案被修改，或安装文件数量或内容发生变化",
+        "evidence": "git diff --name-only 不含 templates/coding-standards/ 下 8 个既有语言档案；tools/check.sh 中 test_install_graph_is_24_plus_12 与 test_installed_project_passes_init_and_process_checks 通过（36 个安装文件），全量 341/341 通过。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "design_pinned": false,
+    "commit": "12e3f2967e961a1a4ee9af9664edf8f4bfb40498",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "closed",
+    "at": "2026-12-23",
+    "rejections": 0,
+    "digest": "549efedefd34f729ca262b53e191dbf6d863ded5e471f8149f6b92c2dbf4554f"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.11.0",
+    "ran_at": "2026-12-23",
+    "exit_code": 0,
+    "from_status": "verified",
+    "target_status": "closed",
+    "signed_quote": "确认验收所有改动",
+    "signed_rejection_count": 0,
+    "input_digest": "9fe5884ee556917b8c9c3ab01d1bb9d8e48aa5a4cdfd21fabcde35b8d578ea41",
+    "snapshot": "eaed501f1a35cfb77b818c92f945b3a4997748d115ac9b90136f0e66327ae135"
+  }
+}

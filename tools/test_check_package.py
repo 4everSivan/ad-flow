@@ -93,6 +93,31 @@ class PackageBaselineTests(unittest.TestCase):
         self.assertEqual(len([e for e in entries if e["dest"] in verifier]), 12)
         self.assertEqual(len([e for e in entries if e["dest"] not in verifier]), 24)
 
+    def test_frontend_profile_is_available(self):
+        workflow = (REPO / "workflow.yaml").read_text(encoding="utf-8")
+        match = check_package.LANGS_RE.search(workflow)
+        self.assertIsNotNone(match)
+        self.assertIn("frontend", json.loads(match.group(1)))
+        profile = json.loads(
+            (REPO / "templates" / "coding-standards" / "frontend.json").read_text(encoding="utf-8"))
+        self.assertIn(
+            "Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.",
+            profile.get("rules") or [])
+        rules = "\n".join(profile.get("rules") or [])
+        self.assertIn("inner radius = outer radius - spacing", rules)
+        self.assertIn("corner-shape: superellipse(1.25)", rules)
+        self.assertIn("Chrome and Edge 139+", rules)
+        self.assertNotIn("default to the project's existing patterns and conventions", rules)
+        for key in ("sources", "format", "naming", "documentation", "rules"):
+            self.assertTrue(profile.get(key), key)
+
+    def test_frontend_fallback_is_in_initialization(self):
+        init = (REPO / "references" / "09-initialization.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "For frontend code, when no rule template is specified, default to the project's "
+            "existing patterns and conventions.",
+            init)
+
 
 class MappingNegativeTests(unittest.TestCase):
     def problems(self, mutate):
