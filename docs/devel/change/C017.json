@@ -5,7 +5,7 @@
   "version": "v1.11.0",
   "created": "2026-12-22",
   "type": "BugFix",
-  "status": "verified",
+  "status": "closed",
   "branch": "fix/C012-workflow-reliability",
   "is_hotfix": false,
   "handoff": {
@@ -116,27 +116,26 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "f9ea50368e4c271921c3720500937e5bf8ec0b39",
     "tag": ""
   },
   "seal": {
     "contract": 1,
-    "status": "verified",
+    "status": "closed",
     "at": "2026-12-22",
     "rejections": 0,
-    "digest": "9f96bb8493201877006687a57cb2ee46c984ca63f2f77434809c7d2674bbf6e6"
+    "digest": "3d30610174ee9282249bb3ba904a2efbe138bc8fbf622ba6dd73e8da76c3966f"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.10.1",
     "ran_at": "2026-12-22",
     "exit_code": 0,
-    "from_status": "in_progress",
-    "target_status": "verified",
+    "from_status": "verified",
+    "target_status": "closed",
     "signed_quote": "I'm fine with all the rule change.",
     "signed_rejection_count": 0,
-    "input_digest": "1b6746efe8750994934b0711abd44aa6c65cfac6b96305576b11f61e142143d5",
+    "input_digest": "07f6960d305108d37fcb3972c371284be71ef16a5b2401284d302f7285fb554a",
     "snapshot": "8ff1265d9907e7985caa304e701cb914af8c9d2902fee7d1778ddec2e0d613cf"
-  },
-  "owner": "claude"
+  }
 }
