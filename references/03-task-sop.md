@@ -17,7 +17,7 @@
 1. **划分里程碑**：如 `M1-工程骨架`、`M2-领域内核`、`M3-业务接入`。
 2. **只读计划**：运行 `scripts/adflow-verify --scaffold new-card --plan --track task --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> --milestone <里程碑> [--todo <待办文本>] --json`。
 3. **落盘**：`executable` 为 true 时核对后将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；为 false 时处理 `missing` 与 `blocked_by` 后重新计划。不手抄模板、不手写登记。
-4. **补全内容**：`tasks[]` 描述可独立验收的 `capability`（纯函数、数据契约、API 路由等），不写死源码路径；`depends_on` 只列必须等待上游交付的任务；补齐 `precheck`、`callback` 与 `acceptance.checks` 的 `true_if` / `false_if`。
+4. **补全内容**：`tasks[]` 描述可独立验收的 `capability`（纯函数、数据契约、API 路由等），不写死源码路径；`depends_on` 只列必须等待上游交付的任务；`implements` 写规则编号，不抄规则正文，设计没有编号时写小节标题；`not_doing` 写不做什么；共用接口、原型与用户决定写入 `shared`、`prototype`、`decisions`，没有则删去；补齐 `acceptance.checks` 的 `true_if` / `false_if`，每个规则编号至少一项。
 
 ---
 
@@ -29,8 +29,8 @@
 
 ## 阶段四：执行与验收
 
-1. **领取与预检**：以 `--card Txx --claim NAME` 领取，并行开发每卡使用独立 git worktree；执行 `precheck.command`，能力已存在时记录证据并跳过编码，仍须验收。
-2. **回调与实现**：在授权范围内运行 `callback.before`；优先实现数据结构与业务规则内核，避免过早耦合数据库与网络框架；完成后运行 `callback.after`。
+1. **领取与核对**：以 `--card Txx --claim NAME` 领取，并行开发每卡使用独立 git worktree；先核对能力是否已存在，已存在时记录证据并跳过编码，仍须验收。
+2. **实现**：优先实现数据结构与业务规则内核，避免过早耦合数据库与网络框架。旧卡仍有 `precheck` 或 `callback` 时，按卡上内容在授权范围内执行。
 3. **逐项验收**：运行测试，对照 `true_if` / `false_if` 填写 `evidence` 与 `result`，如实更新 `tasks[].done`。记录流水号 `run_id`，随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现。之后有变化须重测并使用新流水号。
 4. **人工确认**：运行 `--receipt` 呈报并请求确认。用户明确同意后，把原话写入 `acceptance.user_quote`，填写 `signoff` 与 `signoff_run_id`。测试输出不能代替确认，也不得编造。
 5. **完成**：先提交已实测的实现，将提交号写入 `sync.commit`（提交树须与实测快照一致），再 `--to completed --record`，Exit 0 且核对验收证据后 `--to completed --sync`，取回执并提交卡片与总账。

@@ -7,52 +7,76 @@
   "milestone": "M2-领域内核",
   "status": "completed",
   "branch": "feat/T03-matching-engine",
-  "depends_on": ["T01"],
+  "depends_on": [
+    "T01"
+  ],
   "handoff": {},
-
   "target": {
     "module": "matching",
     "design_doc": "docs/devel/design/02-后端设计方案.md",
-    "design_topic": "MatchingEngine"
+    "design_topic": "MatchingEngine",
+    "design_version": {
+      "commit": "5b1e7d09c4a2f86d3e90b17a6c25f4d8e1937ab2",
+      "date": "2026-09-10"
+    }
   },
-
+  "implements": [
+    "R4.1",
+    "R4.2",
+    "R4.3"
+  ],
+  "related": [
+    {
+      "id": "T04",
+      "reason": "使用本任务的成交明细更新持仓"
+    }
+  ],
   "goal": "以纯函数实现 A 股规则级撮合（市价、限价、涨跌停、过户费与印花税、五档撮合）。",
-
-  "precheck": {
-    "description": "预检撮合引擎核心用例是否已被提前实现",
-    "command": "python -m pytest tests/test_matching.py -k test_limit_order",
-    "expected": "1 passed in",
-    "is_completed": true,
-    "evidence": "PASSED tests/test_matching.py::test_limit_order in 0.12s"
-  },
-
-  "callback": {
-    "before": [
-      "git checkout feat/T03-matching-engine",
-      "python -m pip install -r requirements-dev.txt"
+  "not_doing": [
+    "持仓与资金变动，归 T04",
+    "委托的持久化与接口，归 T05"
+  ],
+  "shared": {
+    "uses": [
+      {
+        "interface": "tick 快照：标的代码、时间、五档买卖价量",
+        "from": "T01"
+      }
     ],
-    "after": [
-      "black src/matching tests/test_matching.py",
-      "flake8 src/matching",
-      "scripts/adflow-verify --card T03 --to completed --record"
+    "provides": [
+      {
+        "interface": "match(tick, order) -> 成交明细列表，每项含价格、数量与费用",
+        "to": "T04"
+      }
     ]
   },
-
+  "decisions": [
+    {
+      "decision": "部分成交时保留剩余委托，不自动撤单",
+      "date": "2026-09-13"
+    }
+  ],
   "tasks": [
     {
       "id": "T03-1",
       "title": "数据契约与纯度基线",
       "capability": "定义输入输出纯数据结构（tick快照、订单状态、成交明细Fills）与架构纯度约束",
+      "rules": [
+        "R4.1"
+      ],
       "done": true
     },
     {
       "id": "T03-2",
       "title": "费用与价格带纯函数",
       "capability": "实现佣金、印花税、过户费计算函数，以及主板/双创板涨跌停带纯函数",
+      "rules": [
+        "R4.2",
+        "R4.3"
+      ],
       "done": true
     }
   ],
-
   "acceptance": {
     "result": true,
     "run_id": "88201",
@@ -61,30 +85,48 @@
     "signoff_run_id": "88201",
     "checks": [
       {
-        "item": "架构纯度约束",
+        "rule": "R4.1",
+        "item": "检查撮合模块的依赖",
         "true_if": "模块为纯函数，零 I/O，不引入数据库或网络框架依赖",
         "false_if": "检测到任何外部框架、网络或磁盘 I/O 模块引入",
         "evidence": "CI 纯度检查通过，仅使用语言标准库数据结构",
         "result": true
       },
       {
-        "item": "规则覆盖度",
-        "true_if": "设计方案约定的 11 类撮合断言在自动化用例中全量显式存在",
-        "false_if": "遗漏任一规则断言或边界用例",
+        "rule": "R4.2",
+        "item": "卖出 10,000 元股票",
+        "true_if": "印花税 5 元，买入同额时为 0 元",
+        "false_if": "金额不同，或买入也收取印花税",
+        "evidence": "test_stamp_duty 通过：卖出 5.00，买入 0.00",
+        "result": true
+      },
+      {
+        "rule": "R4.3",
+        "item": "主板股票昨收 10.00 元，以 11.01 元限价买入",
+        "true_if": "拒绝，提示超过涨停价 11.00 元",
+        "false_if": "接受委托，或涨停价计算不同",
+        "evidence": "test_limit_band 通过：上限 11.00，委托被拒绝",
+        "result": true
+      },
+      {
+        "item": "全量测试",
+        "true_if": "全部通过，退出码为 0",
+        "false_if": "存在任何测试失败或报错",
         "evidence": "自动化测试覆盖全部 11 类规则，断言 100% 通过",
         "result": true
       }
     ]
   },
   "sync": {
-    "commit": "9f3c2ab"
+    "commit": "9f3c2ab",
+    "tag": "v0.1.0"
   },
   "seal": {
     "contract": 1,
     "status": "completed",
     "at": "2026-09-17",
     "rejections": 0,
-    "digest": "e10abd410c7d71eb21b71abb6b0eb781acf5b0881a3ded8e1db1b6d50de05e23"
+    "digest": "7ec184377144b5be1421978598cedb6c4fa50a75b7a58efe77d9bd1187bf82f3"
   },
   "gate": {
     "tool": "adflow-verify",

@@ -44,7 +44,7 @@ README、设计正文与指南采用小写英文元数据，日期填写真实�
 ### 3.2 路径、主题与索引
 
 - Markdown 导航、图片链接相对于当前文档解析。
-- C/T 卡的 `target.design_doc`、C 卡的 `design.doc` 及 C/T 总账的 `file`、`topics[TopicName].design_doc`、顶层 `standards` 路由 使用项目根目录相对路径；指南索引的 `guides[].file` 按现有模板相对于 `docs/guide/` 解析。
+- C/T 卡的 `target.design_doc` 及 C/T 总账的 `file`、`topics[TopicName].design_doc`、顶层 `standards` 路由 使用项目根目录相对路径；指南索引的 `guides[].file` 按现有模板相对于 `docs/guide/` 解析。
 - 设计挂接必须指向具体设计正文，包含匹配的 `<!-- @topic: TopicName -->`；任何 README 均不能作为设计正文。
 - 卡片以 `module`、`component`、`capability` 描述源码影响范围，源码变动由提交追溯。此约束不禁止设计引用、证据位置和实际执行命令中的必要路径。
 - 总账随建卡、转状态和归档同步。新归档将历史登记移入批次总账，保留现行主题设计入口并兼容原有历史登记。编号按轨递增且跨版本不重置。
@@ -99,7 +99,7 @@ scripts/adflow-verify --release <version> --json
 [{"track":"task","design_topic":"Market","title":"订阅报价","card_version":"v2.0.0","branch":"feat/subscribe","milestone":"M1","fields":{"depends_on":["T05"]}}]
 ```
 
-可选 fields 支持 goal、why、tasks、changes、depends_on、precheck、callback，子任务须 done=false，禁止预填代签或收口记录。明确同批依赖、分支和每项验收目标后再实施。[轻量卡](devel/change/README.md#轻量卡)单卡加 `--light`，批量写 `"light": true`，不填设计主题。
+可选 fields 支持 goal、why、tasks、changes、depends_on，子任务须 done=false，禁止预填代签或收口记录。明确同批依赖、分支和每项验收目标后再实施。[轻量卡](devel/change/README.md#轻量卡)单卡加 `--light`，批量写 `"light": true`，不填设计主题。
 
 ### 查询与审查
 

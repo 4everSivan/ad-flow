@@ -57,6 +57,104 @@ class ScaffoldFixture(unittest.TestCase):
                 for p in self.root.rglob("*") if p.is_file()}
 
 
+class CardFieldTests(ScaffoldFixture):
+    """C030：卡片字段、建卡提示与设计版本。"""
+    CHANGE = ("--design-topic", "Core", "--title", "修复导出", "--card-version", "v0.1.0", "--branch", "fix/export")
+    TASK = CHANGE + ("--track", "task", "--milestone", "M1")
+    LIGHT = ("--light", "--title", "改错字", "--card-version", "v0.1.0", "--branch", "fix/typo")
+    NEW = {"change": {"implements", "related", "not_doing", "symptom", "reproduce", "root_cause", "regression_test"},
+           "task": {"implements", "related", "not_doing", "shared", "prototype", "decisions"}}
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                              cwd=str(self.root), check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit_all(self):
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+
+    def planned(self, args):
+        plan = self.run_json(*args)["scaffold"]
+        self.assertTrue(plan["executable"], plan["missing"])
+        return plan, plan["writes"][0]["content"]
+
+    def assert_prompts_exist(self, plan, card):
+        for name in plan["complete_before_work"]:
+            node = card
+            for key in name.split("."):
+                self.assertIn(key, node, "提示补全的字段不在卡中：%s" % name)
+                node = node[key]
+
+    def test_templates_drop_unused_fields_and_explain_new_ones(self):
+        def texts(value):
+            if isinstance(value, dict):
+                value = list(value.values())
+            return [t for v in value for t in texts(v)] if isinstance(value, list) else [value]
+        for track, added in self.NEW.items():
+            with self.subTest(track=track):
+                tpl = json.loads((REPO / ("templates/docs/standards/%s-template.json.tpl" % track))
+                                 .read_text(encoding="utf-8"))
+                self.assertFalse({"precheck", "callback", "rejections"} & set(tpl))
+                self.assertNotIn("component", tpl["target"])
+                self.assertNotIn("changelog", tpl["sync"])
+                self.assertFalse({"doc", "topic"} & set(tpl.get("design") or {}))
+                self.assertIn("tag", tpl["sync"])
+                self.assertFalse(added - set(tpl))
+                for value in [tpl[k] for k in added] + [tpl["target"]["design_version"]]:
+                    self.assertTrue(texts(value) and all(str(t).strip() for t in texts(value)), value)
+                checks = (tpl.get("verification") or tpl["acceptance"])["checks"]
+                self.assertTrue(any(c.get("rule") for c in checks))
+        self.assertTrue(tpl["tasks"][0]["rules"])
+
+    def test_created_cards_prompt_only_for_their_own_fields(self):
+        self.commit_all()
+        commit, day = self.git("log", "-1", "--format=%H %cd", "--date=short", "--",
+                               "docs/devel/design/01-core.md").split()
+        for args, track in ((self.CHANGE, "change"), (self.TASK, "task")):
+            with self.subTest(track=track):
+                plan, card = self.planned(args)
+                self.assert_prompts_exist(plan, card)
+                self.assertFalse(self.NEW[track] - set(plan["complete_before_work"]))
+                self.assertFalse({"precheck", "callback"} & set(plan["complete_before_work"]))
+                self.assertEqual(card["target"]["design_version"], {"commit": commit, "date": day})
+                self.assertFalse({"doc", "topic"} & set(card.get("design") or {}))
+
+    def test_design_version_stays_empty_until_the_design_is_committed(self):
+        blank = {"commit": "", "date": ""}
+        for state in ("没有 Git", "有未提交的修改"):
+            with self.subTest(state=state):
+                plan, card = self.planned(self.CHANGE)
+                self.assertEqual(card["target"]["design_version"], blank)
+                self.assertIn("target.design_version", plan["complete_before_work"])
+            if state == "没有 Git":
+                self.commit_all()
+                self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->\n新规则\n")
+
+    def test_light_card_keeps_its_short_form(self):
+        plan, card = self.planned(self.LIGHT)
+        self.assertEqual(set(card), {"$schema", "id", "title", "version", "created", "type", "status", "branch", "lane",
+                                     "handoff", "target", "why", "changes", "verification", "sync", "seal", "gate"})
+        self.assertEqual(plan["complete_before_work"], ["why", "changes", "verification.checks"])
+        self.assertEqual(card["target"], {})
+        self.assertEqual(len(card["verification"]["checks"]), 1)
+
+    def test_projects_with_the_old_template_are_unchanged(self):
+        rel = "docs/standards/change-template.json"
+        tpl = json.loads((self.root / rel).read_text(encoding="utf-8"))
+        for key in self.NEW["change"]:
+            tpl.pop(key)
+        tpl["target"].pop("design_version")
+        tpl["design"].update(doc="", topic="")
+        tpl.update(precheck={"command": ""}, callback={"before": [], "after": []})
+        self.write_json(rel, tpl)
+        plan, card = self.planned(self.CHANGE)
+        self.assertEqual(plan["complete_before_work"], ["target.module", "precheck", "callback", "why", "changes",
+                                                        "design", "verification.checks"])
+        self.assertEqual((card["design"]["doc"], card["design"]["topic"]), ("docs/devel/design/01-core.md", "Core"))
+        self.assertNotIn("design_version", card["target"])
+
+
 class ScaffoldPlanTests(ScaffoldFixture):
     def test_complete_change_plan_is_executable_and_read_only(self):
         self.write("docs/devel/design/README.md", "<!-- @topic: Core -->")

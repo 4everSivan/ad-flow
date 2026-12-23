@@ -22,7 +22,7 @@
 
 ### 3. 建卡、交接与节点回执
 
-- 设计与主题必须指向含匹配 `@topic` 的具体已批准基线，严禁 README。写入前读[写入与交接](docs/README.md#5-写入与交接)对应小节。计划 `executable: true` 时核对后保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；否则先处理 `missing` 与 `blocked_by`。批量用 `--batch FILE`。补全业务内容、预检、回调和验收契约后复核。禁止手抄模板、重复建卡或提前删待办。
+- 设计与主题必须指向含匹配 `@topic` 的具体已批准基线，严禁 README。写入前读[写入与交接](docs/README.md#5-写入与交接)对应小节。计划 `executable: true` 时核对后保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；否则先处理 `missing` 与 `blocked_by`。批量用 `--batch FILE`。补全业务内容和验收契约，删去不适用的字段后复核。禁止手抄模板、重复建卡或提前删待办。
 - 单卡单人写入，并行时每卡使用独立 git worktree。`--card ID --claim NAME` 领取，`--unclaim NAME` 交还，已领取卡写入加 `--actor NAME`。测试通过、中断或等待人工时用 `--checkpoint FILE` 记录缺口与已排除的假设，测试后以同值 `evidence_run_id` 绑定实测，实现或验收项变化后用新流水重测。发现中断清单先核对再 `--recover DIGEST`，前提已变时恢复原输入，或加 `--rollback` 撤回后重做。
 - 逐项实测，向人类呈报真实结果、失败和未覆盖项。现在无法满足的项保持 false 并写明 `gap`，由用户决定是否接受。请求验收、驳回、同步后均运行 `--card ID --receipt`，即使失败也原样转交事实行，只补「未覆盖」「需要你」。人类明确确认后才记录所确认各卡的原话、代签人和 `signoff_run_id`。严禁伪造或把计划批准当验收。
 - `--card ID --to STATE --record` 仅回写本卡真实 gate，核对验收与 Exit 0 后将 record 换为 `--sync`，再取回执。`sync.commit` 须为包含实测实现的提交号，C 卡关闭前核对 `closure_matches`。终态只由 `--sync` 或 `--cancel` 写入，手改会报 `SEAL_BROKEN`。普通复核不等于目标预检。Exit 4 阻断，6 待研判，正式收口要求 0。ADVISORY 单列。`--warn-only` 仅供观察。升级只读复核含 `--mode init`，不得记录或改旧卡。

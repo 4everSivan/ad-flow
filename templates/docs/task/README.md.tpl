@@ -37,7 +37,8 @@ T 卡把已批准设计拆成可执行、可验收的能力单元，用 `depends
 | 身份与计划 | `id`、`title`、真实发布批次 `version`、`milestone`、`branch` | 与总账保持一致 |
 | `target` / `goal` | 具体设计正文、匹配主题及交付边界 | 按实际交付校正描述 |
 | `tasks[]` / `depends_on` | 能力单元、初始 `done: false` 及前置任务 | 如实记录各项完成情况 |
-| `precheck` / `callback` | 实际适用的完成性预检与前后回调 | 保存结果，按授权执行回调 |
+| `implements` / `not_doing` | 实现的规则编号，以及不做什么、归哪张卡 | 按实际交付校正 |
+| `shared` / `prototype` / `decisions` / `related` | 共用接口、原型、用户决定、相关卡，没有则删去 | — |
 | `acceptance` | 预定义各项 `true_if` / `false_if`，结果先留 `null` | 真实 `evidence`、`run_id`、结果（接受的缺口写 `gap`）、人工原话、`signoff` 与 `signoff_run_id` |
 | `sync` / `gate` | 保留模板默认值 | 真实 `sync.commit` 及工具记录的门禁结果 |
 
@@ -58,7 +59,7 @@ T 卡把已批准设计拆成可执行、可验收的能力单元，用 `depends
 
 1. **讨论、设计与建卡**：按 [Grill-me](#grill-me) 讨论提案，再确认对应设计，按阶段或里程碑拆解 T 卡并登记，不因仅完成设计就丢失执行事项。
 2. **选择就绪任务**：从 `pending` 卡中筛选所有依赖均已 `completed` 的任务并领取，不跨过未完成依赖。
-3. **预检与实现**：运行授权范围内的 `precheck.command`。已实现时记录证据并跳过重复编码，仍做验收；否则执行适用回调、能力实现与对应测试。
+3. **核对与实现**：先核对能力是否已存在。已实现时记录证据并跳过重复编码，仍做验收；否则完成能力实现与对应测试。旧卡的 `precheck` 照旧执行。
 4. **逐项验收与确认**：核对 `tasks[].done` 与 `acceptance.checks`，保存真实命令、输出和 `run_id`，随即绑定实测。取回执呈报并请求确认，人工明确确认后摘录真实 `acceptance.user_quote`、`signoff` 与 `signoff_run_id`，填写总结果 `result`，不得用测试输出代替确认。
 5. **完成并合入**：提交已实测的实现，回填该提交号到 `sync.commit`，在本卡分支预检并同步 `completed`，再取回执。合入在完成之后按授权进行。
 

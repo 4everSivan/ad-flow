@@ -23,6 +23,23 @@ SCAFFOLD_TOPIC_KEY = {"change": "changes", "task": "tasks"}
 SCAFFOLD_TEMPLATE = {"change": "change_template", "task": "task_template"}
 SCAFFOLD_REQUIRED = (("design_topic", "设计主题"), ("title", "标题"),
                      ("card_version", "发布批次"), ("branch", "执行分支"))
+# 建卡后须填写或删去的字段；只提示卡片中实际存在的，旧模板的 precheck、callback 照旧提示。
+SCAFFOLD_FILL = {
+    "change": ("precheck", "callback", "implements", "related", "why", "not_doing", "symptom", "reproduce",
+               "root_cause", "changes", "design", "regression_test"),
+    "task": ("precheck", "callback", "implements", "related", "tasks", "goal", "not_doing", "shared",
+             "prototype", "decisions")}
+LIGHT_OMITS = {"design", "precheck", "callback", "rejections", "is_hotfix", "implements", "related", "not_doing",
+               "symptom", "reproduce", "root_cause", "regression_test"}
+
+
+def design_version(ctx, doc):
+    """设计文档最近一次提交的提交号与日期；尚未提交或有未提交的修改时留空，不记录与正文不符的版本。"""
+    if ctx.git_out("status", "--porcelain", "--", doc) == "":
+        last = (ctx.git_out("log", "-1", "--format=%H %cd", "--date=short", "--", doc) or "").split()
+        if len(last) == 2:
+            return {"commit": last[0], "date": last[1]}
+    return {"commit": "", "date": ""}
 
 
 def design_status(ctx, doc):
@@ -150,7 +167,7 @@ def scaffold_plan(ctx, args, allocation=None):
     card.update(copy.deepcopy(fields))
     if light:
         # 一条记录：只留原因、改动、一项实测与提交，不含设计回写、回调与签收字段。
-        card = {k: v for k, v in card.items() if k not in ("design", "precheck", "callback", "rejections", "is_hotfix")}
+        card = {k: v for k, v in card.items() if k not in LIGHT_OMITS}
         card["lane"] = "light"
         card.update({"why": "", "changes": [{"before": "", "after": ""}]}, **copy.deepcopy(fields))
         card["target"] = {}
@@ -173,10 +190,12 @@ def scaffold_plan(ctx, args, allocation=None):
         target["design_topic"] = args.design_topic
         if design_doc:
             target["design_doc"] = design_doc
-    if track == "change" and isinstance(card.get("design"), dict):
-        if args.design_topic:
+        if anchor_ok and "design_version" in target:
+            target["design_version"] = design_version(ctx, design_doc)
+    if track == "change" and isinstance(card.get("design"), dict):  # 新模板只在 target 记设计位置
+        if args.design_topic and "topic" in card["design"]:
             card["design"]["topic"] = args.design_topic
-        if design_doc:
+        if design_doc and "doc" in card["design"]:
             card["design"]["doc"] = design_doc
     if track == "task":
         card["milestone"] = args.milestone
@@ -214,6 +233,7 @@ def scaffold_plan(ctx, args, allocation=None):
                   "key": SCAFFOLD_TOPIC_KEY[track], "card": card_id}
     todo, row = todo_match(ctx, args.todo, track, missing) if args.todo is not None else (None, None)
 
+    version = (card.get("target") or {}).get("design_version")
     data = {"action": "new-card", "track": track, "card_id": card_id,
             "next_id_basis": basis, "template": template,
             "design": {"doc": design_doc, "topic": args.design_topic, "anchor_ok": anchor_ok},
@@ -222,9 +242,10 @@ def scaffold_plan(ctx, args, allocation=None):
             "baseline": baseline, "candidates": candidates, "todo_row": row,
             "missing": missing, "executable": not missing,
             "complete_before_work": ["why", "changes", "verification.checks"] if light else
-            ["target.module", "precheck", "callback"] +
-            (["tasks", "goal", "acceptance.checks"] if track == "task"
-             else ["why", "changes", "design", "verification.checks"])}
+            ["target.module"] + (["target.design_version"] if isinstance(version, dict) and not version.get("commit")
+                                 else []) +
+            [k for k in SCAFFOLD_FILL[track] if k in card] +
+            ["acceptance.checks" if track == "task" else "verification.checks"]}
 
     basis_text = ("当前最大 %s 位于 %s" % (basis["max"], "、".join(basis["found_in"]))
                   if basis.get("max") else "未发现既有卡号")

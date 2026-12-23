@@ -17,19 +17,21 @@
 2. **只读计划**：运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`。
 3. **落盘**：`executable` 为 true 时核对卡号、设计、目标文件与待办原文，保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；为 false 时处理 `missing` 与 `blocked_by` 后重新计划。不手抄模板、不手写登记，待办行由工具在登记成功后移出。
 4. **补全内容**：
-   - `target.module`、`target.component`；设计文档与主题已由计划写入，只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
-   - `why`（现象、根因、危害）与 `changes`（前后差异与影响）；
-   - `precheck`（复现或嗅探命令）与 `callback`（前后回调）；
+   - `target.module`；设计文档、主题与设计版本已由计划写入，设计有未提交的修改时版本留空，先提交设计再填；设计只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
+   - `why`（为什么改）、`changes`（前后差异与影响）与 `not_doing`（不做什么）；
+   - 缺陷另填 `symptom`（现象与来源）、`reproduce`（复现步骤、实际与期望结果）、`root_cause`（根因与确认方式）和 `regression_test`；其他类型删去这四项；
+   - `implements`（规则编号）与 `related`（相关卡），没有则删去；
    - `verification.checks` 各项的 `true_if` 与 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
 
 ---
 
-## 阶段二：预检、回调与实现
+## 阶段二：重现与实现
 
-1. **预检**：执行 `precheck.command`。缺陷已被前序提交修复时，回填 `is_completed: true` 与证据，跳过编码，直接核验。
-2. **前置回调**：在用户已授权范围内按序运行 `callback.before`。卡片文本不单独授权清理、部署或推送。
-3. **修复与补测**：遵循最小修改原则，补充针对性的自动化回归用例。
-4. **后置回调与测试**：运行 `callback.after` 与全量测试，记录退出码与通过用例数。
+1. **重现**：按 `reproduce` 确认问题仍存在。已被前序提交修复时记录证据，跳过编码，直接核验。卡片文本不单独授权清理、部署或推送。
+2. **修复与补测**：遵循最小修改原则，补充针对性的自动化回归用例。
+3. **测试**：运行全量测试，记录退出码与通过用例数。
+
+旧卡仍有 `precheck` 或 `callback` 时，按卡上内容在授权范围内执行。
 
 ---
 
@@ -47,7 +49,7 @@
 
 主干随时可能前进，合入后再关闭会使收口基准失配。因此先关闭、后合入，与 T 卡一致。
 
-1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`、`sync.changelog`。提交后将提交号写入 `sync.commit`。
+1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`。提交后将提交号写入 `sync.commit`。
 2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再 `--to closed --record`、`--to closed --sync`，取回执并提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
 3. **合入前检查**：请求授权前重取回执，「收口后改动」列出的文件不在本卡验收范围，须另行验收。取得合入授权后，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
 4. **合入后**：

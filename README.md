@@ -107,7 +107,7 @@ flowchart TD
 
 [C 卡 · 变更修复流]
   明确需求/待办 -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
-    -> 补全 rule_diff / precheck / callback -> 复核校验
+    -> 补全 复现 / 根因 / 不做什么 / 验收条件 -> 复核校验
     -> 施工 + 测试 -> --checkpoint 绑定实测 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
     -> 在本卡分支回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --record -> --sync -> --receipt
     -> 授权合入；squash / rebase 合入后用 --relink 关联主干上的提交

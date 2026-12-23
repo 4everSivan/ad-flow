@@ -1,0 +1,155 @@
+{
+  "$schema": "adflow-change-card-v1",
+  "id": "C030",
+  "title": "优化 C/T 卡片字段：去掉重复与无用字段，补齐实现所需内容",
+  "version": "v1.11.0",
+  "created": "2026-12-22",
+  "type": "Enhancement",
+  "status": "verified",
+  "branch": "fix/C030-card-template-fields",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "753a675697ffe9328b1667dc4ddd41b42321c45df0661335ac4ffc26241be632",
+      "run_id": "local-20261223-111102",
+      "checks": "32758c58c21b8b7989d22c657230873c18244b384f0e475bc1b3954ebc3e1656",
+      "head": "62009b929a67d00a5010de4e6fd553b233f88b8e"
+    },
+    "next_action": "请用户查看回执并确认是否验收；确认后写 CHANGELOG、提交并关闭",
+    "unverified": [
+      "没有 Agent 用新字段实际建卡并完成任务，能否减少猜测尚未证明",
+      "--context 仍只显示目标与验收条件，不显示新字段，接手时须打开卡片文件",
+      "改动未在 GitHub CI 上运行"
+    ],
+    "blockers": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "fix/C030-card-template-fields",
+      "head": "62009b929a67d00a5010de4e6fd553b233f88b8e",
+      "snapshot": "753a675697ffe9328b1667dc4ddd41b42321c45df0661335ac4ffc26241be632"
+    },
+    "accepted": "59e902b2cffb3645ffc1a180e7ed2351c1a299b1b75aecb565298faf2a0f7ff4"
+  },
+  "target": {
+    "module": "卡片模板与建卡命令",
+    "component": "C/T 卡片字段",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow"
+  },
+  "why": "用户要求优化 C 卡与 T 卡的内容，让第一次接触项目的 Agent 只读卡片及其链接就清楚要做什么。只读核对 8 个本地项目的 525 张卡：precheck 有两种相反用法，已完成 C 卡中 42% 填“已完成”；callback 多为通用命令或占位文字；design.doc/topic 与 target 重复（400 张 C 卡中 388 张相同，其余 12 张为空）；target.component 与 sync.changelog 工具从不读取。同时没有一张卡记录所依据的设计版本，C 卡 41%、T 卡 17% 只在正文里提到相关卡，现象、根因、不做什么、共用接口没有固定位置。过程说明：Agent 曾在建卡前直接修改两个模板，违反本仓流程；该改动已全部撤回，由本卡重新实施。不在本卡范围：设计文档；false_if 改为可选；--context 输出规则正文；领取时核实分支；规则编号与归属核对；减少命令数。",
+  "precheck": {
+    "description": "确认两个模板仍含待移除字段，且没有新增字段",
+    "command": "grep -cE '\"(precheck|callback|component|changelog|rejections)\"' templates/docs/standards/change-template.json.tpl templates/docs/standards/task-template.json.tpl; grep -cE '\"(implements|not_doing|design_version|root_cause|shared)\"' templates/docs/standards/change-template.json.tpl templates/docs/standards/task-template.json.tpl",
+    "expected": "修复前：第一条为 5 与 2，第二条为 0 与 0。修复后：第一条为 0 与 0，第二条均大于 0",
+    "is_completed": false,
+    "evidence": "2026-12-23 于 62009b9：第一条 5 与 2，第二条 0 与 0，确认尚未实施"
+  },
+  "callback": {
+    "before": [],
+    "after": [
+      "tools/check.sh"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "C 卡模板",
+      "before": "含 precheck、callback、target.component、design.doc、design.topic、sync.changelog 与空的 rejections",
+      "after": "移除上述字段；新增 target.design_version、implements、related、not_doing、symptom、reproduce、root_cause、regression_test，检查项可写 rule；每个新字段写明填什么、何时删去",
+      "impact": "新建的标准 C 卡；已有卡片不改写"
+    },
+    {
+      "scope": "T 卡模板",
+      "before": "含 precheck、callback，没有规则编号、共用接口、原型与发布标签的位置",
+      "after": "移除 precheck、callback；新增 target.design_version、implements、related、not_doing、shared、prototype、decisions、tasks[].rules、sync.tag，检查项可写 rule",
+      "impact": "新建的 T 卡；已有卡片不改写"
+    },
+    {
+      "scope": "建卡命令",
+      "before": "提示补全 precheck 与 callback，并把 design.doc、design.topic 写回 C 卡；设计版本须手工查找",
+      "after": "只提示补全卡片中实际存在的字段；模板没有 design.doc、design.topic 时不写回；自动填写设计文档最近一次提交的提交号与日期；轻量卡不带缺陷与任务专用字段",
+      "impact": "--scaffold new-card；使用旧模板的项目行为不变"
+    },
+    {
+      "scope": "流程说明与样例",
+      "before": "变更与任务流程、卡池说明要求填写并运行 precheck、callback，样例卡使用旧字段",
+      "after": "改为按复现步骤确认问题、领取时核对能力是否已存在；字段说明与两张样例卡使用新字段",
+      "impact": "references、templates/docs 中的说明与 examples"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/03-研发协作与交接.md",
+    "topic": "AgentWorkflow",
+    "modified": false
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261223-111102",
+    "user_quote": "Accept.",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261223-111102",
+    "checks": [
+      {
+        "item": "自动化测试",
+        "true_if": "tools/check.sh 退出码为 0，且含本卡新增的回归",
+        "false_if": "任一测试或检查失败，或缺少本卡回归",
+        "evidence": "tools/check.sh Exit 0：339/339 项运行，0 失败，1 跳过；版本与安装包一致。新增 5 项卡片字段回归（CardFieldTests）；逐一撤销 7 处改动，对应回归均失败",
+        "result": true
+      },
+      {
+        "item": "模板字段",
+        "true_if": "两个模板不含 changes 中列出的移除字段，含全部新增字段，且每个新增字段有填写说明",
+        "false_if": "残留移除字段、缺少新增字段，或新增字段没有说明",
+        "evidence": "预检命令改后为 0 与 0、4 与 4；test_templates_drop_unused_fields_and_explain_new_ones 核对移除字段、新增字段与填写说明",
+        "result": true
+      },
+      {
+        "item": "用命令建出的三种卡",
+        "true_if": "标准 C 卡、T 卡、轻量 C 卡均可建出；设计版本等于 git log 查到的设计文档最近提交；提示补全的字段都存在于卡中；轻量卡字段与改动前相同",
+        "false_if": "提示补全不存在的字段、设计版本不符，或轻量卡多出字段",
+        "evidence": "在本仓以只读计划生成三种卡，均 executable=true；T 卡记录的设计版本 f9ea503（2026-12-22）与 git log 一致；提示补全的字段均在卡中；轻量卡仍为 17 个字段，只提示 why、changes 与检查项。设计未提交或有修改时版本留空并提示",
+        "result": true
+      },
+      {
+        "item": "说明与样例一致",
+        "true_if": "现行流程说明不再要求填写或运行已移除的字段，样例卡字段与模板一致，修一个缺陷的必读篇幅不超过现有上限",
+        "false_if": "说明仍要求已移除字段，样例缺字段，或必读篇幅超限",
+        "evidence": "流程说明中只余两份规程与两份卡池说明里“旧卡照旧执行”的提示；两张样例卡字段与模板一致且封记有效；必读篇幅 15283 / 15287，任务说明 3705 / 4055",
+        "result": true
+      },
+      {
+        "item": "旧卡与旧项目",
+        "true_if": "本仓已有卡片复核结论不变；使用旧模板建卡的行为不变；真实下游项目副本升级后复核结论不变",
+        "false_if": "旧卡出现新的错误，旧模板建卡结果改变，或下游副本升级后复核变差",
+        "evidence": "本仓全部已有卡复核 Exit 0、无提示；旧模板建卡的提示与设计链接由回归固定。7 个真实项目的临时副本：复核结论与改动前相同；4 个升级后复核 Exit 0、自有内容丢失 0 行；bill-sharer、knowledge-map、test-anything 因各自的本地改动拒绝升级，输出与改动前逐字相同",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": false,
+    "changelog": false,
+    "commit": "",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "verified",
+    "at": "2026-12-22",
+    "rejections": 0,
+    "digest": "7ded05e31b4d91297f18a53efb5bf8fd8bddd8d9b785393ce5f664036b1b9e6c"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.10.1",
+    "ran_at": "2026-12-22",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "Accept.",
+    "signed_rejection_count": 0,
+    "input_digest": "403c3254d5b221a990d6b27a5c8e4d6cd572315aa396556a4f92f1031add25de",
+    "snapshot": "753a675697ffe9328b1667dc4ddd41b42321c45df0661335ac4ffc26241be632"
+  },
+  "owner": "claude"
+}

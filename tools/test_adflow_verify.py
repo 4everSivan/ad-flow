@@ -1575,7 +1575,9 @@ class VerifyTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 card = json.loads((REPO / "examples" / sample).read_text(encoding="utf-8"))
                 tpl = json.loads((REPO / "templates/docs/standards" / template).read_text(encoding="utf-8"))
-                self.assertEqual(set(tpl) - set(card), set())
+                # 样例任务没有界面，按模板说明删去 prototype。
+                self.assertEqual(set(tpl) - set(card), {"prototype"} if "task" in sample else set())
+                self.assertFalse(set(card) - set(tpl), "样例含模板已移除的字段")
                 for key, value in tpl.items():
                     if isinstance(value, dict):
                         self.assertEqual(set(value) - set(card[key]), set(), key)
@@ -1586,8 +1588,8 @@ class VerifyTests(unittest.TestCase):
                 self.assertTrue(card["sync"]["commit"])
                 for check in (card.get("verification") or card["acceptance"])["checks"]:
                     self.assertNotEqual(check["true_if"], check["false_if"])
-                callbacks = " ".join(card["callback"]["before"] + card["callback"]["after"])
-                self.assertNotRegex(callbacks, r"(?i)\b(delete|drop|rm\s+-rf)\b|local/")
+                rules = {c.get("rule") for c in (card.get("verification") or card["acceptance"])["checks"]}
+                self.assertFalse(set(card["implements"]) - rules, "每个规则编号至少一项检查")
         doc = (REPO / "examples/sample-design-doc.md").read_text(encoding="utf-8")
         self.assertRegex(doc, r"\*\*created\*\*: \d{4}-\d{2}-\d{2} ｜ \*\*last-change\*\*: "
                               r"\d{4}-\d{2}-\d{2} ｜ \*\*status\*\*: \w+")

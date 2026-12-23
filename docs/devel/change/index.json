@@ -15,7 +15,8 @@
         "C022",
         "C024",
         "C025",
-        "C026"
+        "C026",
+        "C030"
       ]
     },
     "CommitEvidence": {
@@ -194,6 +195,14 @@
       "branch": "fix/C012-workflow-reliability",
       "file": "docs/devel/change/C029.json",
       "topic": "WorkflowReliability"
+    },
+    "C030": {
+      "status": "verified",
+      "title": "优化 C/T 卡片字段：去掉重复与无用字段，补齐实现所需内容",
+      "version": "v1.11.0",
+      "branch": "fix/C030-card-template-fields",
+      "file": "docs/devel/change/C030.json",
+      "topic": "AgentWorkflow"
     }
   }
 }

@@ -31,6 +31,7 @@
 - [C024](docs/devel/change/C024.json) 用户要求先看结果时，轻量卡等其确认后再关闭。同一分支上未签收的轻量卡合并计算行数，合计超过 100 行须确认。
 - [C028](docs/devel/change/C028.json) `LEDGER_DUPLICATE_KEY` 与 `ARCHIVE_ID_COLLISION` 由提示改为 ERROR。存在卡号冲突的旧项目升级后会报 Exit 4，按提示修正卡号与引用即可恢复。
 - [C022](docs/devel/change/C022.json) 写入、实测、确认与收口的规则正文集中到 `docs/README.md` 第 5 节，根规则只留红线与入口，卡池说明只留顺序与字段。
+- [C030](docs/devel/change/C030.json) C/T 卡片模板移除 `precheck`、`callback`、`target.component`、重复的 `design.doc` 与 `design.topic`、`sync.changelog` 和空的 `rejections`；新增现象、复现、根因、回归测试、不做什么、规则编号、相关卡、共用接口、原型与用户决定。建卡命令自动填写设计版本，只提示补全卡片中实际存在的字段。已有卡片不改写，使用旧模板的项目行为不变。
 
 ### Fixed
 

@@ -9,36 +9,45 @@
   "branch": "fix/C001-tencent-kline-tuple",
   "is_hotfix": false,
   "handoff": {},
-
   "target": {
     "module": "market",
-    "component": "tencent_adapter",
     "design_doc": "docs/devel/design/02-后端设计方案.md",
-    "design_topic": "MarketService"
+    "design_topic": "MarketService",
+    "design_version": {
+      "commit": "5b1e7d09c4a2f86d3e90b17a6c25f4d8e1937ab2",
+      "date": "2026-09-10"
+    }
   },
-
-  "why": "前端日K图空白。TencentAdapter 返回 6 元组而 upsert_klines 需要 7 元组，参数不匹配报错被吞，导致数据表永空。",
-
-  "precheck": {
-    "description": "预检日K入库元组长度是否仍存在缺code缺陷",
-    "command": "python -m pytest tests/test_market_adapter.py -k test_kline_tuple_len",
-    "expected": "FAILED",
-    "is_completed": false,
-    "evidence": "AssertionError: Expected 7 elements, got 6"
+  "implements": [
+    "R2.3"
+  ],
+  "related": [
+    {
+      "id": "T01",
+      "reason": "首次实现日K入库"
+    }
+  ],
+  "why": "日K入库失败且报错被吞，前端日K图一直空白。",
+  "not_doing": [
+    "不改分钟线拉取，它使用独立的入库契约",
+    "不调整前端图表"
+  ],
+  "symptom": {
+    "description": "日K图空白，klines 表 0 行",
+    "source": "用户 2026-09-11 反馈；后端日志：expected 7 elements, got 6"
   },
-
-  "callback": {
-    "before": [
-      "git checkout fix/C001-tencent-kline-tuple",
-      "git status --short"
+  "reproduce": {
+    "steps": [
+      "启动服务，等待日K引导完成",
+      "查询任一标的的日K"
     ],
-    "after": [
-      "python -m pytest tests/test_market_adapter.py",
-      "flake8 src/market",
-      "scripts/adflow-verify --card C001 --to closed --record"
-    ]
+    "actual": "返回空数组，klines 表 0 行",
+    "expected": "返回该标的的历史日K"
   },
-
+  "root_cause": {
+    "cause": "适配器返回 6 元组，缺少标的代码；入库需要 7 元组，异常被捕获后没有上报",
+    "confirmed_by": "单独调用适配器得到 6 个元素；手工补上代码后入库成功"
+  },
   "changes": [
     {
       "scope": "接口契约",
@@ -47,17 +56,14 @@
       "impact": "行情入库与日K查询"
     }
   ],
-
   "design": {
-    "doc": "docs/devel/design/02-后端设计方案.md",
-    "topic": "MarketService",
     "modified": true,
     "rule_diff": {
-      "before": "日K 启动拉取历史数据时，以 6 元组格式处理",
-      "after": "日K 启动拉取历史数据时，以 7 元组格式对齐契约入库（含标的代码 code）"
+      "before": "R2.3 日K 启动拉取历史数据时，以 6 元组格式处理",
+      "after": "R2.3 日K 启动拉取历史数据时，以 7 元组格式对齐契约入库（含标的代码 code）"
     }
   },
-
+  "regression_test": "test_kline_tuple_len：适配器返回 7 个元素，首个为标的代码",
   "verification": {
     "result": true,
     "run_id": "89123",
@@ -66,34 +72,31 @@
     "signoff_run_id": "89123",
     "checks": [
       {
-        "item": "自动化测试",
-        "true_if": "模块所属单测全量通过且退出码为 0，含新增回归用例",
-        "false_if": "存在单测失败、报错或未覆盖回归用例",
+        "item": "全量测试",
+        "true_if": "全部通过，退出码为 0，含 test_kline_tuple_len",
+        "false_if": "存在单测失败、报错或缺少回归用例",
         "evidence": "pytest -> 133 passed in 0.72s",
         "result": true
       },
       {
-        "item": "核心行为实测",
-        "true_if": "标的日K查询接口返回非空日K数组",
+        "rule": "R2.3",
+        "item": "日K引导完成后查询任一标的",
+        "true_if": "返回非空日K数组",
         "false_if": "返回空数组 []、超时或抛出异常",
         "evidence": "请求返回 2026-09-11 至今的多根日K，前端图表正常渲染",
         "result": true
       },
       {
-        "item": "反向影响排查",
-        "true_if": "分钟线拉取与计划引擎注入路径不受影响",
-        "false_if": "相关上下游服务出现数据异常或调用报错",
+        "item": "分钟线拉取与计划引擎注入",
+        "true_if": "行为与改动前一致",
+        "false_if": "出现数据异常或调用报错",
         "evidence": "计划与分钟线用例全绿，未引入破坏性改动",
         "result": true
       }
     ]
   },
-
-  "rejections": [],
-
   "sync": {
     "design_pinned": true,
-    "changelog": true,
     "commit": "14d108e",
     "tag": "v0.1.0"
   },
@@ -102,7 +105,7 @@
     "status": "closed",
     "at": "2026-09-23",
     "rejections": 0,
-    "digest": "07e19dd3eb86c992c97b77d9acccaa5de0ab8c6fe37e3ba91aecddea448e7f04"
+    "digest": "5a9c40000dd977d782b8b16f89a22f471a820258131fa7490b9f1372c02795f7"
   },
   "gate": {
     "tool": "adflow-verify",
