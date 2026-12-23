@@ -51,6 +51,18 @@
           "topic": "WorkflowReliability",
           "status": "baseline",
           "title": "流程可靠性"
+        },
+        {
+          "file": "docs/devel/design/08-评估标准.md",
+          "topic": "EvaluationCriteria",
+          "status": "baseline",
+          "title": "评估标准"
+        },
+        {
+          "file": "docs/devel/design/09-研发全流程优化.md",
+          "topic": "WorkflowOptimization",
+          "status": "draft",
+          "title": "研发全流程优化"
         }
       ]
     },
