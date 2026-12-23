@@ -35,7 +35,7 @@
   },
   "cards": {
     "C031": {
-      "status": "verified",
+      "status": "closed",
       "title": "新增前端领域代码编写规范",
       "version": "v1.12.0",
       "branch": "feat/C031-frontend-standards",
