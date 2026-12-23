@@ -32,7 +32,7 @@
 $ad-flow
 ```
 
-可附带项目路径和代码规范语言（支持 `python`、`go`、`javascript`、`typescript`、`java`、`shell`、`cpp`、`rust`，默认按项目现状建议并写入 `docs/standards/coding.json`），例如：
+可附带项目路径和代码规范（支持 `python`、`go`、`javascript`、`typescript`、`java`、`shell`、`cpp`、`rust` 等语言及前端领域 `frontend`，默认按项目现状建议并写入 `docs/standards/coding.json`），例如：
 
 ```text
 $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置。
@@ -250,7 +250,7 @@ skills/ad-flow/
 ├── README.md & AGENTS.md             # 仓库说明与本仓维护约定（不安装到目标项目）
 ├── .github/workflows/ci.yml          # Linux/macOS (Python 3.9/3.12) & Ubuntu 22.04 (3.7) CI
 ├── scripts/                          # 安装到目标项目的校验器（adflow_verify.py / adflow-verify / adflow/ 包）
-├── templates/                        # 目标项目脚手架模板（含 8 种语言 coding-standards 与可选 CI 模板）
+├── templates/                        # 目标项目脚手架模板（含 8 种语言与前端领域 coding-standards 与可选 CI 模板）
 ├── references/                       # 01–07 流程规约，08 命令、09 初始化、10 升级与清理
 ├── examples/                         # 卡片、总账与设计文档样例
 ├── evals/                            # Agent 行为评测场景与判分器（见 evals/README.md）

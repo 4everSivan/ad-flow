@@ -35,7 +35,7 @@ backup_gitignore:
 coding_standards:
   dest: "docs/standards/coding.json"
   base_template: "templates/docs/standards/coding.json.tpl"
-  available_languages: ["python", "go", "javascript", "typescript", "java", "shell", "cpp", "rust"]
+  available_languages: ["python", "go", "javascript", "typescript", "java", "shell", "cpp", "rust", "frontend"]
   profile_template: "templates/coding-standards/${language}.json"
   rule: "references/09-initialization.md, Steps 1 and 6"
 

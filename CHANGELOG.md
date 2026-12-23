@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [C031](docs/devel/change/C031.json) 代码编写规范新增前端领域档案 `frontend`，包含避免多余的次级标签与描述、递进式圆角（内圆角 = 外圆角 - 间距）、连续曲率圆角（`border-radius` 配合 `corner-shape: superellipse(1.25)` 及浏览器支持说明）；初始化说明增加前端没有指定规则模板时默认按项目现有模式与约定处理；初始化可选择并写入 `coding.json`，既有语言档案与已有项目的规范保持不变。
+
 ## [1.11.0] - 2026-12-23
 
 ### Added
