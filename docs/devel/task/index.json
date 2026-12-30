@@ -1,7 +1,7 @@
 {
   "$schema": "adflow-task-index-v1",
   "phase": "v1.10.0 校验器重构与协作证据、版本更新与清理",
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-30",
   "milestones": {
     "M1": {
       "title": "轻量查询入口",
@@ -63,6 +63,14 @@
         "T13"
       ],
       "title": "版本更新检查、受控升级与清理"
+    },
+    "M9": {
+      "status": "pending",
+      "tasks": [
+        "T14",
+        "T15",
+        "T16"
+      ]
     }
   },
   "topics": {
@@ -92,8 +100,43 @@
     },
     "WorkflowOptimization": {
       "design_doc": "docs/devel/design/09-研发全流程优化.md",
-      "tasks": []
+      "tasks": [
+        "T14",
+        "T15",
+        "T16"
+      ]
     }
   },
-  "tasks": {}
+  "tasks": {
+    "T14": {
+      "status": "in_progress",
+      "title": "需求分级、设计依据与按需建卡",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/devel/task/T14.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    },
+    "T15": {
+      "status": "pending",
+      "title": "任务阅读包、依赖判断与并发调度",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/devel/task/T15.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    },
+    "T16": {
+      "status": "pending",
+      "title": "本地提交证据、集成验证与批次验收",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/devel/task/T16.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    }
+  }
 }
