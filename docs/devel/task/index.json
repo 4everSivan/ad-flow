@@ -109,7 +109,7 @@
   },
   "tasks": {
     "T14": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "需求分级、设计依据与按需建卡",
       "version": "v1.12.0",
       "branch": "feat/M9-workflow",
@@ -119,7 +119,7 @@
       "depends_on": []
     },
     "T15": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "任务阅读包、依赖判断与并发调度",
       "version": "v1.12.0",
       "branch": "feat/M9-workflow",
@@ -129,7 +129,7 @@
       "depends_on": []
     },
     "T16": {
-      "status": "in_progress",
+      "status": "completed",
       "title": "本地提交证据、集成验证与批次验收",
       "version": "v1.12.0",
       "branch": "feat/M9-workflow",

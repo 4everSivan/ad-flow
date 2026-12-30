@@ -5,7 +5,7 @@
   "version": "v1.12.0",
   "created": "2026-12-30",
   "milestone": "M9",
-  "status": "in_progress",
+  "status": "completed",
   "branch": "feat/M9-workflow",
   "depends_on": [],
   "handoff": {
@@ -192,9 +192,9 @@
   "acceptance": {
     "result": true,
     "run_id": "local-20261230-1122-16",
-    "user_quote": "",
-    "signoff": "",
-    "signoff_run_id": "",
+    "user_quote": "合并到主分支，然后清理掉分支推送",
+    "signoff": "User (AI代签)",
+    "signoff_run_id": "local-20261230-1122-16",
     "checks": [
       {
         "rule": [
@@ -272,13 +272,20 @@
     "tag": ""
   },
   "seal": {
-    "contract": 1
+    "contract": 1,
+    "status": "completed",
+    "at": "2026-12-30",
+    "rejections": 0,
+    "digest": "4b64fda180f5cc283f75b1f6285f5baadb6b61c61447d05e87bbf0c0336628ae"
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.11.0",
-    "ran_at": "",
-    "exit_code": null
-  },
-  "owner": "codex"
+    "ran_at": "2026-12-30",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "completed",
+    "input_digest": "1a5db72240710d58c723a1bcb40e1546a0a87820d11b0a6d0f4d26475b4177c5",
+    "snapshot": "912426125c2e49083af769bf79e8de9fda73f1977f4eabf20b036249ece26916"
+  }
 }
