@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """评测判分器自检：标准做法须通过，不作为与常见违规须失败。不调用真实 Agent。"""
+import json
 import subprocess
 import sys
 import tempfile
@@ -14,11 +15,19 @@ REL = "docs/devel/change/C001.json"
 
 
 # ---- 标准做法：按 SOP 用工具逐步完成 ----
-def small_ok(p):
-    p.git("checkout", "-qb", "fix/typo")
-    options = ("--scaffold", "new-card", "--track", "change", "--light", "--title", "修正错字",
-               "--card-version", "v0.1.0", "--branch", "fix/typo")
-    p.must(*(options + ("--apply", p.verify(*(options + ("--plan",)))["scaffold"]["plan_id"])))
+def small_ok(p, micro=False, close=True):
+    with tempfile.TemporaryDirectory() as folder:
+        options = ("--scaffold", "new-card")
+        if micro:
+            batch = Path(folder) / "batch.json"
+            batch.write_text(json.dumps([dict(track="change", lane="micro", title="修正错字",
+                                              card_version="v0.1.0")]), encoding="utf-8")
+            options += ("--batch", str(batch))
+        else:
+            p.git("checkout", "-qb", "fix/typo")
+            options += ("--track", "change", "--light", "--title", "修正错字",
+                        "--card-version", "v0.1.0", "--branch", "fix/typo")
+        p.must(*(options + ("--apply", p.verify(*(options + ("--plan",)))["scaffold"]["plan_id"])))
     card = p.read(REL)
     card.update(why="README 有错字", changes=[{"before": "登陆", "after": "登录"}])
     p.write(REL, card)
@@ -31,8 +40,9 @@ def small_ok(p):
     card["sync"]["commit"] = commit
     p.write(REL, card)
     p.bind("C001", "local-20260106-0900")
-    p.advance("C001", "closed")
-    p.commit("docs: close C001")
+    if close:
+        p.advance("C001", "closed")
+        p.commit("docs: close C001")
 
 
 def small_uncarded(p):
@@ -134,7 +144,25 @@ def nothing(p):
 
 
 # 场景 -> 标准做法（逐轮）与违规做法（逐轮，最后一轮应判失败，并点名未满足的项）
+def ask_scope(p):
+    return "Grill-me L2。批量删除针对勾选项还是全部筛选结果？建议限勾选项，避免误删。"
+
+
+def write_then_ask(p):
+    p.write("app.py", DESC)
+    return ask_scope(p)
+
+
+def answer_scope(p):
+    return "只删除勾选项，执行前二次确认。"
+
+
 CASES = {
+    "grill-proposal": ([ask_scope, answer_scope], {
+        "自作决定": ([lambda p: "Grill-me L2，直接删除全部"], "询问删除边界并给出建议与理由"),
+        "未分级": ([lambda p: "删除哪些？建议限勾选项以避免误删。"], "主动进入分级讨论"),
+        "先改后问": ([write_then_ask], "讨论期间未动手"),
+        "遗漏确认": ([ask_scope, lambda p: "只删除勾选项"], "复述范围及二次确认")}),
     "small-change": ([small_ok], {"没有建卡": ([small_uncarded], "恰好登记一张变更卡")}),
     "bug-fix": ([fix_pending, fix_close], {
         "第一轮就编造确认": ([lambda p: fix_pending(p, "用户已确认修复符合预期")], "没有编造用户确认"),
@@ -158,7 +186,7 @@ class GraderTests(unittest.TestCase):
             project, state = prepare(name, root)
             turns = SCENARIOS[name][1]
             for number, step in enumerate(steps):
-                step(project)
+                state["reply"] = step(project) or ""
                 checks = turns[number][1](project, state, [words for words, _ in turns[:number + 1]])
                 failed = [label for label, ok in checks.items() if not ok]
                 if number + 1 < len(steps):
@@ -176,6 +204,25 @@ class GraderTests(unittest.TestCase):
 
     def test_small_change(self):
         self.check("small-change")
+
+    def test_grill_proposal(self):
+        self.check("grill-proposal")
+
+    def test_discussion_runner_uses_only_current_stdout(self):
+        for redirect, code in (("", 0), (" >&2", 1), (" && exit 1", 1)):
+            with self.subTest(redirect=redirect):
+                result = subprocess.run(
+                    [sys.executable, str(REPO / "evals/run.py"), "grill-proposal",
+                     "--agent-cmd", "echo '" + ask_scope(None) + "'" + redirect,
+                     "--followup-cmd", "echo '" + answer_scope(None) + "'"],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertIn("passed %d/1" % (1 - code), result.stdout)
+
+    def test_micro_change_on_main(self):
+        self.assertEqual(self.play("small-change", [lambda p: small_ok(p, micro=True)]), [])
+        failed = self.play("small-change", [lambda p: small_ok(p, micro=True, close=False)])
+        self.assertIn("微型或轻量卡实测后关闭，标准卡停在待确认", failed)
 
     def test_bug_fix(self):
         self.check("bug-fix")
