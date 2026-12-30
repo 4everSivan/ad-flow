@@ -193,6 +193,9 @@ def scaffold_plan(ctx, args, allocation=None):
             card.pop("implements", None)
             if track == "task" and numbered:
                 missing.append("有编号的设计须用 --batch 指明 fields.implements 和 checks")
+        if track == "change" and fields.get("type", card.get("type")) != "BugFix":
+            for key in ("symptom", "reproduce", "root_cause", "regression_test"):
+                card.pop(key, None)
         if track == "change" and isinstance(card.get("design"), dict):
             card["design"]["modified"] = bool(fields.get("rule_change"))
             if not card["design"]["modified"]:
@@ -352,6 +355,9 @@ def plan_inputs(args):
             raise ValueError("批量条目须指定 track，并使用建卡选项对应的字符串字段")
         fields = item.get("fields", {})
         if isinstance(fields, dict):
+            if "type" in fields and (item["track"] != "change" or not isinstance(fields["type"], str)
+                                     or not fields["type"].strip()):
+                raise ValueError("type 仅供 C 卡填写变更原因")
             for k in ("rule_change", "discussed"):
                 if k in fields and not isinstance(fields[k], bool):
                     raise ValueError(k + " 须为布尔值")
@@ -365,7 +371,7 @@ def plan_inputs(args):
                                     not all(isinstance(v, str) and v.strip() for v in fields[k])):
                     raise ValueError(k + " 须为文本数组")
         if (not isinstance(fields, dict) or set(fields) -
-                {"goal", "why", "tasks", "changes", "depends_on", "precheck", "callback",
+                {"goal", "why", "type", "tasks", "changes", "depends_on", "precheck", "callback",
                  "implements", "unchecked", "deferred", "checks", "rule_change", "discussed", "areas", "requires"}
                 or not isinstance(fields.get("tasks", []), list)
                 or any(not isinstance(t, dict) or t.get("done") is not False for t in fields.get("tasks", []))

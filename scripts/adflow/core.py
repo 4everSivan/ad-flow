@@ -554,7 +554,7 @@ def design_lines(text):
 def design_rules(text):
     rules = {}
     for line in design_lines(text):
-        match = re.match(r"^\s*(?:[-*+] |#+ )?\**(R\d+(?:\.\d+)+)\**(?:[：:、 ]+)(.+)", line)
+        match = re.match(r"^\s*(?:[-*+] |#+ )?\**(R\d+(?:\.\d+)+)\**(?:[：: ]+)(.+)", line)
         if match:
             rules[match[1]] = match[2].strip() if match[1] not in rules else None
     return rules
@@ -565,6 +565,8 @@ def rule_checks(card, rules):
     assigned = card.get("implements") or []
     if not isinstance(assigned, list) or not all(isinstance(k, str) for k in assigned):
         return ["implements 须为编号数组"]
+    if len(assigned) != len(set(assigned)):
+        return ["implements 存在重复编号"]
     checked = set()
     for item in checks_of(card):
         keys = item.get("rule") or []

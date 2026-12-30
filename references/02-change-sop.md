@@ -1,6 +1,6 @@
 # 02 - 变更流标准操作规程 (Change SOP)
 
-适用于缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）。本文给出顺序和每一步的判断依据；字段含义与状态定义见[变更卡池](../templates/docs/change/README.md.tpl)，建卡、绑定实测、同步、取消与重新关联提交的写入规则见[写入与交接](../templates/docs/README.md.tpl#5-写入与交接)。
+适用于缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）。在 `--batch` 中用 `fields.type` 指明变更原因，非 `BugFix` 省略缺陷专用字段。增强须说明规则前后差异，未改规则时写明原因，涉及改规则时同时设 `fields.rule_change`。本文给出顺序和每一步的判断依据；字段含义与状态定义见[变更卡池](../templates/docs/change/README.md.tpl)，建卡、绑定实测、同步、取消与重新关联提交的写入规则见[写入与交接](../templates/docs/README.md.tpl#5-写入与交接)。
 
 ---
 

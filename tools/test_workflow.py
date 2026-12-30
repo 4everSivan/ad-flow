@@ -43,6 +43,30 @@ class PlanningTests(CollaborationFixture):
         self.write_json(self.rel, card)
         self.assertIn("CONTRACT_INCOMPLETE", self.cli(expect=4)["summary"]["codes"])
 
+    def test_rule_references_examples_and_duplicates(self):
+        text = ('<!-- @topic: Core -->\n- **R1.1** 只导出筛选行\n'
+                'R1.1、R1.2 来自讨论。\n~~~md\n- **R1.1** 示例\n~~~\n'
+                '<!-- @grill: {"topic":"Core","level":"L1","approval":"批准",'
+                '"decision":"筛选行","question":"范围？","rules":["R1.1"]} -->')
+        self.write(self.design, text)
+        check = dict(rule="R1.1", item="筛选三行", true_if="导出三行")
+        self.assertTrue(self.batch(implements=["R1.1"], checks=[check])[1]["executable"])
+        self.assertFalse(self.batch(implements=["R1.1", "R1.1"], checks=[check])[1]["executable"])
+        self.write(self.design, text + "\n- **R1.1** 第二个定义")
+        self.assertFalse(self.batch(implements=["R1.1"], checks=[check])[1]["executable"])
+
+    def test_change_reason_controls_defect_fields(self):
+        for reason in ("Refactor", "BugFix"):
+            row = dict(track="change", title="导出", design_topic="Core", branch="fix/job",
+                       card_version="1.0.0", fields={"type": reason})
+            self.write_json("batch.json", [row])
+            plan = self.run_json("--batch", str(self.root / "batch.json"))["scaffold"]
+            self.assertTrue(plan["executable"], plan)
+            content = plan["cards"][0]["writes"][0]["content"]
+            self.assertEqual(content["type"], reason)
+            for key in ("symptom", "root_cause", "reproduce", "regression_test"):
+                self.assertEqual(key in content, reason == "BugFix")
+
     def test_micro_batch_uses_current_branch(self):
         self.git("init", "-q")
         self.git("symbolic-ref", "HEAD", "refs/heads/main")
