@@ -8,7 +8,7 @@ import re
 
 from .core import (
     CANCELLED, CARD_ID_RE, CLOSED, JOURNAL, LEGACY_FILES, STANDARD_FILES, TERMINAL, TOPIC_RE,
-    checks_accepted, contract, digest, handoff_of, is_light, known_gap, ledger_rel, light_gap, own_hotfix_warning, proof_of, runid_ok,
+    checks_accepted, contract, dependencies, design_rules, digest, handoff_of, is_light, known_gap, ledger_rel, light_gap, own_hotfix_warning, proof_of, runid_ok,
 )
 
 def implementation_file(name):
@@ -317,6 +317,118 @@ def evidence_state(card, track, git):
     return "match"
 
 
+def revision_rules(ctx, doc, commit):
+    revision = full_commit(ctx, commit)
+    if not revision or not doc or ledger_rel(ctx, doc) != doc:
+        return None
+    prefix = (ctx.git_out("rev-parse", "--show-prefix") or "").strip()
+    text = ctx.git_out("show", revision + ":" + prefix + doc)
+    return design_rules(text) if text is not None else None
+
+
+def dependency_plan(ctx, card):
+    """将开工与交付分别求值。没有 step 的边约束整张卡。"""
+    steps = [t["id"] for t in card.get("tasks") or [] if isinstance(t.get("id"), str)]
+    blocked, delivery, details = {}, [], []
+    for edge in dependencies(card):
+        dep, kind = edge["id"], edge["kind"]
+        source = ctx.all_ids.get(dep) or {}
+        state, step = source.get("status"), edge.get("step")
+        data = dict(edge, status=state)
+        waiting = None
+        if step and step not in steps:
+            data["invalid_step"] = True
+            waiting = "未知步骤 " + step
+        elif not source or state in (CANCELLED, "rejected") or dep == card.get("id"):
+            waiting = "缺失、取消、驳回或自依赖"
+        elif kind == "completion":
+            if state != ("closed" if dep.startswith("C") and dep not in (card.get("depends_on") or []) else "completed"):
+                waiting = "待正式完成"
+        elif kind == "contract":
+            doc = (source.get("target") or {}).get("design_doc")
+            old = revision_rules(ctx, doc, edge["version"])
+            text = design_rules(ctx.read_text(doc)).get(edge["rule"]) if old else None
+            if not text or old.get(edge["rule"]) != text:
+                waiting = "契约不可用或已变化"
+            else:
+                data["contract"] = text
+        if kind != "completion":
+            commit = full_commit(ctx, (source.get("sync") or {}).get("commit"))
+            data["commit"] = commit
+            tested = handoff_of(source).get("tested") or {}
+            proof = proof_of(source, "task" if dep.startswith("T") else "change")
+            available = bool(commit and ctx.commit_state(commit) == "ancestor" and (
+                state in CLOSED or (proof.get("result") is True and checks_accepted(source)
+                and tested.get("checks") == digest(proof.get("checks"))
+                and tested.get("run_id") == proof.get("run_id")
+                and tested.get("snapshot") and tested["snapshot"] == commit_snapshot(ctx, commit))))
+            if not available:
+                delivery.append(dep + " 缺可用且通过实测的实现")
+                if kind == "implementation" and not waiting:
+                    waiting = "等待已验证的实现提交进入当前基线"
+            if kind in ("contract", "integration"):
+                data["integration_required"] = True
+        if waiting:
+            blocked.setdefault(step or "*", []).append(dep + " " + waiting)
+            delivery.append(dep + " " + waiting)
+        data["wait"] = waiting
+        details.append(data)
+    ready = [] if "*" in blocked else [s for s in steps if s not in blocked]
+    return dict(edges=details, blocked=blocked, ready_steps=ready,
+                start=[] if ready else [r for group in blocked.values() for r in group], delivery=delivery)
+
+
+def commit_tree(ctx, full):
+    out = ctx.git_out("ls-tree", "-r", "-z", full)
+    if out is None:
+        return None
+    tree = {}
+    for entry in out.split("\0"):
+        if entry:
+            meta, name = entry.split("\t", 1)
+            mode, _, obj = meta.split(" ")
+            if implementation_file(name):
+                tree[name] = "%s %s 0" % (mode, obj)
+    return tree
+
+
+def commit_snapshot(ctx, full):
+    tree = commit_tree(ctx, full)
+    return digest(tree) if tree is not None else None
+
+
+def worktrees(ctx):
+    raw = ctx.git_out("worktree", "list", "--porcelain", "-z") or ""
+    paths = {}
+    path = None
+    for item in raw.split("\0"):
+        if item.startswith("worktree "):
+            path = item[9:]
+        elif item.startswith("branch refs/heads/") and path:
+            paths[item[18:]] = path
+    return paths
+
+
+def reading_pack(ctx, card, track, doc, lines):
+    target = card.get("target") or {}
+    current = design_rules("\n".join(lines))
+    version = target.get("design_version")
+    old = revision_rules(ctx, doc, version.get("commit")) if isinstance(version, dict) else None
+    assigned = card.get("implements") or []
+    keys = [k for k in assigned if isinstance(k, str)] if isinstance(assigned, list) else []
+    links = card.get("related")
+    related = [r.get("id") for r in links if isinstance(r, dict)] if isinstance(links, list) else []
+    content = {k: v for k, v in card.items() if k not in ("handoff", "seal", "gate", "sync")}
+    return dict(content=content, rules_text={k: current.get(k) for k in keys},
+                rule_changes=None if old is None else {
+                    k: {"before": old.get(k), "after": current.get(k)}
+                    for k in keys if old.get(k) != current.get(k)},
+                related_titles={k: (ctx.all_ids.get(k) or {}).get("title")
+                                for k in related if isinstance(k, str)},
+                deliveries={e["id"]: (ctx.all_ids.get(e["id"]) or {}).get("sync")
+                            for e in dependencies(card)})
+
+
 def progress(ctx, card, cid, track):
     proof = proof_of(card, track)
     checks = proof.get("checks") or []
@@ -324,7 +436,9 @@ def progress(ctx, card, cid, track):
     status = card["status"]
     handoff = handoff_of(card)
     deps = {dep: ctx.all_ids.get(dep, {}).get("status") for dep in card.get("depends_on") or []}
-    reasons = [dep + " " + str(state) for dep, state in deps.items() if state != "completed"]
+    plan = dependency_plan(ctx, card)
+    reasons = list(plan["start"])
+    deps.update({e["id"]: e["status"] for e in plan["edges"]})
     reasons += [f["code"] for f in ctx.findings if f["card"] == cid and not own_hotfix_warning(f, cid) and (
         f["sev"] != "ADVISORY" or f["code"] in (
             "CARD_VERSION_DRIFT", "TOPIC_ROUTE_MISSING", "DEP_CYCLE", "DESIGN_TOPIC_MISSING",
@@ -332,7 +446,7 @@ def progress(ctx, card, cid, track):
     if any(f["code"] in ("ID_DUPLICATE", "LEDGER_DUPLICATE_KEY", "ARCHIVE_ID_COLLISION")
            for f in ctx.findings):
         reasons.append("需先解决卡号冲突")
-    if any(f["card"] in deps and (f["sev"] != "ADVISORY" or f["code"] in (
+    if any(f["card"] in (card.get("depends_on") or []) and (f["sev"] != "ADVISORY" or f["code"] in (
             "DEP_CYCLE", "TASK_SIGNOFF_MISSING", "TASKS_NOT_ALL_DONE", "CHECKS_NOT_ALL_TRUE",
             "CLOSURE_GAP", "CARD_VERSION_DRIFT")) for f in ctx.findings):
         reasons.append("前置任务存在待复核的问题")
@@ -364,6 +478,9 @@ def progress(ctx, card, cid, track):
         phase, action = "integration", "在本卡分支完成设计回写与变更日志，提交后做关闭预检，再按授权合入"
     elif status == "rejected":
         phase, action = "rework", "按驳回记录返工并重新取证"
+    elif done and passed and plan["delivery"]:
+        phase, action = "blocked", "、".join(plan["delivery"])
+        reasons.extend(plan["delivery"])
     elif done and passed:
         if not runid_ok(proof.get("run_id")):
             phase, action = "evidence", "核对测试流水和覆盖范围"
@@ -387,7 +504,9 @@ def progress(ctx, card, cid, track):
     return {"id": cid, "title": card.get("title"), "status": status,
             "version": card.get("version"), "milestone": card.get("milestone"),
             "phase": phase, "owner": card.get("owner"), "dependencies": deps,
-            "reasons": reasons, "next": action}
+            "reasons": reasons, "next": action, "dependency_plan": plan,
+            "lane": card.get("lane", "standard"), "branch": card.get("branch"),
+            "areas": card.get("areas") or [(card.get("target") or {}).get("module")]}
 
 
 def work_view(ctx, cards, args):
@@ -395,6 +514,19 @@ def work_view(ctx, cards, args):
     if mode in ("board", "ready"):
         rows = [progress(ctx, card, cid, "task" if "/task/" in rel else "change")
                 for rel, card, cid in cards]
+        locations = worktrees(ctx)
+        for row in rows:
+            row["worktree"] = locations.get(row["branch"]) if isinstance(row["branch"], str) else None
+            row["isolation_required"] = (row["lane"] == "major" or (
+                row["lane"] == "standard" and row["id"].startswith("T")))
+            row["coordinate_with"] = [other["id"] for other in rows
+                if other is not row and other["phase"] not in ("terminal", "blocked")
+                and (row["branch"] == other["branch"] or any(
+                    a and a in other["areas"] for a in row["areas"]))]
+            if row["phase"] == "ready":
+                row["handoff_prompt"] = ("领取 %s 前读取 --context 和 --resume。基线 %s，范围 %s；"
+                                          "只做就绪步骤，复核并发写入、实测和交接。"
+                                          % (row["id"], row["branch"], row["areas"]))
         return mode, {"cards": [r for r in rows if mode == "board" or r["phase"] == "ready"],
                       "scope": "活跃卡，执行前须复核授权与全局发现"}
     cid = getattr(args, mode)
@@ -420,10 +552,13 @@ def work_view(ctx, cards, args):
                 remaining=[t.get("title") for t in card.get("tasks") or [] if t.get("done") is not True],
                 handoff={k: v for k, v in handoff_of(card).items() if k != "retired_run_ids"},
                 authority="核实确认范围和操作授权，视图不授予权限")
+    view["worktree"] = worktrees(ctx).get(str(card.get("branch")))
     if mode == "context":
         coding = STANDARD_FILES["coding"]
         view.update(precheck=card.get("precheck"), criteria=contract(card, track),
                     coding=next((p for p in (coding, LEGACY_FILES[coding]) if ctx.exists(p)), None))
+        view.update(reading_pack(ctx, card, track, doc, lines))
+        view["coding_rules"] = ctx.load_json(view["coding"]) if view["coding"] else None
         return mode, view
     verified = track == "change" and card["status"] == "verified"
     git = workspace(ctx, args.base, closure_card=card if verified else None)

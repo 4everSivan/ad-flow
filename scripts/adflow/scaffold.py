@@ -12,7 +12,7 @@ from .audit import audit, collect_cards
 from .catalog import summarize
 from .core import (
     STANDARD_FILES, TOPIC_NAME_RE, TOPIC_RE,
-    design_rules, discussion, discussion_gap, rule_checks,
+    dependency_error, design_rules, discussion, discussion_gap, rule_checks,
     digest, disk_rel, encoded, is_readme, ledger_cards, ledger_rel, norm_version,
 )
 from .ops import blockers, file_hash, require_clean, write_group
@@ -171,6 +171,9 @@ def scaffold_plan(ctx, args, allocation=None):
         tpl = {}
     card = copy.deepcopy(tpl)
     fields = dict(getattr(args, "fields", {}))
+    problem = dependency_error(fields.get("requires", []))
+    if problem:
+        missing.append(problem)
     checks = fields.pop("checks", None)
     discussion_level = "L0"
     modern = card.get("workflow") == 2

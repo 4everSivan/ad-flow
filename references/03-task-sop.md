@@ -23,7 +23,7 @@
 
 ## 阶段三：推导可开工任务
 
-用 `scripts/adflow-verify --ready` 列出候选，或按同一规则核对：状态为 `pending`，且 `depends_on` 中的卡全部 `completed`。归档的前置卡由批次总账 `docs/archive/<version>/index.json`（旧布局为现行总账）只读定位，核对文件、卡号与状态，不重新验收或回写。前置卡已取消时先调整依赖。
+用 `scripts/adflow-verify --ready` 列出候选，或按同一规则核对：旧 `depends_on` 须全 completed，新增 requires 按[调度规则](../templates/docs/devel-README.md.tpl)逐步判断，已满足条件的步骤可以先做。归档的前置卡由批次总账 `docs/archive/<version>/index.json`（旧布局为现行总账）只读定位，核对文件、卡号与状态，不重新验收或回写。前置卡已取消时先调整依赖。
 
 ---
 

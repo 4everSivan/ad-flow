@@ -52,3 +52,58 @@ class PlanningTests(CollaborationFixture):
         self.create(("--batch", str(self.root / "batch.json")))
         card = self.read(self.change_path)
         self.assertEqual((card["branch"], card["why"], card["lane"]), ("main", "间距对齐", "micro"))
+
+
+class ScheduleTests(CollaborationFixture):
+    def pair(self):
+        self.create()
+        self.define_task()
+        self.create()
+        rel = self.rel.replace("T01", "T02")
+        card = self.read(rel)
+        card["target"]["module"] = "Core"
+        card["tasks"] = [dict(id="T02-" + n, title=n, done=False) for n in ("1", "2")]
+        return rel, card
+
+    def test_partial_readiness_and_integration(self):
+        rel, card = self.pair()
+        edge = dict(id="T01", kind="implementation", step="T02-1")
+        card["requires"] = [edge]
+        self.write_json(rel, card)
+        view = self.cli("--ready")["ready"]["cards"][1]
+        self.assertEqual(view["dependency_plan"]["ready_steps"], ["T02-2"])
+        self.assertIn("T01", view["coordinate_with"])
+        del edge["step"]
+        for kind in ("implementation", "completion"):
+            edge["kind"] = kind
+            self.write_json(rel, card)
+            self.assertEqual(self.cli("--context", "T02")["context"]["phase"], "blocked")
+            self.cli("--card", "T02", "--claim", "agent", expect=4)
+        edge["kind"] = "integration"
+        self.write_json(rel, card)
+        self.cli("--card", "T02", "--claim", "agent")
+        self.assertIn("DEP_NOT_COMPLETED", self.cli("--card", "T02", "--to", "completed",
+                                                   expect=4)["summary"]["codes"])
+
+    def test_contract_revision_and_reading_pack(self):
+        rel, card = self.pair()
+        doc = "docs/devel/design/01-core.md"
+        text = (self.root / doc).read_text() + "\n- **R1.1** amount in cents\n"
+        self.write(doc, text)
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-qm", "design")
+        self.git("checkout", "-qb", "delivery")
+        version = self.git("rev-parse", "HEAD")
+        card["requires"] = [dict(id="T01", kind="contract", rule="R1.1", version=version)]
+        self.write_json(rel, card)
+        view = self.cli("--context", "T02")["context"]
+        self.assertEqual(view["phase"], "ready")
+        self.assertEqual(view["dependency_plan"]["edges"][0]["contract"], "amount in cents")
+        self.assertIn("tasks", view["content"])
+        self.cli("--card", "T02", "--claim", "owner")
+        self.assertEqual(self.read(self.idx)["tasks"]["T02"]["branch"], "delivery")
+        self.write(doc, text.replace("cents", "dollars"))
+        view = self.cli("--context", "T02")["context"]
+        self.assertEqual(view["phase"], "blocked")
+        self.assertEqual(view["worktree"], str(self.root.resolve()))

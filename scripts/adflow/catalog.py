@@ -79,13 +79,13 @@ CHECKS = {
         "卡片只声明 module/component/capability，具体文件变动通过 sync.commit 追溯。"),
     "DEP_CYCLE": (
         "ADVISORY", "依赖出现环路",
-        "调整 depends_on 消除环路；本版仅提示，不新增阻断，但环路会让开工顺序无法成立。"),
+        "核对 depends_on 与 requires，解除互等条件；仅在汇合时需要对方的工作使用 integration。"),
     "DEP_DANGLING": (
         "ERROR", "depends_on 引用不存在的卡",
         "修正卡号；若依赖任务尚未建立，先建卡并登记总账，再重跑。"),
     "DEP_NOT_COMPLETED": (
         "ERROR", "前置任务尚未 completed",
-        "先完成并收口前置任务，或把 depends_on 调整为真实依赖；不要把未完成前置当作已完成。"),
+        "按 dependency_plan 核对上游完成、可用实现与契约。不可用模拟结果代替联调。"),
     "DEP_NOT_READY": (
         "ADVISORY", "任务已开工但前置任务未完成",
         "先完成前置任务再推进本卡，或调整依赖与开工顺序并在卡内说明。"),

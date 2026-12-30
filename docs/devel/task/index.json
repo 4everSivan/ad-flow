@@ -119,7 +119,7 @@
       "depends_on": []
     },
     "T15": {
-      "status": "pending",
+      "status": "in_progress",
       "title": "任务阅读包、依赖判断与并发调度",
       "version": "v1.12.0",
       "branch": "feat/M9-workflow",

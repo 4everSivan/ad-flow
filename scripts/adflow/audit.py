@@ -15,7 +15,7 @@ from .core import (
     PLACEHOLDER_FIELDS, PLACEHOLDER_VALUES, SETTLED, SRC_PATH_RE, STANDARD_FILES,
     STATUSES, TAG_COMMENT_RE, TAG_RE, TERMINAL, TOOL_FILES, TOOL_VERSION_RE,
     TOPIC_KEYS, TOPIC_RE, TRACK_TERMINAL, TRANSITIONS,
-    design_rules, digest, discussion, discussion_gap, rule_checks,
+    dependencies, dependency_error, design_rules, digest, discussion, discussion_gap, rule_checks,
     batch_manifests, check_duplicate_keys, checks_accepted, checks_of, digest, disk_rel, hotfix_days, is_light,
     is_readme, known_gap,
     ledger_cards, ledger_rel, legacy_schema_target, mentions, norm_version, runid_ok, seal_issue, seal_of, version_key,
@@ -56,6 +56,12 @@ def check_card_shape(ctx, card, cid, rel, full=True):
     deps = card.get("depends_on")
     require(deps is None or (isinstance(deps, list) and all(isinstance(d, str) for d in deps)),
             "depends_on", "字符串数组或 null")
+    if card.get("workflow") == 2 and "areas" in card:
+        require(isinstance(card["areas"], list) and all(isinstance(a, str) for a in card["areas"]),
+                "areas", "模块名数组")
+    if card.get("workflow") == 2 or "requires" in card:
+        error = dependency_error(card.get("requires", []))
+        require(not error, "requires", error)
     for field in ("rejections", "changes", "tasks"):
         value = card.get(field)
         require(value is None or (isinstance(value, list) and
@@ -119,6 +125,15 @@ def check_structural(ctx, card, cid, rel, track):
             ctx.hard("CONTRACT_INCOMPLETE", cid, rel, "checks[].true_if 缺失: %r" % c.get("item"))
         elif ti == fi:
             ctx.hard("CONTRACT_SYMMETRIC", cid, rel, "true_if 与 false_if 相同: %r" % c.get("item"))
+
+    if card.get("requires"):
+        from .views import dependency_plan
+        plan = dependency_plan(ctx, card)
+        for edge in plan["edges"]:
+            if edge["id"] not in ctx.all_ids or edge["id"] == cid or edge.get("invalid_step"):
+                ctx.hard("DEP_DANGLING", cid, rel, "缺少有效上游或步骤：" + edge["id"])
+        if cid == ctx.proposed_id and card["status"] in TERMINAL and plan["delivery"]:
+            ctx.hard("DEP_NOT_COMPLETED", cid, rel, "、".join(plan["delivery"]))
 
     # P12 悬空依赖（任务卡，任何状态都查存在性）
     for dep in card.get("depends_on", []) or []:
@@ -231,7 +246,7 @@ def check_commit_evidence(ctx, card, cid, rel, track):
 
     只检查本次拟转入 completed/closed 的卡；历史终态卡不追溯。无法解析的对象由祖先检查报告。
     """
-    from .views import acceptance_digest, closure_tree, implementation_file
+    from .views import acceptance_digest, closure_tree, commit_tree, implementation_file
     commit = str((card.get("sync") or {}).get("commit") or "").strip()
     if not commit or not ctx.git_ok():
         return
@@ -247,16 +262,10 @@ def check_commit_evidence(ctx, card, cid, rel, track):
         ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
                      "sync.commit %s 解析为同名分支或标签（指向 %s），不是提交号；请填写提交 SHA" % (commit, full[:12]))
         return
-    out = ctx.git_out("ls-tree", "-r", "-z", full)
-    if out is None:
+    tree = commit_tree(ctx, full)
+    if tree is None:
+        ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel, "无法读取交付提交树")
         return
-    tree = {}
-    for entry in out.split("\0"):
-        if entry:
-            meta, name = entry.split("\t", 1)
-            mode, _, obj = meta.split(" ")
-            if implementation_file(name):
-                tree[name] = "%s %s 0" % (mode, obj)
     note = card.get("handoff") if isinstance(card.get("handoff"), dict) else {}
     tested = note.get("tested") if isinstance(note.get("tested"), dict) else {}
     if track == "task" or is_light(card):
@@ -979,8 +988,9 @@ def check_advisories(ctx, cards):
             return
         active.add(cid)
         path.append(cid)
-        for dep in task_cards[cid][1].get("depends_on", []) or []:
-            if dep in task_cards:
+        for edge in dependencies(task_cards[cid][1]):
+            dep = edge["id"]
+            if edge["kind"] in ("implementation", "completion") and dep in task_cards:
                 visit(dep)
         path.pop()
         active.remove(cid)

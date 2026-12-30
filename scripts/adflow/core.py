@@ -609,3 +609,23 @@ def discussion_gap(record, rules):
     if set(rules) - set(scope):
         return "引用规则超出 @grill 批准范围"
     return None
+
+
+def dependency_error(edges):
+    if not isinstance(edges, list):
+        return "requires 须为数组"
+    for edge in edges:
+        if (not isinstance(edge, dict) or set(edge) - {"id", "kind", "step", "rule", "version"}
+                or not all(isinstance(v, str) and v.strip() for v in edge.values())
+                or not CARD_ID_RE.fullmatch(edge.get("id", ""))
+                or edge.get("kind") not in ("contract", "implementation", "completion", "integration")):
+            return "依赖须指定上游 id 和 kind，可选 step、rule、version"
+        if edge["kind"] == "contract" and not (edge.get("rule") and edge.get("version")):
+            return "契约依赖须指定上游 rule 和设计提交 version"
+    return None
+
+
+def dependencies(card):
+    edges = card.get("requires", [])
+    return ([{"id": dep, "kind": "completion"} for dep in card.get("depends_on") or []]
+            + ([] if dependency_error(edges) else edges))

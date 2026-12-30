@@ -16,12 +16,12 @@ from .audit import audit, closure_gaps
 from .catalog import SYNC_BLOCKERS, code_counts, report, summarize
 from .core import (
     ACCEPTANCE_STATE, CANCELLED, CLOSED, Ctx, JOURNAL, SETTLED, TERMINAL, WRITABLE,
-    cell, checks_accepted, checks_of, digest, encoded, handoff_of, is_light, issue_summary, known_gap,
+    cell, checks_accepted, checks_of, dependencies, digest, encoded, handoff_of, is_light, issue_summary, known_gap,
     ledger_cards, ledger_rel, light_gap, mark, mentions, own_hotfix_warning, proof_of, runid_ok, seal, seal_issue, seal_of,
 )
 from .views import (
     CLOSURE_RECHECK, acceptance_digest, changed_after_close, changed_since, closure_docs, closure_matches,
-    evidence_state, full_commit, implementation_file, light_delivery, progress, signoff_matches, workspace,
+    dependency_plan, evidence_state, full_commit, implementation_file, MAINLINES, light_delivery, progress, signoff_matches, workspace,
 )
 
 @contextmanager
@@ -239,7 +239,7 @@ def require_card_clean(ctx, args):
         return require_clean(ctx, ())
     scope = {cid}
     if args.claim:
-        scope.update((ctx.all_ids.get(cid) or {}).get("depends_on") or [])
+        scope.update(edge["id"] for edge in dependencies(ctx.all_ids.get(cid) or {}))
         scope.update(f["card"] for f in ctx.findings if f["code"] == "HOTFIX_OPEN" and f["card"])
     require_clean(ctx, scope, hotfix_id=cid, exempt=RELINKABLE if args.relink else ())
 
@@ -250,7 +250,7 @@ def sync_gaps(ctx, card, cid, track, target, git):
     note = handoff_of(card)
     light = is_light(card)
     accepting = target == ("closed" if light else ACCEPTANCE_STATE[track])
-    gaps = []
+    gaps = list(dependency_plan(ctx, card)["delivery"])
     if not git["snapshot"]:
         gaps.append("工作区快照不可核对")
     elif accepting:
@@ -420,10 +420,10 @@ def write_notes(ctx, args):
     if args.claim:
         busy = [cid for cid, c in active if c.get("status") == "in_progress"]
         if busy:
-            notes.append("同一工作树还有进行中的 %s：任一卡的改动都会使其他卡的实测过期，并行开发请为每卡建立独立 "
+            notes.append("同一工作树还有进行中的 %s：核对变动范围及组合实测，并行开发请为每卡建立独立 "
                          "git worktree" % "、".join(busy))
     if args.cancel:
-        waiting = [cid for cid, c in active if args.card in (c.get("depends_on") or [])]
+        waiting = [cid for cid, c in active if any(e["id"] == args.card for e in dependencies(c))]
         if waiting:
             notes.append("%s 依赖本卡，须调整依赖后才能开工" % "、".join(waiting))
     return notes
@@ -456,6 +456,11 @@ def update_card(ctx, args):
             why.append("状态为 " + card["status"])
         if why:
             raise ValueError("依赖、状态或阻塞条件不允许领取：" + "、".join(why))
+        branch = (ctx.git_out("symbolic-ref", "--short", "-q", "HEAD") or "").strip()
+        if branch:
+            if card.get("lane") == "major" and branch in MAINLINES:
+                raise ValueError("重大变更须在独立分支领取")
+            card["branch"] = branch
         card["owner"] = args.claim
         card["status"] = "in_progress"
         if is_light(card) and not handoff_of(card).get("base"):  # 轻量卡关闭时据此核对实际改动
@@ -497,10 +502,14 @@ def update_card(ctx, args):
             card.pop("owner", None)
         seal(card, track, ctx.today)
     updates = {rel: card}
-    if card["status"] != ctx.load_json(rel)["status"]:
+    if (card["status"] != ctx.load_json(rel)["status"]
+            or card.get("branch") != ctx.load_json(rel).get("branch")):
         idx_rel = "docs/devel/%s/index.json" % track
         idx = copy.deepcopy(ctx.load_json(idx_rel))
-        ledger_cards(idx, track)[cid]["status"] = card["status"]
+        entry = ledger_cards(idx, track)[cid]
+        entry["status"] = card["status"]
+        if args.claim and card.get("branch"):
+            entry["branch"] = card["branch"]
         idx["updated_at"] = ctx.today
         updates[idx_rel] = idx
     write_group(ctx, updates)
