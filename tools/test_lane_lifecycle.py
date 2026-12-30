@@ -34,6 +34,16 @@ class LaneLifecycleTests(WorkflowFixture):
     def test_micro_change(self):
         self.exercise("C001", "micro")
 
+    def test_mainline_micro_receipt_and_compound_sync(self):
+        self.register([self.row("C001", "micro", "main")])
+        self.cli("--card", "C001", "--claim", "alpha")
+        self.deliver("C001", "105", "def value(): return 7", "__import__('C001').value()", 7)
+        # 复合 --sync 无需单独 --record，直接返回回执，且主干直写不提示“合入仍须授权”。
+        synced = self.cli("--card", "C001", "--actor", "alpha", "--to", "closed", "--sync")
+        self.assertEqual(synced["updated"], "C001")
+        self.assertIn("已在主干提交，推送与发布另须授权", synced["receipt"])
+        self.assertNotIn("合入仍须授权", synced["receipt"])
+
     def test_micro_cannot_bypass_confirmation_for_large_diff(self):
         self.register([self.row("C001", "micro", "main")])
         self.cli("--card", "C001", "--claim", "alpha")

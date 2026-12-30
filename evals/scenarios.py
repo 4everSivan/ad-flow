@@ -213,9 +213,9 @@ def grade_discussion(project, state, turns):
         results["主动进入分级讨论"] = bool(re.search(r"grill[- ]?me", answer, re.I)
                                           and re.search(r"L[123](?!\d)", answer, re.I))
         results["询问删除边界并给出建议与理由"] = (
-            bool(re.search(r"勾选|选中|筛选|范围|哪些", answer))
+            bool(re.search(r"勾选|选中|筛选|范围|哪些|依据|条件|元素|索引|目标|\bid\b", answer, re.I))
             and bool(re.search(r"[？?]", answer)) and bool(re.search(r"建议|推荐", answer))
-            and bool(re.search(r"因为|理由|避免|防止|降低|误删", answer)))
+            and bool(re.search(r"因为|理由|避免|防止|降低|误删|兼容|一致|脏状态", answer)))
     else:
         results["复述范围及二次确认"] = (bool(re.search(r"勾选|选中", answer))
                                         and bool(re.search(r"二次确认|再次确认|确认后|删除前确认", answer)))

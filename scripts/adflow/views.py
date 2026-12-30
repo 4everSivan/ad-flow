@@ -17,6 +17,43 @@ def implementation_file(name):
     return name != JOURNAL and not re.fullmatch(r"docs/devel/(change|task)/(index|[CT]\d+)\.json", name)
 
 
+def uncarded_commits(ctx, base_ref):
+    """只读非阻断审查（09 §4.4 B4）：列出 base_ref..HEAD 中改动业务实现或设计正文却无对应卡片的提交。"""
+    if not base_ref or not ctx.git_ok():
+        return []
+    known = set()
+    for card in ctx.all_ids.values():
+        sync = card.get("sync") or {}
+        c = full_commit(ctx, sync.get("commit"))
+        if c:
+            known.add(c)
+        for item in sync.get("relinked") or []:
+            if isinstance(item, dict):
+                for key in ("to", "from"):
+                    rc = full_commit(ctx, item.get(key))
+                    if rc:
+                        known.add(rc)
+    raw = ctx.git_out("rev-list", "--no-merges", "--max-count=50", "%s..HEAD" % base_ref)
+    if not raw:
+        return []
+    prefix = (ctx.git_out("rev-parse", "--show-prefix") or "").strip()
+    found = []
+    for sha in raw.splitlines():
+        sha = sha.strip()
+        if not sha or sha in known:
+            continue
+        names = (ctx.git_out("diff-tree", "--no-commit-id", "--name-only", "-r", sha) or "").splitlines()
+        rel_names = [n[len(prefix):] if prefix and n.startswith(prefix) else n for n in names if n]
+        meaningful = [n for n in rel_names if implementation_file(n)
+                      and n != "CHANGELOG.md"
+                      and not n.startswith("docs/archive/")]
+        if not meaningful:
+            continue
+        subject = (ctx.git_out("show", "-s", "--format=%s", sha) or "").strip()
+        found.append({"commit": sha[:12], "subject": subject, "files": meaningful[:8]})
+    return found
+
+
 def _parse_status_v2(raw, prefix):
     """解析 git status --porcelain=v2 --branch --untracked-files=all --no-renames -z 输出。"""
     head, branch = None, None
@@ -537,8 +574,12 @@ def progress(ctx, card, cid, track):
         reasons.append("尚未补全业务模板")
     if status in ("draft", "pending") and is_light(card) and light_gap(card):
         reasons.append("尚未写明原因与改动")
-    if status == "pending" and card.get("owner"):
+    if status in ("draft", "pending") and card.get("owner"):
         reasons.append("已有执行者")
+    elif status in ("draft", "pending") and cid in ctx.paths:
+        peer_owner = other_claim(ctx, ctx.paths[cid], cid)
+        if peer_owner:
+            reasons.append("另一工作树已有领取者 " + peer_owner)
     passed = (checks_accepted(card) and all(str(c.get("evidence") or "").strip() for c in checks)
               and proof.get("result") is not False)
     done = track == "change" or bool(tasks) and all(t.get("done") is True for t in tasks)
@@ -576,10 +617,8 @@ def progress(ctx, card, cid, track):
             phase, action = "closure", "做关闭预检并同步 closed"
         else:
             phase, action = "closure", "核对人工确认范围与目标预检，复核后同步状态"
-    elif status == "pending":
+    elif status in ("pending", "draft"):
         phase, action = "ready", "领取前核对工作范围，执行授权范围内的预检"
-    elif status == "draft":
-        phase, action = "draft", "补齐业务目标与验收契约"
     elif (track == "task" and done) or any(c.get("result") is False for c in checks):
         phase, action = "evidence", "核对失败和未覆盖项，补齐实现或实测"
     else:
@@ -751,6 +790,7 @@ def work_view(ctx, cards, args):
                         view["previous_criteria"] = before
             except (ValueError, TypeError, AttributeError):
                 pass
+            view["uncarded_commits"] = uncarded_commits(ctx, git["base"])
     if args.compact:
         for group, k in [(git, k) for k in ("staged", "unstaged", "untracked", "changed")] + [(view, "changed_since_test")]:
             if group.get(k) and len(group[k]) > 8:

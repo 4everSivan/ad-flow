@@ -545,7 +545,8 @@ TOOL_ENTRYPOINTS = {
     "adflow.query": ["next_id", "scoped_topic_query", "topic_history"],
     "adflow.views": ["CLOSURE_RECHECK", "acceptance_digest", "closure_matches", "closure_tree",
                      "commit_tree", "dependency_plan", "needs_integration", "integration_matches",
-                     "implementation_file", "LIGHT_LINES", "light_delivery", "light_siblings", "signoff_matches", "work_view", "workspace"],
+                     "implementation_file", "LIGHT_LINES", "light_delivery", "light_siblings",
+                     "signoff_matches", "uncarded_commits", "work_view", "workspace"],
     "adflow.ops": ["after_write", "put_file", "record_gates", "recover", "render_receipt",
                    "require_card_clean", "update_card", "write_notes", "writer"],
     "adflow.scaffold": ["prepare_scaffolds"],
@@ -1082,6 +1083,12 @@ def check_release(ctx, cards, release):
     if not in_batch:
         ctx.advisory("RELEASE_BATCH_EMPTY", None, "-",
                      "未找到 version 为 %s 的卡片；核对版本拼写或确认本次发布确无卡片" % release)
+    prev_tag = (ctx.git_out("describe", "--tags", "--abbrev=0", "HEAD") or "").strip() if ctx.git_ok() else ""
+    if prev_tag and norm_version(prev_tag) != target:
+        from .views import uncarded_commits
+        ctx.release_uncarded = uncarded_commits(ctx, prev_tag)
+    else:
+        ctx.release_uncarded = []
 
 
 # ---- 初始化 DoD ----
@@ -1134,7 +1141,16 @@ def run_init(ctx):
 
 def audit(ctx, args=None):
     if ctx.exists(JOURNAL):
-        ctx.hard("WRITE_REFUSED", None, JOURNAL, "存在未完成的受管写入，核对清单后恢复")
+        raw_journal = ctx.read_text(JOURNAL)
+        try:
+            jdoc = json.loads(raw_journal or "")
+            jdig = digest(jdoc)
+            ctx.hard("WRITE_REFUSED", None, JOURNAL,
+                     "存在未完成的受管写入（digest: %s），核对清单后恢复" % jdig,
+                     hint="核对 %s 后运行 --recover %s 续写，或加 --rollback 撤回。" % (JOURNAL, jdig))
+        except (ValueError, TypeError):
+            ctx.hard("WRITE_REFUSED", None, JOURNAL,
+                     "存在损坏的未完成写入清单 %s，请按版本库人工核对" % JOURNAL)
     cards = collect_cards(ctx)
     # 逐张补票只针对 C 卡 Hotfix（与本卡告警豁免同一范围）；带 is_hotfix 的 T 卡不获焦点。
     if args and args.card and any(cid == args.card and card.get("is_hotfix")

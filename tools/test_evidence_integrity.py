@@ -59,14 +59,16 @@ class RecoveryTests(CollaborationFixture):
                     # 拒绝时保留清单与部分写入的现场，不推进卡片和总账。
                     self.assertEqual(before, self.managed())
                     self.assertTrue((self.root / av.JOURNAL).exists())
-                    self.assertIn("WRITE_REFUSED", self.cli(expect=4)["summary"]["codes"])
+                    report = self.cli(expect=4)
+                    self.assertIn("WRITE_REFUSED", report["summary"]["codes"])
+                    self.assertTrue(any(key in (f.get("msg", "") + f.get("hint", "")) for f in report["findings"]))
                     result = self.cli("--recover", key, "--rollback")
                     self.assertFalse(result["recovered"])
                     self.assertEqual(result["rolled_back"], [self.rel] if stop == "index.json" else [])
                     self.assertEqual(self.statuses(), ("in_progress", "in_progress"))
                     self.assertFalse((self.root / av.JOURNAL).exists())
                     # 撤回后回到原流程：失效输入下正常同步同样拒绝。
-                    self.assertIn("缺少匹配当前卡、设计和工作区的成功预检",
+                    self.assertIn("实测已过期",
                                   self.refused(*self.sync_args, "--sync"))
 
     def test_interrupted_cancel_can_be_finished_or_undone(self):

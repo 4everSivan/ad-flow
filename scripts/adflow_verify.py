@@ -303,13 +303,6 @@ def execute(ctx, args):
                     lines.append("| " + " | ".join(cell(v) for v in values) + " |")
                 text = "\n".join(lines + [data["scope"]])
             payload = ({key: data}, text + "\n" + issue_summary(ctx, ctx.focus), [])
-        if args.edit:
-            from adflow.ops import after_write, require_card_clean, update_card, write_notes
-            require_card_clean(ctx, args)
-            update_card(ctx, args)
-            notes = write_notes(ctx, args)
-            return after_write(ctx, args, dict({"updated": args.card}, **({"notes": notes} if notes else {})),
-                               "\n".join(["已更新 " + args.card] + notes))
         preflight_git = None
         if args.to == "closed" and ctx.proposed_id:
             from adflow.views import CLOSURE_RECHECK, closure_matches, workspace
@@ -319,6 +312,13 @@ def execute(ctx, args):
                 preflight_git = workspace(ctx, closure_card=actual)
                 if not closure_matches(actual, preflight_git):
                     ctx.advisory("CLOSURE_GAP", args.card, rel, CLOSURE_RECHECK)
+        if args.edit:
+            from adflow.ops import after_write, require_card_clean, update_card, write_notes
+            require_card_clean(ctx, args)
+            update_card(ctx, args)
+            notes = write_notes(ctx, args)
+            return after_write(ctx, args, dict({"updated": args.card}, **({"notes": notes} if notes else {})),
+                               "\n".join(["已更新 " + args.card] + notes))
         if args.record and not any(f["code"] in {"TRANSITION_CARD", "TRANSITION_STATE", "ID_DUPLICATE"}
                                    for f in ctx.findings):
             from adflow.ops import record_gates

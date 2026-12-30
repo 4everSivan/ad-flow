@@ -552,12 +552,11 @@ def update_card(ctx, args):
             note[key] = value
         note["checkpoint"] = {k: git[k] for k in ("branch", "head", "snapshot")}
     elif args.sync:
-        gate = card.get("gate") or {}
         git = workspace(ctx, closure_card=card if track == "change" else None)
-        if (gate.get("exit_code") != 0 or gate.get("last_failure")
-                or gate.get("from_status") != card["status"] or gate.get("target_status") != args.to
-                or gate.get("input_digest") != gate_digest(ctx, card, git)):
-            raise ValueError("缺少匹配当前卡、设计和工作区的成功预检，请重新核对后记录")
+        _, _, code = summarize(ctx)
+        if code:
+            raise ValueError("目标状态预检未通过（Exit %d），请先处理阻断或告警后再同步" % code)
+        card["gate"] = build_gate(ctx, card, cid, rel, code, git, args.to)
         gaps = sync_gaps(ctx, card, cid, track, args.to, git)
         if gaps:
             raise ValueError("本卡仍有缺口，不能同步收口：" + "；".join(gaps))
@@ -581,6 +580,38 @@ def update_card(ctx, args):
     write_group(ctx, updates)
 
 
+def build_gate(ctx, actual, cid, rel, code, git, target_status=None, selected=True):
+    """按当前真实复核结果构造本卡 gate 记录，供 --record 与复合 --sync 共用。"""
+    prev = actual.get("gate") if isinstance(actual.get("gate"), dict) else {}
+    gate = {"tool": "adflow-verify", "version": VERSION,
+            "ran_at": ctx.today, "exit_code": code}
+    if actual.get("rejections"):
+        gate["rejection_count"] = len(actual["rejections"])
+    if target_status:
+        gate["from_status"] = actual.get("status")
+        gate["target_status"] = target_status
+    signature = {k: prev[k] for k in ("signed_quote", "signed_rejection_count") if k in prev}
+    quote = str((actual.get("verification") or {}).get("user_quote") or "").strip()
+    stale = any(f["code"] == "SIGNOFF_STALE" and f["card"] == cid for f in ctx.findings)
+    if "/devel/change/" in rel and quote and not stale:
+        signature = {"signed_quote": quote,
+                     "signed_rejection_count": len(actual.get("rejections") or [])}
+    gate.update(signature)
+    if selected:
+        gate["input_digest"] = gate_digest(ctx, actual, git)
+        gate["snapshot"] = git.get("snapshot")
+        if code:
+            failure = dict(gate, codes=code_counts(ctx.findings))
+            if prev.get("exit_code") == 0 and not any(
+                    f["card"] == cid and f["sev"] != "ADVISORY" for f in ctx.findings):
+                gate = dict(prev, last_failure=failure)
+            elif prev.get("exit_code") == 0:
+                gate["last_success"] = {k: v for k, v in prev.items() if k != "last_failure"}
+            elif prev.get("last_success"):
+                gate["last_success"] = prev["last_success"]
+    return gate
+
+
 def record_gates(ctx, cards, selected=None, preflight_git=None):
     # 全局/其他卡违规同样阻断本次完整门禁，不把局部无错误伪装成整体通过。
     _, _, code = summarize(ctx)
@@ -590,37 +621,8 @@ def record_gates(ctx, cards, selected=None, preflight_git=None):
         if selected is not None and cid != selected:
             continue
         actual = copy.deepcopy(ctx.load_json(rel))
-        prev = actual.get("gate") if isinstance(actual.get("gate"), dict) else {}
-        gate = {"tool": "adflow-verify", "version": VERSION,
-                "ran_at": ctx.today, "exit_code": code}
-        if actual.get("rejections"):
-            gate["rejection_count"] = len(actual["rejections"])
-        if cid == ctx.proposed_id:
-            # 同时记下预检时的真实状态，回执据此显示 from → to，不靠推断。
-            gate["from_status"] = actual.get("status")
-            gate["target_status"] = card["status"]
-        # 代签指纹：记下本次依据的确认原话与当时的驳回次数，供驳回后识别沿用旧原话。
-        # 已判定过期时保留旧指纹，SIGNOFF_STALE 持续可见，直到写入新的确认原话。
-        signature = {k: prev[k] for k in ("signed_quote", "signed_rejection_count") if k in prev}
-        quote = str((actual.get("verification") or {}).get("user_quote") or "").strip()
-        stale = any(f["code"] == "SIGNOFF_STALE" and f["card"] == cid for f in ctx.findings)
-        if "/devel/change/" in rel and quote and not stale:
-            signature = {"signed_quote": quote,
-                         "signed_rejection_count": len(actual.get("rejections") or [])}
-        gate.update(signature)
-        if selected:
-            gate["input_digest"] = gate_digest(ctx, actual, git)
-            gate["snapshot"] = git.get("snapshot")
-            if code:
-                failure = dict(gate, codes=code_counts(ctx.findings))
-                if prev.get("exit_code") == 0 and not any(
-                        f["card"] == cid and f["sev"] != "ADVISORY" for f in ctx.findings):
-                    gate = dict(prev, last_failure=failure)
-                elif prev.get("exit_code") == 0:
-                    gate["last_success"] = {k: v for k, v in prev.items() if k != "last_failure"}
-                elif prev.get("last_success"):
-                    gate["last_success"] = prev["last_success"]
-        actual["gate"] = gate
+        target = card["status"] if cid == ctx.proposed_id else None
+        actual["gate"] = build_gate(ctx, actual, cid, rel, code, git, target, selected=bool(selected))
         updates[rel] = actual
     write_group(ctx, updates)
 
@@ -686,8 +688,13 @@ def render_receipt(ctx, card, cid, rel, track, code):
         note = card.get("cancellation") if isinstance(card.get("cancellation"), dict) else {}
         human = "已取消（%s）：%s「%s」" % (cell(note.get("date")), cell(note.get("reason")), cell(note.get("user_quote")))
     elif is_light(card) and not quote:
-        human = ("轻量卡，不单独签收；合入仍须授权" if done else
-                 "轻量卡，用户要求先看时待其确认，否则实测后可直接关闭；合入仍须授权")
+        on_main = card.get("branch") in MAINLINES
+        if done:
+            human = ("轻量卡，不单独签收；已在主干提交，推送与发布另须授权" if on_main else
+                     "轻量卡，不单独签收；自动关闭不额外授予合入权限，合入与推送另须授权")
+        else:
+            human = ("轻量卡，用户要求先看时待其确认，否则实测后可直接关闭" if on_main else
+                     "轻量卡，用户要求先看时待其确认，否则实测后可直接关闭；合入与推送另须授权")
     elif status == "rejected":
         human = "已驳回，返工后重新请求确认"
     elif quote:
@@ -760,5 +767,12 @@ def after_write(ctx, args, data, message):
     fresh = Ctx(ctx.root)
     fresh.focus, fresh.compact = ctx.focus, ctx.compact
     audit(fresh)
+    if (args.card and (args.sync or args.checkpoint)
+            and args.card in fresh.all_ids and args.card in fresh.paths):
+        rel = fresh.paths[args.card]
+        track = "change" if "/devel/change/" in rel else "task"
+        rcpt = render_receipt(fresh, fresh.all_ids[args.card], args.card, rel, track, summarize(fresh)[2])
+        data = dict(data, receipt=rcpt)
+        message = message + "\n\n" + rcpt
     return report(fresh, "process", args.json, False, payload=(data, message, []))
 

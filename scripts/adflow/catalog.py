@@ -338,6 +338,8 @@ def report(ctx, mode, as_json, warn_only, release=None, payload=None):
             out["release"] = release
             out["members"] = ctx.release_members
             out["version_conflicts"] = ctx.release_conflicts
+            if getattr(ctx, "release_uncarded", None):
+                out["uncarded_commits"] = ctx.release_uncarded
         if payload:
             out.update(payload[0])
         if getattr(ctx, "compact", False):

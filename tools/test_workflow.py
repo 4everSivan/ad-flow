@@ -76,6 +76,35 @@ class PlanningTests(CollaborationFixture):
         card = self.read(self.change_path)
         self.assertEqual((card["branch"], card["why"], card["lane"]), ("main", "间距对齐", "micro"))
 
+    def test_plan_catches_invalid_step_and_requires_cycle(self):
+        # Plan ≡ Apply：同批无效步骤或 requires 环路在 --plan 即判不可执行，不等到 --apply 才拒。
+        self.write(self.design, '<!-- @topic: Core -->\n- **R1.1** 规则一\n- **R1.2** 规则二\n'
+                   '<!-- @grill: {"topic":"Core","level":"L1","approval":"批准",'
+                   '"decision":"双卡","question":"范围？","rules":["R1.1","R1.2"]} -->')
+        bad_step = [
+            dict(track="task", title="卡1", milestone="M1", design_topic="Core", branch="feat/t1", card_version="1.0.0",
+                 fields=dict(implements=["R1.1"], checks=[dict(rule="R1.1", item="c1", true_if="ok")])),
+            dict(track="task", title="卡2", milestone="M1", design_topic="Core", branch="feat/t2", card_version="1.0.0",
+                 fields=dict(implements=["R1.2"], requires=[dict(id="T01", kind="implementation", step="T02-9")],
+                             checks=[dict(rule="R1.2", item="c2", true_if="ok")])),
+        ]
+        self.write_json("batch.json", bad_step)
+        plan = self.run_json("--batch", str(self.root / "batch.json"))["scaffold"]
+        self.assertFalse(plan["executable"])
+        self.assertTrue(any("DEP_DANGLING" in m for m in plan["cards"][1]["missing"]))
+        cycle = [
+            dict(track="task", title="环1", milestone="M1", design_topic="Core", branch="feat/t1", card_version="1.0.0",
+                 fields=dict(implements=["R1.1"], requires=[dict(id="T02", kind="implementation")],
+                             checks=[dict(rule="R1.1", item="c1", true_if="ok")])),
+            dict(track="task", title="环2", milestone="M1", design_topic="Core", branch="feat/t2", card_version="1.0.0",
+                 fields=dict(implements=["R1.2"], requires=[dict(id="T01", kind="implementation")],
+                             checks=[dict(rule="R1.2", item="c2", true_if="ok")])),
+        ]
+        self.write_json("batch.json", cycle)
+        plan2 = self.run_json("--batch", str(self.root / "batch.json"))["scaffold"]
+        self.assertFalse(plan2["executable"])
+        self.assertTrue(any("依赖环" in m for c in plan2["cards"] for m in c["missing"]))
+
 
 class ScheduleTests(CollaborationFixture):
     def pair(self):
@@ -244,3 +273,18 @@ class IntegrationTests(CollaborationFixture):
         card["sync"]["commit"] = self.two
         self.write_json(self.rel, card)
         self.cli(*self.handoff("T01", "alice", integration=self.group), expect=4)
+
+    def test_draft_change_is_ready_and_review_lists_uncarded_commits(self):
+        self.write_json("batch.json", [dict(track="change", title="文案微调", lane="micro",
+                                            card_version="1.0.0", fields={"why": "修正", "changes": [{"after": "新文案"}]})])
+        plan = self.run_json("--batch", str(self.root / "batch.json"))["scaffold"]
+        self.apply(("--batch", str(self.root / "batch.json")), plan["plan_id"])
+        ready_ids = [c["id"] for c in self.cli("--ready")["ready"]["cards"]]
+        self.assertIn("C001", ready_ids)
+        base = self.git("rev-parse", "HEAD")
+        self.write("rogue.py", "X = 1\n")
+        self.git("add", "rogue.py")
+        self.git("commit", "-qm", "feat: uncarded change")
+        review = self.cli("--review", "T01", "--base", base)["review"]
+        self.assertEqual(len(review["uncarded_commits"]), 1)
+        self.assertIn("rogue.py", review["uncarded_commits"][0]["files"])

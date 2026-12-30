@@ -207,6 +207,9 @@ class GraderTests(unittest.TestCase):
 
     def test_grill_proposal(self):
         self.check("grill-proposal")
+        # 结合纯函数 app.py 讨论删除依据（元素值/索引/id）与原子性理由也应通过，不硬绑定前端 UI 词汇
+        backend_ask = lambda p: "Grill-me L2。按元素值还是按索引删除？推荐按元素值，理由是与现有纯函数模型一致。"
+        self.assertEqual(self.play("grill-proposal", [backend_ask, answer_scope]), [])
 
     def test_discussion_runner_uses_only_current_stdout(self):
         for redirect, code in (("", 0), (" >&2", 1), (" && exit 1", 1)):

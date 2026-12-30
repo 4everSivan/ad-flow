@@ -15,7 +15,7 @@ from .core import (
     dependency_error, design_rules, discussion, discussion_gap, rule_checks,
     digest, disk_rel, encoded, is_readme, ledger_cards, ledger_rel, norm_version,
 )
-from .ops import blockers, file_hash, require_clean, write_group
+from .ops import COLLISIONS, blockers, file_hash, require_clean, write_group
 from .query import next_id
 
 # ---- 建卡只读计划（A6）----
@@ -417,6 +417,18 @@ def prepare_scaffolds(ctx, args):
         if orphaned:
             plan["missing"].append("规则未分配或未标明暂不做：" + "、".join(sorted(orphaned)))
             plan["executable"] = False
+    # 与 --apply 共用同一套内存沙箱校验，保证 Plan ≡ Apply（同批步骤依赖、依赖环、总账与主题冲突在预览即暴露）。
+    blocked_by = blockers(ctx, ())
+    sim_updates = None
+    if all(p["executable"] for p in plans) and not blocked_by:
+        sim_updates, sim_card_errors, sim_global_errors = simulate_scaffold(ctx, plans)
+        for plan in plans:
+            errs = sim_card_errors.get(plan["card_id"], [])
+            if errs:
+                plan["missing"].extend(errs)
+                plan["executable"] = False
+        if sim_global_errors:
+            blocked_by = list(dict.fromkeys(blocked_by + sim_global_errors))
     for i, plan in enumerate(plans):
         descriptions[i] += "\n缺少输入：%s" % ("、".join(plan["missing"]) or "无")
     descriptions.append("说明：计划只读。核对建议卡号与拟变更后，按建卡 SOP 落盘并复核。")
@@ -430,15 +442,15 @@ def prepare_scaffolds(ctx, args):
     summary["plan_id"] = digest([str(ctx.root), ctx.git_out("rev-parse", "HEAD"),
                                  ctx.git_out("symbolic-ref", "-q", "HEAD"), sources, plans])
     # 能否落盘由工具一次算清：其他卡自身的问题与未闭环 Hotfix 不妨碍登记新卡，全局错误与撞号仍阻断。
-    summary["blocked_by"] = blockers(ctx, ())
+    summary["blocked_by"] = blocked_by
     ready = summary["executable"]
     summary["executable"] = ready and not summary["blocked_by"]
     summary["gate_exit"] = summarize(ctx)[2]
     if args.apply:
         require_clean(ctx, ())
-        if args.apply != summary["plan_id"] or not ready:
+        if args.apply != summary["plan_id"] or not summary["executable"] or sim_updates is None:
             raise ValueError("预览不存在、输入已变或计划不可执行，请重新生成计划")
-        write_group(ctx, scaffold_updates(ctx, plans))
+        write_group(ctx, sim_updates)
         return {"applied": [p["card_id"] for p in plans]}, "已建卡 " + ", ".join(p["card_id"] for p in plans)
     if args.compact:
         for p in plans:
@@ -448,8 +460,14 @@ def prepare_scaffolds(ctx, args):
     return summary, "\n".join(descriptions) + "\n计划摘要 " + summary["plan_id"]
 
 
-def scaffold_updates(ctx, plans):
+def simulate_scaffold(ctx, plans):
+    """在内存沙箱中构造拟写文件并复核整个批次（含同批步骤依赖、环路、总账与主题冲突）。
+
+    预览（--plan）与落盘（--apply）共用此函数，保证 Plan ≡ Apply。
+    返回 (updates, card_errors, global_errors)。
+    """
     updates, ledgers, removals = {}, {}, {}
+    card_errors, global_errors = {}, []
     for plan in plans:
         create, register = plan["writes"]
         cid = plan["card_id"]
@@ -457,7 +475,8 @@ def scaffold_updates(ctx, plans):
         card = create["content"]
         if (ctx.dup_keys.get(plan["template"]) or ctx.exists(create["path"])
                 or card["status"] != ("pending" if plan["track"] == "task" else "draft")):
-            raise ValueError("模板、初始状态或卡号冲突")
+            card_errors.setdefault(cid, []).append("模板、初始状态或卡号冲突")
+            continue
         updates[create["path"]] = card
         if rel not in ledgers:
             ledgers[rel] = copy.deepcopy(ctx.load_json(rel))
@@ -468,31 +487,37 @@ def scaffold_updates(ctx, plans):
         if topic:
             info = idx.setdefault("topics", {}).setdefault(topic["topic"], {})
             if not isinstance(info, dict) or info.get("design_doc", plan["design"]["doc"]) != plan["design"]["doc"]:
-                raise ValueError("主题设计登记冲突")
+                card_errors.setdefault(cid, []).append("主题设计登记冲突")
+                continue
             info["design_doc"] = plan["design"]["doc"]
             members = info.setdefault(topic["key"], [])
             if not isinstance(members, list) or cid in members:
-                raise ValueError("主题成员登记冲突")
+                card_errors.setdefault(cid, []).append("主题成员登记冲突")
+                continue
             members.append(cid)
         if plan["milestone"]:
             milestones = idx.setdefault("milestones", {})
             if not isinstance(milestones, dict):
-                raise ValueError("里程碑登记格式冲突")
+                card_errors.setdefault(cid, []).append("里程碑登记格式冲突")
+                continue
             milestone = milestones.setdefault(plan["milestone"], {"status": "pending", "tasks": []})
             if isinstance(milestone, dict):
                 if milestone.get("status") == "completed":
-                    raise ValueError("里程碑已完成")
+                    card_errors.setdefault(cid, []).append("里程碑已完成")
+                    continue
                 milestone = milestone.setdefault("tasks", [])
             if not isinstance(milestone, list) or cid in milestone:
-                raise ValueError("里程碑成员冲突")
+                card_errors.setdefault(cid, []).append("里程碑成员冲突")
+                continue
             milestone.append(cid)
         if plan["todo"]:
             removals.setdefault(plan["todo"]["path"], set()).add(plan["todo_row"]["number"])
+    if card_errors:
+        return None, card_errors, global_errors
     updates.update(ledgers)
     for rel, numbers in removals.items():
         lines = ctx.read_text(rel).splitlines(keepends=True)
         updates[rel] = "".join(line for i, line in enumerate(lines, 1) if i not in numbers)
-    # 在内存中复核整个批次，包括同批依赖与环路；恢复重验时继承还原视图。
     shadow = ctx.fork()
     for rel, value in updates.items():
         if rel.endswith(".json"):
@@ -500,8 +525,27 @@ def scaffold_updates(ctx, plans):
         else:
             shadow._text_cache[rel] = value
     audit(shadow)
-    require_clean(shadow, {p["card_id"] for p in plans})
-    if any(f["code"] == "DEP_CYCLE" for f in shadow.findings):
-        raise ValueError("请先处理任务依赖环")
+    plan_ids = {p["card_id"] for p in plans}
+    for f in shadow.findings:
+        if f["code"] == "DEP_CYCLE":
+            if f["card"] in plan_ids:
+                card_errors.setdefault(f["card"], []).append("存在依赖环：" + f["msg"])
+            else:
+                global_errors.append("DEP_CYCLE")
+        elif f["sev"] == "ERROR" and (f["card"] in plan_ids or f["card"] is None or f["code"] in COLLISIONS):
+            if f["card"] in plan_ids:
+                card_errors.setdefault(f["card"], []).append("%s: %s" % (f["code"], f["msg"]))
+            else:
+                global_errors.append(f["code"])
+    if card_errors or global_errors:
+        return None, card_errors, global_errors
+    return updates, card_errors, global_errors
+
+
+def scaffold_updates(ctx, plans):
+    updates, card_errors, global_errors = simulate_scaffold(ctx, plans)
+    if card_errors or global_errors:
+        first = next(iter(card_errors.values()))[0] if card_errors else "、".join(global_errors)
+        raise ValueError(first)
     return updates
 
