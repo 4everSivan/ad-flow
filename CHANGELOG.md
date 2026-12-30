@@ -6,13 +6,15 @@
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-30
+
 ### Added
 
-- **模板新增 CHANGELOG 编写规范**：在归档库模板补充 Keep a Changelog 1.1.0 格式、分类顺序、单层加粗条目约束与发版自检，并同步对齐初始化模板与归档 SOP（[C032](docs/devel/change/C032.json)）。
+- **模板新增 CHANGELOG 编写规范**：在归档库模板补充 Keep a Changelog 1.1.0 格式、分类顺序、单层加粗条目约束与发版自检，并同步对齐初始化模板与归档 SOP（[C032](docs/archive/v1.13.0/change/C032.json)）。
 
 ### Changed
 
-- **重构初始化人类阅读文档模板**：统一优化 15 份目录 README、操作指南与待办模板的语句和层次，在保留全部治理规则与向下升级兼容的同时显著提升可读性（[C033](docs/devel/change/C033.json)）。
+- **重构初始化人类阅读文档模板**：统一优化 15 份目录 README、操作指南与待办模板的语句和层次，在保留全部治理规则与向下升级兼容的同时显著提升可读性（[C033](docs/archive/v1.13.0/change/C033.json)）。
 
 ## [1.12.0] - 2026-12-30
 
@@ -222,7 +224,8 @@
 
 - **统一治理元数据并收拢本地生成物**：移除独立配置文件改为在规则与索引中声明元数据，要求设计文档指向真实正文并将构建与测试产物收拢至 `local/`。
 
-[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/4everSivan/ad-flow/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/4everSivan/ad-flow/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/4everSivan/ad-flow/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/4everSivan/ad-flow/compare/v1.10.0...v1.10.1

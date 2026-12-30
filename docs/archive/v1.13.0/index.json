@@ -1,0 +1,36 @@
+{
+  "$schema": "adflow-archive-batch-v1",
+  "release": "v1.13.0",
+  "archived_at": "2026-12-30",
+  "cards": {
+    "C032": {
+      "status": "closed",
+      "title": "模板增加 CHANGELOG 编写规范",
+      "version": "v1.13.0",
+      "branch": "main",
+      "file": "docs/archive/v1.13.0/change/C032.json",
+      "topic": "ArchiveCardQuery"
+    },
+    "C033": {
+      "status": "closed",
+      "title": "统一重构初始化人类阅读文档模板提升可读性",
+      "version": "v1.13.0",
+      "branch": "main",
+      "file": "docs/archive/v1.13.0/change/C033.json",
+      "topic": "AgentWorkflow"
+    }
+  },
+  "tasks": {},
+  "topics": {
+    "ArchiveCardQuery": {
+      "changes": [
+        "C032"
+      ]
+    },
+    "AgentWorkflow": {
+      "changes": [
+        "C033"
+      ]
+    }
+  }
+}
