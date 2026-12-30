@@ -9,6 +9,10 @@ set -eu
 # 全量回归保持离线；版本、受保护清理与升级专项在隔离缓存及临时项目内显式注入发布数据。
 export ADFLOW_NO_UPDATE_CHECK=1
 cd "$(dirname "$0")/.."
+# 防止整组文件遗漏时自动发现和实际运行同时少算。
+for suite in tools/test_workflow.py tools/test_workflow_parallel.py tools/test_lane_lifecycle.py tools/test_evals.py; do
+    test -s "$suite" || { echo "Missing workflow suite: $suite" >&2; exit 1; }
+done
 # 并行运行；实际运行数与发现数不一致时失败，避免漏跑。
 PYTHONDONTWRITEBYTECODE=1 python3 tools/run_tests.py
 python3 tools/bump_version.py --check
