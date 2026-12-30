@@ -21,7 +21,8 @@ from .core import (
 )
 from .views import (
     CLOSURE_RECHECK, acceptance_digest, changed_after_close, changed_since, closure_docs, closure_matches,
-    dependency_plan, evidence_state, full_commit, implementation_file, MAINLINES, light_delivery, progress, signoff_matches, workspace,
+    MAINLINES, combination, dependency_plan, evidence_state, full_commit, implementation_file, light_delivery,
+    needs_integration, other_claim, progress, signoff_matches, workspace,
 )
 
 @contextmanager
@@ -198,7 +199,7 @@ def recover(ctx, key, replay, rollback=False):
 
 COLLISIONS = ("ID_DUPLICATE", "LEDGER_DUPLICATE_KEY", "ARCHIVE_ID_COLLISION")
 HANDOFF_FIELDS = {"next_action", "blockers", "unverified", "ruled_out", "pending_decisions",
-                  "evidence_run_id"}
+                  "evidence_run_id", "integration", "rejection"}
 
 
 RELINKABLE = {"COMMIT_NOT_ANCESTOR", "GATE_CLAIM_CONTRADICTION"}  # 重新关联提交要修复的本卡问题
@@ -254,7 +255,9 @@ def sync_gaps(ctx, card, cid, track, target, git):
     if not git["snapshot"]:
         gaps.append("工作区快照不可核对")
     elif accepting:
-        state = evidence_state(card, track, git)
+        state = evidence_state(card, track, git, ctx)
+        if state != "match" and needs_integration(card):
+            gaps.append("缺少当前提交组合的全量测试和真实联调记录")
         if state != "match":
             changed = changed_since(ctx, card, git) if state == "stale" else []
             gaps.append("实测%s，测试后用 --checkpoint 的 evidence_run_id 绑定当前实现%s"
@@ -293,8 +296,11 @@ def sync_gaps(ctx, card, cid, track, target, git):
 def gate_digest(ctx, card, git):
     fields = {k: v for k, v in card.items() if k != "gate"}
     doc = (card.get("target") or {}).get("design_doc")
-    return digest([fields, ctx.read_text(doc) if doc else None, git.get("snapshot"),
-                   git.get("branch"), git.get("head")])
+    inputs = [fields, ctx.read_text(doc) if doc else None, git.get("snapshot"),
+              git.get("branch"), git.get("head")]
+    if card.get("requires"):
+        inputs.append(dependency_plan(ctx, card))
+    return digest(inputs)
 
 
 def bind_run(note, proof, run, git):
@@ -458,8 +464,14 @@ def update_card(ctx, args):
             raise ValueError("依赖、状态或阻塞条件不允许领取：" + "、".join(why))
         branch = (ctx.git_out("symbolic-ref", "--short", "-q", "HEAD") or "").strip()
         if branch:
-            if card.get("lane") == "major" and branch in MAINLINES:
-                raise ValueError("重大变更须在独立分支领取")
+            conflict = other_claim(ctx, rel, cid)
+            if conflict:
+                raise ValueError("另一工作树已有领取者 %s，请先交还" % conflict)
+            dedicated = (card.get("lane") == "major" or
+                         (track == "task" and card.get("workflow") == 2
+                          and card.get("lane", "standard") == "standard"))
+            if dedicated and branch in MAINLINES:
+                raise ValueError("标准任务和重大变更须在独立分支领取")
             card["branch"] = branch
         card["owner"] = args.claim
         card["status"] = "in_progress"
@@ -475,8 +487,55 @@ def update_card(ctx, args):
         if not isinstance(note, dict):
             raise ValueError("已有 handoff 与当前结构冲突")
         git = workspace(ctx)
+        if "rejection" in fields:
+            reason = fields.pop("rejection")
+            if fields or not isinstance(reason, str) or not reason.strip() or card["status"] not in (
+                    "in_progress", "verified", "rejected"):
+                raise ValueError("驳回须单独提供具体理由，限未收口的实施或验收卡")
+            proof = proof_of(card, track)
+            card.setdefault("rejections", []).append(dict(date=ctx.today, reason=reason,
+                                                         run_id=proof.get("run_id")))
+            previous = note.pop("tested", {}) or {}
+            if previous.get("run_id"):
+                note.setdefault("retired_run_ids", []).append(str(previous["run_id"]).strip())
+            group = note.get("integration")
+            if isinstance(group, dict) and runid_ok(group.get("run_id")):
+                note.setdefault("retired_integrations", []).append(str(group["run_id"]).strip())
+            for key in ("accepted", "integration"):
+                note.pop(key, None)
+            proof.update(user_quote="", signoff="", signoff_run_id="", result=None, run_id="")
+            for check in proof.get("checks") or []:
+                check.update(result=None, evidence="")
+                check.pop("gap", None)
+            card.setdefault("sync", {})["commit"] = ""
+            card["status"] = "rejected" if track == "change" else "in_progress"
+            if "contract" in seal_of(card):
+                card["seal"] = {"contract": card["seal"]["contract"]}
         if "evidence_run_id" in fields:
             bind_run(note, proof_of(card, track), fields.pop("evidence_run_id"), git)
+        if "integration" in fields:
+            info = fields.pop("integration")
+            if (not isinstance(info, dict) or set(info) != {"members", "run_id", "evidence"}
+                    or not runid_ok(info.get("run_id")) or not isinstance(info.get("evidence"), str)
+                    or not info["evidence"].strip()):
+                raise ValueError("integration 须提供 members、run_id 和真实联调与全量测试 evidence")
+            if dependency_plan(ctx, card)["delivery"]:
+                raise ValueError("依赖尚不满足集成条件")
+            binding = combination(ctx, card, info["members"], git)
+            previous = note.get("integration") or {}
+            retired = note.get("retired_integrations", [])
+            if not isinstance(previous, dict) or not isinstance(retired, list):
+                raise ValueError("集成流水记录异常，请核对原始证据")
+            key = str(info["run_id"]).strip()
+            if key in retired:
+                raise ValueError("不能复用已被替换的集成流水")
+            if previous and str(previous.get("run_id")).strip() == key:
+                if any(previous.get(k) != v for k, v in dict(info, **binding).items()):
+                    raise ValueError("组合或证据变化须更换集成流水")
+            else:
+                if previous:
+                    note["retired_integrations"] = retired + [str(previous.get("run_id")).strip()]
+                note["integration"] = dict(info, head=git["head"], **binding)
         for key, value in fields.items():
             if key == "next_action":
                 if not isinstance(value, str):
@@ -587,9 +646,18 @@ def render_receipt(ctx, card, cid, rel, track, code):
              "", "| 验收项 | 结果 | 证据 |", "|---|---|---|"]
     checks = checks_of(card)
     gaps = [] if is_light(card) else [c for c in checks if known_gap(c)]
-    lines += ["| %s | %s | %s |" % (cell(c.get("item")), mark(c.get("result")) + (" 已知缺口" if c in gaps else ""),
+    def labels(value):
+        return "、".join(cell(item) for item in value) if isinstance(value, list) else cell(value)
+
+    lines += ["| %s | %s | %s |" % ((labels(c["rule"]) + " " if c.get("rule") else "") + cell(c.get("item")), mark(c.get("result")) + (" 已知缺口" if c in gaps else ""),
                                     cell(c.get("evidence")) + ("；缺口：" + cell(known_gap(c)) if c in gaps else ""))
               for c in checks] or ["| （未定义验收项） | — | — |"]
+    group = handoff_of(card).get("integration")
+    if isinstance(group, dict):
+        lines.append("\n- 集成：%s · %s · %s" % (labels(group.get("members")), cell(group.get("run_id")),
+                                                 cell(group.get("evidence"))))
+    if card.get("prototype"):
+        lines.append("- 原型：" + cell(card.get("prototype")))
     lines.append("")
 
     gate_bits = ["复核 Exit %d" % code]
@@ -643,10 +711,19 @@ def render_receipt(ctx, card, cid, rel, track, code):
             dc = ctx.all_ids.get(dep)
             state = (dc or {}).get("status")
             deps.append("%s %s" % (dep, "✓" if state == "completed" else cell(state or "缺失")))
+        for edge in dependencies(card):
+            if edge["id"] not in (card.get("depends_on") or []):
+                deps.append("%s %s" % (cell(edge["id"]), cell(edge["kind"])))
         sync_bits.append("依赖 %s" % (", ".join(deps) or "无"))
         tasks = [t for t in card.get("tasks") or [] if isinstance(t, dict)]
         delta = "；".join("%s %s %s" % (cell(t.get("id")), cell(t.get("title")), mark(t.get("done")))
                          for t in tasks) or "（卡片未填写 tasks）"
+    if status not in TERMINAL and status != "verified":
+        row = progress(ctx, card, cid, track)
+        if row["phase"] in ("blocked", "decision", "evidence", "integration"):
+            lines.append("- 等待：" + cell("、".join(row["reasons"]) or row["next"]))
+        if card.get("branch") in MAINLINES and commit:
+            lines.append("- 主干包含待验提交 %s，暂停包含本卡的推送与发布" % cell(commit))
     lines.append("- 同步：" + " · ".join(sync_bits))
     lines.append("- 人工：" + human)
     rejections = [r for r in card.get("rejections") or [] if isinstance(r, dict)]

@@ -129,7 +129,7 @@
       "depends_on": []
     },
     "T16": {
-      "status": "pending",
+      "status": "in_progress",
       "title": "本地提交证据、集成验证与批次验收",
       "version": "v1.12.0",
       "branch": "feat/M9-workflow",

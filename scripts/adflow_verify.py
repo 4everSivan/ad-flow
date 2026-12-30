@@ -328,11 +328,16 @@ def execute(ctx, args):
             record_gates(ctx, cards, args.card, preflight_git)
         if args.receipt:
             from adflow.ops import render_receipt
-            matches = [(rel, card) for rel, card, cid in cards if cid == args.card]
-            if len(matches) == 1:
-                rel, card = matches[0]
-                track = "change" if "/devel/change/" in rel else "task"
-                receipt = render_receipt(ctx, card, args.card, rel, track, summarize(ctx)[2])
+            ids = args.card.split(",")
+            receipts = []
+            for key in ids:
+                matches = [(rel, card) for rel, card, cid in cards if cid == key]
+                if len(matches) == 1:
+                    rel, card = matches[0]
+                    track = "change" if "/devel/change/" in rel else "task"
+                    receipts.append(render_receipt(ctx, card, key, rel, track, summarize(ctx)[2]))
+            if len(receipts) == len(ids) == len(set(ids)):
+                receipt = "\n\n".join(receipts)
                 payload = ({"receipt": receipt}, receipt, [])
         if args.next_id:
             from adflow.query import next_id

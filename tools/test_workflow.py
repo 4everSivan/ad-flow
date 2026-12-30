@@ -1,5 +1,4 @@
 """M9：实际运行安装入口，分别验证规划、调度与提交证据。"""
-import json
 from test_collaboration import CollaborationFixture
 
 
@@ -107,3 +106,106 @@ class ScheduleTests(CollaborationFixture):
         view = self.cli("--context", "T02")["context"]
         self.assertEqual(view["phase"], "blocked")
         self.assertEqual(view["worktree"], str(self.root.resolve()))
+
+
+    def test_other_worktree_claim_and_main_isolation(self):
+        self.create()
+        self.define_task()
+        self.git("init", "-q")
+        self.git("symbolic-ref", "HEAD", "refs/heads/main")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.assertIn("独立分支", self.refused("--card", "T01", "--claim", "alice"))
+        self.git("checkout", "-qb", "worker")
+        self.git("worktree", "add", "-qb", "worker2", "other", "HEAD")
+        first = self.root
+        self.root = first / "other"
+        self.cli("--card", "T01", "--claim", "bob")
+        self.root = first
+        self.assertIn("另一工作树", self.refused("--card", "T01", "--claim", "alice"))
+
+    def test_schedule_groups_disjoint_modules(self):
+        rel, card = self.pair()
+        card["branch"] = "other"
+        card["areas"] = ["ui"]
+        self.write_json(rel, card)
+        self.assertEqual(self.cli("--ready")["ready"]["schedule"]["groups"], [["T01", "T02"]])
+        card["areas"] = ["Core"]
+        self.write_json(rel, card)
+        self.assertEqual(self.cli("--ready")["ready"]["schedule"]["groups"], [["T01"], ["T02"]])
+
+
+class IntegrationTests(CollaborationFixture):
+    def bind(self, number):
+        self.create()
+        rel = "docs/devel/task/T0%d.json" % number
+        card = self.read(rel)
+        card["target"]["module"] = "export"
+        card["branch"] = "feat/export"
+        self.write_json(rel, card)
+        cid = card["id"]
+        self.cli("--card", cid, "--claim", "alice")
+        self.write("feature%d" % number, str(number))
+        self.git("add", ".")
+        self.git("commit", "-qm", "feat: " + cid)
+        card = self.read(rel)
+        card["sync"]["commit"] = self.git("rev-parse", "HEAD")
+        card["tasks"][0]["done"] = True
+        proof = card["acceptance"]
+        proof.update(result=True, run_id=str(number), user_quote="接受本次测试", signoff="user",
+                     signoff_run_id=str(number))
+        for check in proof["checks"]:
+            check.update(result=True, evidence="pass")
+        self.write_json(rel, card)
+        self.cli(*self.handoff(cid, "alice", evidence_run_id=str(number)))
+        return card["sync"]["commit"]
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q")
+        self.git("checkout", "-qb", "feat/export")
+        self.git("add", ".")
+        self.git("commit", "-qm", "design")
+        self.one = self.bind(1)
+        self.two = self.bind(2)
+        self.group = dict(run_id="333", members=["T01", "T02"], evidence="combined tests 5 passed")
+
+    def test_commit_bound_combination_and_new_content(self):
+        view = self.cli("--resume", "T01")["resume"]
+        self.assertEqual(view["tested_commit"], self.one)
+        self.assertNotEqual(view["evidence_state"], "match")
+        self.cli(*self.handoff("T01", "alice", integration=self.group))
+        self.assertEqual(self.cli("--resume", "T01")["resume"]["evidence_state"], "match")
+        self.write("extra", "changed")
+        self.assertEqual(self.cli("--resume", "T01")["resume"]["evidence_state"], "stale")
+        self.cli(*self.handoff("T01", "alice", integration=self.group), expect=4)
+        self.git("add", "extra")
+        self.git("commit", "-qm", "new version")
+        self.cli(*self.handoff("T01", "alice", integration=self.group), expect=4)
+        self.group["run_id"] = "334"
+        self.cli(*self.handoff("T01", "alice", integration=self.group))
+        self.cli(*self.handoff("T01", "alice", integration=dict(self.group, run_id="333")), expect=4)
+        args = ("--card", "T01", "--actor", "alice", "--to", "completed")
+        self.cli(*args, "--record")
+        self.cli(*args, "--sync")
+
+    def test_receipt_scope_and_partial_rejection(self):
+        receipt = self.cli("--receipt", "--card", "T01,T02")["receipt"]
+        for cid in ("T01", "T02"):
+            self.assertIn("### " + cid, receipt)
+        self.cli("--receipt", "--card", "T01,T99", expect=4)
+        self.cli("--receipt", "--card", "T01,T01", expect=4)
+        previous = self.read(self.rel)
+        self.cli(*self.handoff("T02", "alice", rejection="空状态错误"))
+        self.assertEqual(previous, self.read(self.rel))
+        card = self.read(self.rel.replace("T01", "T02"))
+        self.assertFalse(card["sync"]["commit"])
+        self.assertFalse(card["acceptance"]["signoff_run_id"])
+        self.assertEqual(card["handoff"]["retired_run_ids"], ["2"])
+        self.cli(*self.handoff("T01", "alice", integration=self.group), expect=4)
+
+    def test_wrong_commit_is_not_a_test_result(self):
+        card = self.read(self.rel)
+        card["sync"]["commit"] = self.two
+        self.write_json(self.rel, card)
+        self.cli(*self.handoff("T01", "alice", integration=self.group), expect=4)

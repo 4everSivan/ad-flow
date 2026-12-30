@@ -18,6 +18,8 @@ Run everything from the target project root with the installed `scripts/adflow-v
 | Card checkpoint | `--card ID --receipt` | Forward the fact rows verbatim, even on failure; fill only 未覆盖 and 需要你 |
 | Trial observation | `--warn-only` | Downgrades ERROR to WARN; never passing evidence |
 
+For explicitly scoped batch receipts use `--card T01,T02 --receipt`. See [scheduling and acceptance](../templates/docs/devel-README.md.tpl) for the requires, integration and rejection inputs. Record separate handoffs and confirmations per card.
+
 ## Writes
 
 Before A6, use the [discussion and batch contract](../templates/docs/design/README.md.tpl). The plan rechecks design content on apply. A missing branch defaults to the actual local branch where available.

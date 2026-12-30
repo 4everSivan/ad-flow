@@ -55,7 +55,8 @@ class RecoveryTests(CollaborationFixture):
             "tracked": lambda: self.write("export.py", "def select(rows): return rows\n"),
             "staged": lambda: (self.write("export.py", "def select(rows): return rows[::-1]\n"),
                                self.git("add", "export.py")),
-            "design": lambda: self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->\n新规则\n"),
+            "design": lambda: self.write("docs/devel/design/01-core.md",
+                                         (self.root / "docs/devel/design/01-core.md").read_text() + "\n新规则\n"),
         }
         for stop, expected in (("T01.json", ("in_progress", "in_progress")),
                                ("index.json", ("completed", "in_progress"))):
@@ -331,6 +332,12 @@ class CommitEvidenceTests(CollaborationFixture):
 
     def test_change_closure_allows_only_authorized_documents(self):
         self.prepare_change()
+        from adflow.core import digest, discussion
+        text = (self.root / "docs/devel/design/01-core.md").read_text()
+        card = self.read(self.change_path)
+        card["design"]["modified"] = True
+        card["discussion"] = digest(discussion(text, "Core"))
+        self.write_json(self.change_path, card)
         self.cli("--card", "C001", "--claim", "alpha")
         self.write("sort.py", "def order(rows): return sorted(rows, key=str)\n")  # 实测的是未提交实现
         self.verify_change()
@@ -340,7 +347,7 @@ class CommitEvidenceTests(CollaborationFixture):
         self.assertTrue(any("收口基准不一致" in m for m in self.gap(result)), result["findings"])
         self.assertIn("COMMIT_EVIDENCE_GAP", self.refused(*closing, "--sync"))
         self.write("CHANGELOG.md", "C001 排序\n")
-        self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->\n排序规则已回写\n")
+        self.write("docs/devel/design/01-core.md", text + "\n排序规则已回写\n")
         self.git("add", "sort.py", "CHANGELOG.md", "docs/devel/design/01-core.md")
         self.git("commit", "-qm", "merge C001")
         card = self.read(self.change_path)

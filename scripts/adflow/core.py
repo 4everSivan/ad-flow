@@ -488,9 +488,13 @@ def seal_of(card):
 
 def seal_digest(card, track):
     """封记覆盖终态所依据的内容；归档时才填的 sync.tag、协作字段与 gate 不在其中。"""
-    return digest([card.get("id"), card.get("status"), card.get("lane"), proof_of(card, track),
+    parts = [card.get("id"), card.get("status"), card.get("lane"), proof_of(card, track),
                    card.get("tasks"), card.get("depends_on"), card.get("cancellation"),
-                   (card.get("sync") or {}).get("commit")])
+                   (card.get("sync") or {}).get("commit")]
+    if card.get("workflow") == 2 or card.get("requires") or handoff_of(card).get("integration"):
+        parts.extend([card.get("requires"), card.get("implements"), card.get("discussion"),
+                      handoff_of(card).get("integration")])
+    return digest(parts)
 
 
 def seal(card, track, today):

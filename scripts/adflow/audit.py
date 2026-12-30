@@ -274,6 +274,9 @@ def check_commit_evidence(ctx, card, cid, rel, track):
             ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
                          "交付提交 %s 的实现与实测快照不一致（缺少已实测的改动，或含未经实测的改动）%s"
                          % (commit, differing_paths(ctx, full, implementation_file)))
+    elif note.get("integration") and tested.get("snapshot"):
+        if digest(tree) != tested["snapshot"]:
+            ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel, "交付提交与集成前的单卡实测不一致")
     elif note.get("accepted") and acceptance_digest(
             card, {"closure_snapshot": digest(closure_tree(ctx, tree, card))}) != note["accepted"]:
         ctx.advisory("COMMIT_EVIDENCE_GAP", cid, rel,
@@ -541,6 +544,7 @@ TOOL_ENTRYPOINTS = {
     "adflow.audit": ["audit", "check_release", "run_init"],
     "adflow.query": ["next_id", "scoped_topic_query", "topic_history"],
     "adflow.views": ["CLOSURE_RECHECK", "acceptance_digest", "closure_matches", "closure_tree",
+                     "commit_tree", "dependency_plan", "needs_integration", "integration_matches",
                      "implementation_file", "LIGHT_LINES", "light_delivery", "light_siblings", "signoff_matches", "work_view", "workspace"],
     "adflow.ops": ["after_write", "put_file", "record_gates", "recover", "render_receipt",
                    "require_card_clean", "update_card", "write_notes", "writer"],
@@ -927,6 +931,11 @@ def check_advisories(ctx, cards):
                              (topic, topic, key, cid))
         if (card.get("gate") or {}).get("last_failure"):
             ctx.advisory("GATE_RECHECK_FAILED", cid, rel, "上次完整复核失败，已保留成功依据")
+        if cid == ctx.proposed_id and card.get("status") in TERMINAL:
+            from .views import integration_matches, needs_integration, workspace
+            if (needs_integration(card) and ctx.load_json(rel).get("status") != "verified"
+                    and not integration_matches(ctx, card, workspace(ctx))):
+                ctx.hard("CONTRACT_INCOMPLETE", cid, rel, "缺少当前组合的真实联调与全量测试证据")
         if cid == ctx.proposed_id and card.get("status") in CLOSED:
             check_commit_evidence(ctx, card, cid, rel, track)
             if is_light(card):
@@ -1136,8 +1145,10 @@ def audit(ctx, args=None):
         ctx.card_focus = args.card
     if args and args.record:
         ctx.record_ids = {cid for _, _, cid in cards if args.card is None or cid == args.card}
-    if args and args.card and not any(cid == args.card for _, _, cid in cards):
-        ctx.hard("TRANSITION_CARD", args.card, "-", "目标卡不存在于活跃卡池")
+    if args and args.card:
+        ids = args.card.split(",") if getattr(args, "receipt", False) else [args.card]
+        if len(set(ids)) != len(ids) or any(not any(cid == key for _, _, cid in cards) for key in ids):
+            ctx.hard("TRANSITION_CARD", args.card, "-", "目标卡不存在于活跃卡池或重复")
     if args and args.to:
         propose_state(ctx, cards, args.card, args.to)
     for rel, card, cid in cards:

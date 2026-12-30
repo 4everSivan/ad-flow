@@ -17,4 +17,5 @@ sh -n scripts/adflow-verify
 scripts/adflow-verify --list-checks --check-code UPDATE_AVAILABLE --json
 scripts/adflow-verify --check-update --json
 scripts/adflow-verify --json --compact
+scripts/adflow-verify --ready --json --compact >/dev/null
 scripts/adflow-verify --board --json
