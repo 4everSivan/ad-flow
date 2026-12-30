@@ -39,6 +39,21 @@ class CollaborationFixture(fixture.ScaffoldFixture):
         path.write_text(json.dumps(fields, ensure_ascii=False), encoding="utf-8")
         return ("--card", card, "--checkpoint", str(path)) + (("--actor", actor) if actor else ())
 
+    def interrupt(self, argv, stop_name):
+        """在指定受管文件写入前抛出中断；返回清单摘要（无清单时为 None）。"""
+        from adflow import ops
+        real = ops.put_file
+
+        def stop(path, data, before):
+            if path.name == stop_name:
+                raise KeyboardInterrupt
+            return real(path, data, before)
+
+        with patch.object(ops, "put_file", stop), self.assertRaises(KeyboardInterrupt):
+            av.main([str(self.root), *argv, "--json"])
+        journal = self.root / av.JOURNAL
+        return av.digest(self.read(av.JOURNAL)) if journal.exists() else None
+
     def apply(self, options, key, expect=0):
         return self.cli("--scaffold", "new-card", "--apply", key, *options, expect=expect)
 

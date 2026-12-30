@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 import test_scaffold as fixture
 from test_collaboration import CollaborationFixture, av
@@ -28,21 +27,6 @@ class RecoveryTests(CollaborationFixture):
         self.write_json(self.rel, card)
         self.cli(*self.handoff(actor="agent1", evidence_run_id="123"))
         self.cli(*self.sync_args, "--record")
-
-    def interrupt(self, argv, stop_name):
-        """在指定受管文件写入前抛出中断；返回清单摘要（无清单时为 None）。"""
-        from adflow import ops
-        real = ops.put_file
-
-        def stop(path, data, before):
-            if path.name == stop_name:
-                raise KeyboardInterrupt
-            return real(path, data, before)
-
-        with patch.object(ops, "put_file", stop), self.assertRaises(KeyboardInterrupt):
-            av.main([str(self.root), *argv, "--json"])
-        journal = self.root / av.JOURNAL
-        return av.digest(self.read(av.JOURNAL)) if journal.exists() else None
 
     def statuses(self):
         return self.read(self.rel)["status"], self.read(self.idx)["tasks"]["T01"]["status"]
