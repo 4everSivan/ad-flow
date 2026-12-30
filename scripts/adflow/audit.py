@@ -15,6 +15,7 @@ from .core import (
     PLACEHOLDER_FIELDS, PLACEHOLDER_VALUES, SETTLED, SRC_PATH_RE, STANDARD_FILES,
     STATUSES, TAG_COMMENT_RE, TAG_RE, TERMINAL, TOOL_FILES, TOOL_VERSION_RE,
     TOPIC_KEYS, TOPIC_RE, TRACK_TERMINAL, TRANSITIONS,
+    design_rules, digest, discussion, discussion_gap, rule_checks,
     batch_manifests, check_duplicate_keys, checks_accepted, checks_of, digest, disk_rel, hotfix_days, is_light,
     is_readme, known_gap,
     ledger_cards, ledger_rel, legacy_schema_target, mentions, norm_version, runid_ok, seal_issue, seal_of, version_key,
@@ -74,9 +75,10 @@ def check_structural(ctx, card, cid, rel, track):
     doc = t.get("design_doc")
     topic = t.get("design_topic")
 
-    if card.get("lane") is not None:
+    if card.get("lane") is not None and card.get("lane") not in (
+            ("standard", "major") if track == "change" else ("single", "standard", "stage")):
         issues = [text for bad, text in (
-            (not is_light(card), "lane 仅支持 light"), (track != "change", "仅变更卡可用轻量流程"),
+            (not is_light(card), "未知的卡片子类型"), (track != "change", "仅变更卡可用轻量流程"),
             (card.get("is_hotfix"), "Hotfix 须走标准 C 卡"),
             ((card.get("design") or {}).get("modified") is True, "改动设计规则须走标准 C 卡")) if bad]
         if issues:
@@ -97,12 +99,24 @@ def check_structural(ctx, card, cid, rel, track):
     if design_doc and is_readme(design_doc):
         ctx.hard("NO_README_AS_DESIGN_DOC", cid, rel, "design.doc 指向 README: %s" % design_doc)
 
-    # P5 二值契约对称
+    if card.get("workflow") == 2 and doc and ctx.exists(doc) and card["status"] not in SETTLED:
+        text = ctx.read_text(doc)
+        assigned = card.get("implements") or []
+        issues = rule_checks(card, design_rules(text))
+        if track == "task" or card.get("discussion") or (card.get("design") or {}).get("modified") is True:
+            record = discussion(text, topic)
+            error = discussion_gap(record, assigned if not issues else [])
+            if error or card.get("discussion") != digest(record):
+                issues.append(error or "讨论依据已变化，请重新核对批准范围")
+        for issue in issues:
+            ctx.hard("CONTRACT_INCOMPLETE", cid, rel, issue)
+
+    # P5 期望必填，失败条件可选
     for c in checks_of(card):
-        ti = str(c.get("true_if", "")).strip()
+        ti = c["true_if"].strip() if isinstance(c.get("true_if"), str) else ""
         fi = str(c.get("false_if", "")).strip()
-        if not ti or not fi:
-            ctx.hard("CONTRACT_INCOMPLETE", cid, rel, "checks[].true_if/false_if 不完整: %r" % c.get("item"))
+        if not ti:
+            ctx.hard("CONTRACT_INCOMPLETE", cid, rel, "checks[].true_if 缺失: %r" % c.get("item"))
         elif ti == fi:
             ctx.hard("CONTRACT_SYMMETRIC", cid, rel, "true_if 与 false_if 相同: %r" % c.get("item"))
 

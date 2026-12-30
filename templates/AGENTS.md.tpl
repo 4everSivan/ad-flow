@@ -14,11 +14,11 @@
 
 ### 1. 功能设计入口
 
-新能力按[任务流程](docs/devel/task/README.md#grill-me)和用户至少讨论一轮，再定稿设计、里程碑及依赖。批准设计不代表已实现。按可独立验收的边界拆卡，运行 `--scaffold new-card --plan --track task --design-topic NAME --title TEXT --card-version VER --branch NAME --milestone M [--design-doc PATH] [--todo TEXT] --json`。依赖全部 completed 后开工。
+先查事实并说明讨论级别。新增能力、改变规则或有取舍时按[Grill-me](docs/devel/task/README.md#grill-me)讨论，批准后拆卡。依据和分级输入见[设计中心](docs/devel/design/README.md)。运行 `--scaffold new-card --plan --track task --design-topic NAME --title TEXT --card-version VER --branch NAME --milestone M [--design-doc PATH] [--todo TEXT] --json`。
 
 ### 2. Bug 修复入口
 
-缺陷、微调和重构按[变更流程](docs/devel/change/README.md)。已明确的事项可直接建 C 卡，已有待办保留到登记成功。按上面的计划命令改用 `--track change` 并省略里程碑。不改设计规则、非故障抢修、一项实测即可验收的小改动加 `--light` 并省略设计主题，实测后直接 closed；用户要求先看，或改动超过 100 行时，等用户确认再关闭；改了设计正文须另建标准卡。标准 C 卡人工验收后 verified，在本卡分支回写必要设计与 CHANGELOG 并 closed，再按授权合入。驳回作废旧确认，同卡返工。用户决定不再推进的卡用 `--card ID --cancel 理由 --confirm-quote "原话"` 取消，不删卡。S1/P0 仅可在授权范围内先修后补，恢复后 24 小时内补齐，逾期阻断其他卡。
+缺陷、微调和重构按[变更流程](docs/devel/change/README.md)。确认缺陷后建卡，同目的同风险且可同验同退的小改可合卡。按上面的计划命令改用 `--track change` 并省略里程碑。不改设计规则、非故障抢修、一项实测即可验收的小改动加 `--light` 并省略设计主题，实测后直接 closed；用户要求先看，或改动超过 100 行时，等用户确认再关闭；改了设计正文须另建标准卡。标准 C 卡人工验收后 verified，在本卡分支回写必要设计与 CHANGELOG 并 closed，再按授权合入。驳回作废旧确认，同卡返工。用户决定不再推进的卡用 `--card ID --cancel 理由 --confirm-quote "原话"` 取消，不删卡。S1/P0 仅可在授权范围内先修后补，恢复后 24 小时内补齐，逾期阻断其他卡。
 
 ### 3. 建卡、交接与节点回执
 

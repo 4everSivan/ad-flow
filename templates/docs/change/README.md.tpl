@@ -31,7 +31,7 @@ C 卡承载缺陷修复、功能回调、参数或契约调整及重构，记录
 | `why` / `changes` / `not_doing` | 原因、前后差异和影响，以及不做什么 | 以实际修复校正描述 |
 | `symptom` / `reproduce` / `root_cause` | 仅缺陷：现象与来源、复现、根因 | 补 `regression_test` |
 | `implements` / `related` | 规则编号、相关卡，没有则删去 | — |
-| `verification` | 预定义各项 `true_if` / `false_if`，结果先留 `null` | 真实 `evidence`、`run_id`、结果（接受的缺口写 `gap`）、人工原话、`signoff` 与 `signoff_run_id` |
+| `verification` | 预定义各项 `true_if`，可选 `false_if`，结果先留 `null` | 真实 `evidence`、`run_id`、结果（接受的缺口写 `gap`）、人工原话、`signoff` 与 `signoff_run_id` |
 | `sync` / `gate` | 保留模板默认值 | 真实提交、回写情况及工具记录的门禁结果 |
 
 `target.design_doc` 使用项目根目录相对路径，指向具体设计正文，不能指向 README；主题与正文的 `<!-- @topic: TopicName -->` 一致。命令使用必要路径不违反源码影响范围脱钩规则。

@@ -6,7 +6,7 @@
 
 ## 阶段一：选择流程并建卡
 
-1. **选择流程**：
+1. **选择流程**：先核实问题。改变规则、重构有取舍时按[讨论入口](../templates/docs/task/README.md.tpl#grill-me)完成讨论，按设计中心说明用批量输入标记。共同目的、可同验同退且风险一致的小改动可合并，仍逐项说明。
 
    | 情形 | 流程 |
    |---|---|
@@ -17,11 +17,11 @@
 2. **只读计划**：运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`。
 3. **落盘**：`executable` 为 true 时核对卡号、设计、目标文件与待办原文，保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；为 false 时处理 `missing` 与 `blocked_by` 后重新计划。不手抄模板、不手写登记，待办行由工具在登记成功后移出。
 4. **补全内容**：
-   - `target.module`；设计文档、主题与设计版本已由计划写入，设计有未提交的修改时版本留空，先提交设计再填；设计只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
+   - `target.module`；设计文档、主题与设计版本已由计划写入，先提交涉及的设计再建卡；设计只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
    - `why`（为什么改）、`changes`（前后差异与影响）与 `not_doing`（不做什么）；
    - 缺陷另填 `symptom`（现象与来源）、`reproduce`（复现步骤、实际与期望结果）、`root_cause`（根因与确认方式）和 `regression_test`；其他类型删去这四项；
    - `implements`（规则编号）与 `related`（相关卡），没有则删去；
-   - `verification.checks` 各项的 `true_if` 与 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
+   - `verification.checks` 各项的 `true_if` 与可选 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
 
 ---
 

@@ -69,8 +69,8 @@ CHECKS = {
         "WARN", "无 Git 环境，跳过 commit 祖先校验",
         "在目标项目的 Git 仓库内复核 sync.commit 与交付的关联；本项表示环境跳过，不是通过证据。"),
     "CONTRACT_INCOMPLETE": (
-        "ERROR", "验收项缺少 true_if/false_if",
-        "为每个验收项补齐 true_if（通过条件）与 false_if（失败条件），两者描述同一行为的两侧边界。"),
+        "ERROR", "讨论、规则或验收契约不完整",
+        "核对设计讨论依据、规则与检查，补齐 true_if 期望结果。false_if 可选。"),
     "CONTRACT_SYMMETRIC": (
         "ERROR", "true_if 与 false_if 相同",
         "分别写出通过条件与失败条件，不能复用同一段判据。"),

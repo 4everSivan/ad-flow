@@ -20,6 +20,8 @@ Run everything from the target project root with the installed `scripts/adflow-v
 
 ## Writes
 
+Before A6, use the [discussion and batch contract](../templates/docs/design/README.md.tpl). The plan rechecks design content on apply. A missing branch defaults to the actual local branch where available.
+
 | Situation | Command | Before and after |
 |---|---|---|
 | Create a card | `--scaffold new-card --plan --track change\|task --design-topic NAME --title TEXT --card-version VER --branch NAME [--design-doc PATH] [--todo TEXT] [--milestone NAME] --json` | Tasks need a milestone. If `executable` is `false`, supply `missing` and clear `blocked_by`, then plan again |

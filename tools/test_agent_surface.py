@@ -97,7 +97,7 @@ class AgentSurfaceTests(unittest.TestCase):
                 self.assertIn(link, text)
                 before_plan = text.split("--scaffold new-card --plan", 1)[0]
                 self.assertIn(link, before_plan)
-        self.assertNotIn("grill-me", self.text(SURFACES["change SOP"]).lower())
+        self.assertIn("../" + prompt, self.text(SURFACES["change SOP"]))
 
     def test_source_checkout_reuses_card_templates(self):
         for name in ("change-template.json", "task-template.json"):

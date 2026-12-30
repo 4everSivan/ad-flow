@@ -537,7 +537,8 @@ class CollaborationTests(CollaborationFixture):
                 {"file": file, "topic": "Core", "status": status}]}]})
 
         # 登记 draft、正文 baseline：任何写法、自动查找与批量输入都判为冲突，且不写任何文件。
-        self.write(doc, "> **status** baseline\n<!-- @topic: Core -->")
+        original = (self.root / doc).read_text()
+        self.write(doc, "> **status** baseline\n" + original)
         for file in variants:
             registry(file, "draft")
             for name in variants:
@@ -583,7 +584,7 @@ class CollaborationTests(CollaborationFixture):
             missing = self.run_json(*self.task, "--design-doc", name)["scaffold"]["missing"]
             self.assertTrue(any(reason in m for m in missing), missing)
         (self.root / "docs/devel/index.json").unlink()
-        self.write(doc, "<!-- @topic: Core -->")
+        self.write(doc, original)
         legacy = self.run_json(*self.task, "--design-doc", "./" + doc)["scaffold"]
         self.assertEqual((legacy["executable"], legacy["baseline"]), (True, "unknown"))
 
@@ -742,6 +743,11 @@ class CollaborationTests(CollaborationFixture):
     def test_change_must_verify_before_closing(self):
         self.prepare_change()
         path = self.change_path
+        # 旧卡保留 design.modified=true 时的回写语义，不追溯新版讨论记录。
+        original = self.read(path)
+        original.pop("workflow")
+        original["design"]["modified"] = True
+        self.write_json(path, original)
         self.cli("--card", "C001", "--claim", "alpha")
         args = self.change_args
         self.assertIn("CLOSURE_GAP", self.cli(*args, "closed", "--record")["summary"]["codes"])

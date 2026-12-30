@@ -99,7 +99,7 @@ scripts/adflow-verify --release <version> --json
 [{"track":"task","design_topic":"Market","title":"订阅报价","card_version":"v2.0.0","branch":"feat/subscribe","milestone":"M1","fields":{"depends_on":["T05"]}}]
 ```
 
-可选 fields 支持 goal、why、tasks、changes、depends_on，子任务须 done=false，禁止预填代签或收口记录。明确同批依赖、分支和每项验收目标后再实施。[轻量卡](devel/change/README.md#轻量卡)单卡加 `--light`，批量写 `"light": true`，不填设计主题。
+子任务 done=false，禁止预填结果。扩展字段见[设计中心](devel/design/README.md)。[轻量卡](devel/change/README.md#轻量卡)单卡加 `--light`，批量写 `"light": true`，不填设计主题。
 
 ### 查询与审查
 
