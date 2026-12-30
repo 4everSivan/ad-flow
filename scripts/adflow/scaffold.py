@@ -112,11 +112,12 @@ def scaffold_plan(ctx, args, allocation=None):
     template = STANDARD_FILES[SCAFFOLD_TEMPLATE[track]]
     index_rel = "docs/devel/%s/index.json" % track
     card_rel = "docs/devel/%s/%s.json" % (track, card_id)
-    lane = getattr(args, "lane", None) or ("light" if getattr(args, "light", False) else "standard")
-    if not getattr(args, "light", False) and lane not in (("micro", "light", "standard", "major") if track == "change"
-                    else ("single", "standard", "stage")) or (getattr(args, "light", False) and lane != "light"):
+    quick = getattr(args, "light", False)
+    lane = getattr(args, "lane", None) or ("light" if quick else "standard")
+    allowed = ("micro", "light", "standard", "major") if track == "change" else ("single", "standard", "stage")
+    if (quick and lane != "light") or (not quick and lane not in allowed):
         raise ValueError("子类型与轨道或 --light 不匹配")
-    light = lane in ("light", "micro") or bool(getattr(args, "light", False))
+    light = lane in ("light", "micro")
     if not args.branch:
         args.branch = (ctx.git_out("symbolic-ref", "--short", "-q", "HEAD") or "").strip()
     missing = [label for name, label in SCAFFOLD_REQUIRED if not (getattr(args, name) or "").strip()
@@ -179,7 +180,8 @@ def scaffold_plan(ctx, args, allocation=None):
     modern = card.get("workflow") == 2
     text = ctx.read_text(design_doc) if anchor_ok else ""
     numbered = design_rules(text)
-    if anchor_ok and ctx.git_ok() and not design_version(ctx, design_doc)["commit"]:
+    pinned = design_version(ctx, design_doc) if anchor_ok else {}
+    if anchor_ok and ctx.git_ok() and not pinned["commit"]:
         missing.append("先提交设计正文，再按已提交版本建卡")
     if modern:
         if not light and lane != "standard":
@@ -228,6 +230,10 @@ def scaffold_plan(ctx, args, allocation=None):
         elif modern:
             for check in proof.get("checks", []):
                 check.pop("rule", None)
+    if set(fields.get("deferred", [])) - set(numbered):
+        missing.append("暂不实施的规则编号须存在")
+    if set(fields.get("deferred", [])) & set(fields.get("implements", [])):
+        missing.append("同一编号不能同时实施和暂缓")
     if modern and (fields.get("implements") or checks):
         missing.extend(rule_checks(card, numbered))
     card["created"] = ctx.today
@@ -247,7 +253,7 @@ def scaffold_plan(ctx, args, allocation=None):
         if design_doc:
             target["design_doc"] = design_doc
         if anchor_ok and "design_version" in target:
-            target["design_version"] = design_version(ctx, design_doc)
+            target["design_version"] = pinned
     if track == "change" and isinstance(card.get("design"), dict):  # 新模板只在 target 记设计位置
         if args.design_topic and "topic" in card["design"]:
             card["design"]["topic"] = args.design_topic
@@ -325,8 +331,6 @@ def scaffold_plan(ctx, args, allocation=None):
                                                "已匹配" if todo["present"] else "未匹配"))
     if track == "task":
         lines.append("  里程碑：%s" % (args.milestone or "未指定"))
-    lines.append("缺少输入：%s" % ("、".join(missing) or "无"))
-    lines.append("说明：计划只读。核对建议卡号与拟变更后，按建卡 SOP 落盘并复核。")
     return data, "\n".join(lines)
 
 
@@ -390,21 +394,26 @@ def prepare_scaffolds(ctx, args):
             claimed.add(key)
         plans.append(plan)
         descriptions.append(description)
+    owners = {}
+    for card in list(ctx.all_ids.values()) + [p["writes"][0]["content"] for p in plans]:
+        target = card.get("target")
+        doc = target.get("design_doc") if isinstance(target, dict) else None
+        if isinstance(doc, str) and card.get("status") != "cancelled":
+            for field in ("implements", "deferred"):
+                values = card.get(field)
+                if isinstance(values, list):
+                    owners.setdefault(doc, set()).update(v for v in values if isinstance(v, str))
     for plan in plans:
         doc = plan["design"]["doc"]
         if plan["track"] != "task" or not plan["design"]["anchor_ok"]:
             continue
-        assigned = set()
-        for other in list(ctx.all_ids.values()) + [p["writes"][0]["content"] for p in plans]:
-            if ((other.get("target") or {}).get("design_doc") == doc and other.get("status") != "cancelled"):
-                for field in ("implements", "deferred"):
-                    values = other.get(field)
-                    if isinstance(values, list):
-                        assigned.update(v for v in values if isinstance(v, str))
-        orphaned = set(design_rules(ctx.read_text(doc))) - assigned
+        orphaned = set(design_rules(ctx.read_text(doc))) - owners.get(doc, set())
         if orphaned:
             plan["missing"].append("规则未分配或未标明暂不做：" + "、".join(sorted(orphaned)))
             plan["executable"] = False
+    for i, plan in enumerate(plans):
+        descriptions[i] += "\n缺少输入：%s" % ("、".join(plan["missing"]) or "无")
+    descriptions.append("说明：计划只读。核对建议卡号与拟变更后，按建卡 SOP 落盘并复核。")
     batch = args.batch or getattr(args, "batch_items", None) is not None
     summary = ({"cards": plans, "executable": all(p["executable"] for p in plans)}
                if batch else plans[0])

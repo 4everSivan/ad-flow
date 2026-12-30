@@ -80,7 +80,10 @@ class Project:
             (self.root / entry["dest"]).chmod(source.stat().st_mode & 0o777)
         self.write("docs/devel/design/01-列表.md",
                    "# 列表\n\n> **created**: 2026-01-05 ｜ **last-change**: 2026-01-05 ｜ **status**: baseline\n\n"
-                   "<!-- @topic: Listing -->\n\n## 3. 规范\n\n列表按数值升序返回。\n")
+                   "<!-- @topic: Listing -->\n"
+                   '<!-- @grill: {"topic":"Listing","level":"L1","question":"范围？",'
+                   '"decision":"导出列表","approval":"按列表实现"} -->'
+                   "\n\n## 3. 规范\n\n列表按数值升序返回。\n")
         index = self.read("docs/devel/index.json")
         for item in index["subsystems"]:
             if item.get("name") == "design":

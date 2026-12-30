@@ -36,6 +36,9 @@ graph TD
 ### 4.2 核心业务规则
 
 <!-- @topic: MarketService -->
+<!-- @grill: {"topic":"MarketService","level":"L1","question":"如何避免多标的混写？","decision":"逐行携带标的代码","approval":"采用七元组","rules":["R2.3"]} -->
+
+- **R2.3** 入库前每条日 K 记录都须携带标的代码。
 
 1. **日K启动引导与全量拉取**：
    * 实例启动时，对自选股与关注标的集拉取全量历史日K；
