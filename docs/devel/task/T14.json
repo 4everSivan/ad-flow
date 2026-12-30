@@ -8,7 +8,54 @@
   "status": "in_progress",
   "branch": "feat/M9-workflow",
   "depends_on": [],
-  "handoff": {},
+  "handoff": {
+    "tested": {
+      "snapshot": "89ddb782bd4ebf80290a93a9c3186b2be1f0824cb2f8d07c210f747c0e3ab54d",
+      "run_id": "local-20261230-10-14",
+      "checks": "9b7cadf62f15be66a4a7907e5ebd65a46b79eb71ceaf15058685432d25a0308b",
+      "head": "d4e5a738e89eed199cdd2c404b389b165ea6b225"
+    },
+    "unverified": [
+      "未进行陌生 Agent 多模型对照，无法仅凭记录判定真实对话质量。"
+    ],
+    "next_action": "等待用户确认 M9 批次或列明的通过范围，按卡同步。",
+    "checkpoint": {
+      "branch": "feat/M9-workflow",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    },
+    "integration": {
+      "members": [
+        "T14",
+        "T15",
+        "T16"
+      ],
+      "run_id": "local-20261230-10-916",
+      "evidence": "61aa66a 全量 353/353，治理复核 Exit 0，Bruce 临时副本升级前后 Exit 0，258 行自定义内容全部保留。",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "versions": {
+        "T14": {
+          "commit": "d4e5a738e89eed199cdd2c404b389b165ea6b225",
+          "run_id": "local-20261230-10-14",
+          "checks": "9b7cadf62f15be66a4a7907e5ebd65a46b79eb71ceaf15058685432d25a0308b",
+          "inputs": "969867157da77c377a9b32241c4ca763ee76ff69ce585aedff9d53ab9b0b48e4"
+        },
+        "T15": {
+          "commit": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb",
+          "run_id": "local-20261230-10-15",
+          "checks": "f4cddfeff5318e20645cd50546f86c0a433c99ed8ff8eb9002552c45322e8617",
+          "inputs": "177342504bd99cff28b3b3a7ff431799cb4ca9023028d5180fe248e67e81a1aa"
+        },
+        "T16": {
+          "commit": "61aa66abe6eb810016fa63769561091caa3e610c",
+          "run_id": "local-20261230-10-16",
+          "checks": "a40dcd68c6d9dc63fc5ebed0a234932f2e0fc64e9929822327448f71a5b60101",
+          "inputs": "6ba621ad6562c12dc84c581869e2cc4a3234c8024056a087a3bc5114b3468b23"
+        }
+      },
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    }
+  },
   "target": {
     "module": "M9 / 需求分级、设计依据与按需建卡",
     "design_doc": "docs/devel/design/09-研发全流程优化.md",
@@ -107,7 +154,7 @@
         "R1.5",
         "R1.6"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-2",
@@ -121,7 +168,7 @@
         "R2.5",
         "R2.6"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-3",
@@ -137,7 +184,7 @@
         "R3.7",
         "R3.8"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-4",
@@ -152,7 +199,7 @@
         "R4.6",
         "R4.7"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-5",
@@ -163,7 +210,7 @@
         "R7.2",
         "R7.3"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-6",
@@ -177,7 +224,7 @@
         "R11.5",
         "R11.6"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-7",
@@ -190,7 +237,7 @@
         "R12.4",
         "R12.5"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T14-8",
@@ -203,12 +250,12 @@
         "R13.4",
         "R13.5"
       ],
-      "done": false
+      "done": true
     }
   ],
   "acceptance": {
-    "result": null,
-    "run_id": "",
+    "result": true,
+    "run_id": "local-20261230-10-14",
     "user_quote": "",
     "signoff": "",
     "signoff_run_id": "",
@@ -225,8 +272,8 @@
         "item": "3.2 两条入口 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "核对两条入口。新能力先讨论，微型修正可走 L0，微型改规则不放行。"
       },
       {
         "rule": [
@@ -240,8 +287,8 @@
         "item": "3.3 设计文档写到什么程度 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "读取 09 基线 106 条规则，排除代码示例和段落引用，重号用例被拒。"
       },
       {
         "rule": [
@@ -257,8 +304,8 @@
         "item": "3.4 卡片写到什么程度 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "本卡 46 条规则均能找到对应检查，省略 false_if 通过，漏查被拒。"
       },
       {
         "rule": [
@@ -273,8 +320,8 @@
         "item": "3.5 卡片内容 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "对照生成 BugFix 与 Refactor，后者不含 4 个缺陷字段，旧模板用例通过。"
       },
       {
         "rule": [
@@ -285,8 +332,8 @@
         "item": "3.8 拆分时由工具核对 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "三卡规则交集为空，合计 106 条。R9.1 计划通过，R99.99 越界被拒。"
       },
       {
         "rule": [
@@ -300,8 +347,8 @@
         "item": "3.12 Grill-me 分级讨论 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "实际计划识别 L3。缺批准、错主题、L3 依据不全和计划后改设计均阻断。"
       },
       {
         "rule": [
@@ -314,8 +361,8 @@
         "item": "3.13 任务分类与合并建卡 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "核对 C 四类与 T 三类入口，微型批量用例沿用 main 并记录原因和改动。"
       },
       {
         "rule": [
@@ -328,20 +375,20 @@
         "item": "3.14 统一核心与按需扩展 正反例与规则核对",
         "true_if": "有效讨论可复用，缺依据、规则或检查时拒绝；旧卡与轻量入口可读",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "规划、脚手架和命令入口 36 项通过。Bruce 副本升级保留 258 行自定义内容。"
       },
       {
         "item": "全量回归",
         "true_if": "统一检查退出 0",
         "false_if": "有失败或漏跑",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "M9 组合 61aa66a 统一检查 353/353，无失败或跳过，退出 0。"
       }
     ]
   },
   "sync": {
-    "commit": "",
+    "commit": "d4e5a738e89eed199cdd2c404b389b165ea6b225",
     "tag": ""
   },
   "seal": {

@@ -8,7 +8,54 @@
   "status": "in_progress",
   "branch": "feat/M9-workflow",
   "depends_on": [],
-  "handoff": {},
+  "handoff": {
+    "tested": {
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6",
+      "run_id": "local-20261230-10-16",
+      "checks": "a40dcd68c6d9dc63fc5ebed0a234932f2e0fc64e9929822327448f71a5b60101",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c"
+    },
+    "unverified": [
+      "Bruce 只在临时副本演练，未对原项目安装、推送或发布。"
+    ],
+    "next_action": "等待用户确认 M9 批次或列明的通过范围，按卡同步。",
+    "checkpoint": {
+      "branch": "feat/M9-workflow",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    },
+    "integration": {
+      "members": [
+        "T14",
+        "T15",
+        "T16"
+      ],
+      "run_id": "local-20261230-10-916",
+      "evidence": "61aa66a 全量 353/353，治理复核 Exit 0，Bruce 临时副本升级前后 Exit 0，258 行自定义内容全部保留。",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "versions": {
+        "T14": {
+          "commit": "d4e5a738e89eed199cdd2c404b389b165ea6b225",
+          "run_id": "local-20261230-10-14",
+          "checks": "9b7cadf62f15be66a4a7907e5ebd65a46b79eb71ceaf15058685432d25a0308b",
+          "inputs": "969867157da77c377a9b32241c4ca763ee76ff69ce585aedff9d53ab9b0b48e4"
+        },
+        "T15": {
+          "commit": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb",
+          "run_id": "local-20261230-10-15",
+          "checks": "f4cddfeff5318e20645cd50546f86c0a433c99ed8ff8eb9002552c45322e8617",
+          "inputs": "177342504bd99cff28b3b3a7ff431799cb4ca9023028d5180fe248e67e81a1aa"
+        },
+        "T16": {
+          "commit": "61aa66abe6eb810016fa63769561091caa3e610c",
+          "run_id": "local-20261230-10-16",
+          "checks": "a40dcd68c6d9dc63fc5ebed0a234932f2e0fc64e9929822327448f71a5b60101",
+          "inputs": "6ba621ad6562c12dc84c581869e2cc4a3234c8024056a087a3bc5114b3468b23"
+        }
+      },
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    }
+  },
   "target": {
     "module": "M9 / 本地提交证据、集成验证与批次验收",
     "design_doc": "docs/devel/design/09-研发全流程优化.md",
@@ -86,7 +133,7 @@
         "R8.4",
         "R8.5"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T16-2",
@@ -101,7 +148,7 @@
         "R9.6",
         "R9.7"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T16-3",
@@ -115,7 +162,7 @@
         "R17.5",
         "R17.6"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T16-4",
@@ -131,12 +178,12 @@
         "R18.7",
         "R18.8"
       ],
-      "done": false
+      "done": true
     }
   ],
   "acceptance": {
-    "result": null,
-    "run_id": "",
+    "result": true,
+    "run_id": "local-20261230-10-16",
     "user_quote": "",
     "signoff": "",
     "signoff_run_id": "",
@@ -152,8 +199,8 @@
         "item": "3.9 验收 正反例与规则核对",
         "true_if": "后续提交保留有效单卡结果，旧组合、错误提交及过期签收不得通过",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "逐卡回执显示规则、检查、结果及证据，重复卡号和不存在的卡号均被拒。"
       },
       {
         "rule": [
@@ -168,8 +215,8 @@
         "item": "3.10 执行与合入 正反例与规则核对",
         "true_if": "后续提交保留有效单卡结果，旧组合、错误提交及过期签收不得通过",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "本次三卡串行共用开发分支且各有提交。核对验收、合入和外部操作权限。"
       },
       {
         "rule": [
@@ -183,8 +230,8 @@
         "item": "3.18 本地提交、实测与集成 正反例与规则核对",
         "true_if": "后续提交保留有效单卡结果，旧组合、错误提交及过期签收不得通过",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "两张卡顺序提交保留首卡单测。错误提交、未提交内容、过期组合、复用旧流水均被拒。"
       },
       {
         "rule": [
@@ -200,20 +247,20 @@
         "item": "3.19 批次验收与部分驳回 正反例与规则核对",
         "true_if": "后续提交保留有效单卡结果，旧组合、错误提交及过期签收不得通过",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "集成专项 3 项通过。原样重试保留确认，更换组合清除本轮签收，驳回一张不改另一张。"
       },
       {
         "item": "全量回归",
         "true_if": "统一检查退出 0",
         "false_if": "有失败或漏跑",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "M9 组合 61aa66a 统一检查 353/353，无失败或跳过，退出 0。"
       }
     ]
   },
   "sync": {
-    "commit": "",
+    "commit": "61aa66abe6eb810016fa63769561091caa3e610c",
     "tag": ""
   },
   "seal": {

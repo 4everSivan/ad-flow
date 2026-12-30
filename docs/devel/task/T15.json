@@ -8,7 +8,54 @@
   "status": "in_progress",
   "branch": "feat/M9-workflow",
   "depends_on": [],
-  "handoff": {},
+  "handoff": {
+    "tested": {
+      "snapshot": "34ea2f1043f84ce2bf7a7b51b9b32f681a0a5a7d0f5ffb4424e2cea1288c8b1e",
+      "run_id": "local-20261230-10-15",
+      "checks": "f4cddfeff5318e20645cd50546f86c0a433c99ed8ff8eb9002552c45322e8617",
+      "head": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb"
+    },
+    "unverified": [
+      "已测本机工作树，未实际委派多会话或跨机器执行。"
+    ],
+    "next_action": "等待用户确认 M9 批次或列明的通过范围，按卡同步。",
+    "checkpoint": {
+      "branch": "feat/M9-workflow",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    },
+    "integration": {
+      "members": [
+        "T14",
+        "T15",
+        "T16"
+      ],
+      "run_id": "local-20261230-10-916",
+      "evidence": "61aa66a 全量 353/353，治理复核 Exit 0，Bruce 临时副本升级前后 Exit 0，258 行自定义内容全部保留。",
+      "head": "61aa66abe6eb810016fa63769561091caa3e610c",
+      "versions": {
+        "T14": {
+          "commit": "d4e5a738e89eed199cdd2c404b389b165ea6b225",
+          "run_id": "local-20261230-10-14",
+          "checks": "9b7cadf62f15be66a4a7907e5ebd65a46b79eb71ceaf15058685432d25a0308b",
+          "inputs": "969867157da77c377a9b32241c4ca763ee76ff69ce585aedff9d53ab9b0b48e4"
+        },
+        "T15": {
+          "commit": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb",
+          "run_id": "local-20261230-10-15",
+          "checks": "f4cddfeff5318e20645cd50546f86c0a433c99ed8ff8eb9002552c45322e8617",
+          "inputs": "177342504bd99cff28b3b3a7ff431799cb4ca9023028d5180fe248e67e81a1aa"
+        },
+        "T16": {
+          "commit": "61aa66abe6eb810016fa63769561091caa3e610c",
+          "run_id": "local-20261230-10-16",
+          "checks": "a40dcd68c6d9dc63fc5ebed0a234932f2e0fc64e9929822327448f71a5b60101",
+          "inputs": "6ba621ad6562c12dc84c581869e2cc4a3234c8024056a087a3bc5114b3468b23"
+        }
+      },
+      "snapshot": "128e749e0024ba95037afa4d5ee1575b37adf85fcdad70f4b6529171b9f417e6"
+    }
+  },
   "target": {
     "module": "M9 / 任务阅读包、依赖判断与并发调度",
     "design_doc": "docs/devel/design/09-研发全流程优化.md",
@@ -97,7 +144,7 @@
         "R5.7",
         "R5.8"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T15-2",
@@ -112,7 +159,7 @@
         "R6.6",
         "R6.7"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T15-3",
@@ -123,7 +170,7 @@
         "R10.2",
         "R10.3"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T15-4",
@@ -135,7 +182,7 @@
         "R14.3",
         "R14.4"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T15-5",
@@ -149,7 +196,7 @@
         "R15.5",
         "R15.6"
       ],
-      "done": false
+      "done": true
     },
     {
       "id": "T15-6",
@@ -163,12 +210,12 @@
         "R16.5",
         "R16.6"
       ],
-      "done": false
+      "done": true
     }
   ],
   "acceptance": {
-    "result": null,
-    "run_id": "",
+    "result": true,
+    "run_id": "local-20261230-10-15",
     "user_quote": "",
     "signoff": "",
     "signoff_run_id": "",
@@ -187,8 +234,8 @@
         "item": "3.6 卡片链接 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "实测读取已提交设计版本，检查引用与实际分支，交接记录不固化本机路径。"
       },
       {
         "rule": [
@@ -203,8 +250,8 @@
         "item": "3.7 任务阅读包 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "三份阅读包分别取回 46、34、26 条有效规则。修改契约用例能列出前后差异。"
       },
       {
         "rule": [
@@ -215,8 +262,8 @@
         "item": "3.11 同时发生与中断 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "领取、交接锁、中断恢复与失效计划用例通过。单卡失败时无关卡可交接。"
       },
       {
         "rule": [
@@ -228,8 +275,8 @@
         "item": "3.15 分支与工作树 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "主干领取新标准 T 被拒，切换分支更新实际位置，另一工作树重复领取被拒。"
       },
       {
         "rule": [
@@ -243,8 +290,8 @@
         "item": "3.16 依赖与交付条件 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "定向验证四类依赖。两个步骤中仅一个受限时放行另一项；缺实现不能交付。"
       },
       {
         "rule": [
@@ -258,20 +305,20 @@
         "item": "3.17 并发规划与调度 正反例与规则核对",
         "true_if": "展示规则变更和协作范围，四类依赖按阶段阻塞，无关任务继续",
         "false_if": "规则遗漏或负例错误放行",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "调度、协作与 Hotfix 共 36 项通过。组合回归另验同模块分组和跨树重领。"
       },
       {
         "item": "全量回归",
         "true_if": "统一检查退出 0",
         "false_if": "有失败或漏跑",
-        "result": null,
-        "evidence": ""
+        "result": true,
+        "evidence": "M9 组合 61aa66a 统一检查 353/353，无失败或跳过，退出 0。"
       }
     ]
   },
   "sync": {
-    "commit": "",
+    "commit": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb",
     "tag": ""
   },
   "seal": {
