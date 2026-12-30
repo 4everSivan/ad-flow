@@ -1,12 +1,10 @@
 {
   "$schema": "adflow-change-index-v1",
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-30",
   "topics": {
     "AgentWorkflow": {
       "design_doc": "docs/devel/design/03-研发协作与交接.md",
-      "changes": [
-        "C031"
-      ]
+      "changes": []
     },
     "CommitEvidence": {
       "design_doc": "docs/devel/design/06-提交证据校验.md",
@@ -33,14 +31,5 @@
       "changes": []
     }
   },
-  "cards": {
-    "C031": {
-      "status": "closed",
-      "title": "新增前端领域代码编写规范",
-      "version": "v1.12.0",
-      "branch": "feat/C031-frontend-standards",
-      "file": "docs/devel/change/C031.json",
-      "topic": "AgentWorkflow"
-    }
-  }
+  "cards": {}
 }

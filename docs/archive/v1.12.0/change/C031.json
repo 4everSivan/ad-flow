@@ -94,7 +94,7 @@
   "sync": {
     "design_pinned": false,
     "commit": "12e3f2967e961a1a4ee9af9664edf8f4bfb40498",
-    "tag": ""
+    "tag": "v1.12.0"
   },
   "seal": {
     "contract": 1,

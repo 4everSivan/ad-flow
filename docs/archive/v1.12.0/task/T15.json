@@ -327,7 +327,7 @@
   },
   "sync": {
     "commit": "495afbe37341ba8247b852fdcf37d5fa3d1a78e3",
-    "tag": ""
+    "tag": "v1.12.0"
   },
   "seal": {
     "contract": 1,

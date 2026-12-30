@@ -6,12 +6,14 @@
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-30
+
 ### Added
 
-- [T14](docs/devel/task/T14.json) 按需求分级讨论，建卡时核对设计依据、规则归属与检查，支持微型合并卡；A6 `--plan` 与 `--apply` 共用内存沙箱推演，同批无效步骤与依赖环在预览即暴露。
-- [T15](docs/devel/task/T15.json) 阅读包显示设计规则与变化，按依赖类型列出就绪步骤、工作树与协作范围；已补全的 `draft` 态 C 卡统一进入 `--ready` 与冲突分组，并感知跨工作树领取状态。
-- [T16](docs/devel/task/T16.json) 分开核对单卡实现提交和集成组合，支持多卡回执与单卡驳回；`--sync` 内置目标预检并原子写入 `gate`、状态与封记后直接返回回执，`--checkpoint` 绑定实测或集成后直接返回回执（轻量卡降至 5 条命令、标准卡降至 6 条，兼容保留 `--record` 与 `--receipt`）；`--review --base` 与 `--release` 新增只读非阻断的 `uncarded_commits` 漏卡提交审计。
-- [C031](docs/devel/change/C031.json) 代码编写规范新增前端领域档案 `frontend`，包含避免多余的次级标签与描述、递进式圆角（内圆角 = 外圆角 - 间距）、连续曲率圆角（`border-radius` 配合 `corner-shape: superellipse(1.25)` 及浏览器支持说明）；初始化说明增加前端没有指定规则模板时默认按项目现有模式与约定处理；初始化可选择并写入 `coding.json`，既有语言档案与已有项目的规范保持不变。
+- [T14](docs/archive/v1.12.0/task/T14.json) 按需求分级讨论，建卡时核对设计依据、规则归属与检查，支持微型合并卡；A6 `--plan` 与 `--apply` 共用内存沙箱推演，同批无效步骤与依赖环在预览即暴露。
+- [T15](docs/archive/v1.12.0/task/T15.json) 阅读包显示设计规则与变化，按依赖类型列出就绪步骤、工作树与协作范围；已补全的 `draft` 态 C 卡统一进入 `--ready` 与冲突分组，并感知跨工作树领取状态。
+- [T16](docs/archive/v1.12.0/task/T16.json) 分开核对单卡实现提交和集成组合，支持多卡回执与单卡驳回；`--sync` 内置目标预检并原子写入 `gate`、状态与封记后直接返回回执，`--checkpoint` 绑定实测或集成后直接返回回执（轻量卡降至 5 条命令、标准卡降至 6 条，兼容保留 `--record` 与 `--receipt`）；`--review --base` 与 `--release` 新增只读非阻断的 `uncarded_commits` 漏卡提交审计。
+- [C031](docs/archive/v1.12.0/change/C031.json) 代码编写规范新增前端领域档案 `frontend`，包含避免多余的次级标签与描述、递进式圆角（内圆角 = 外圆角 - 间距）、连续曲率圆角（`border-radius` 配合 `corner-shape: superellipse(1.25)` 及浏览器支持说明）；初始化说明增加前端没有指定规则模板时默认按项目现有模式与约定处理；初始化可选择并写入 `coding.json`，既有语言档案与已有项目的规范保持不变。
 
 ### Fixed
 
@@ -298,7 +300,8 @@
 - 规范要求将构建产物、运行数据及实测报告收拢至 `local/`，避免生成物进入源码和 Git。
 - 再次调用技能时按目标版本同步项目规则、目录 README 与卡片模板，并保留已有业务设计、卡片及自定义规则。
 
-[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/4everSivan/ad-flow/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/4everSivan/ad-flow/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/4everSivan/ad-flow/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/4everSivan/ad-flow/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/4everSivan/ad-flow/compare/v1.9.0...v1.10.0

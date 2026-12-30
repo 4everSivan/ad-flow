@@ -112,7 +112,7 @@
   },
   "gate": {
     "tool": "adflow-verify",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "ran_at": "",
     "exit_code": null
   }

@@ -1,0 +1,61 @@
+{
+  "$schema": "adflow-archive-batch-v1",
+  "release": "v1.12.0",
+  "archived_at": "2026-12-30",
+  "cards": {
+    "C031": {
+      "status": "closed",
+      "title": "新增前端领域代码编写规范",
+      "version": "v1.12.0",
+      "branch": "feat/C031-frontend-standards",
+      "file": "docs/archive/v1.12.0/change/C031.json",
+      "topic": "AgentWorkflow"
+    }
+  },
+  "tasks": {
+    "T14": {
+      "status": "completed",
+      "title": "需求分级、设计依据与按需建卡",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/archive/v1.12.0/task/T14.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    },
+    "T15": {
+      "status": "completed",
+      "title": "任务阅读包、依赖判断与并发调度",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/archive/v1.12.0/task/T15.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    },
+    "T16": {
+      "status": "completed",
+      "title": "本地提交证据、集成验证与批次验收",
+      "version": "v1.12.0",
+      "branch": "feat/M9-workflow",
+      "file": "docs/archive/v1.12.0/task/T16.json",
+      "topic": "WorkflowOptimization",
+      "milestone": "M9",
+      "depends_on": []
+    }
+  },
+  "topics": {
+    "AgentWorkflow": {
+      "changes": [
+        "C031"
+      ]
+    },
+    "WorkflowOptimization": {
+      "tasks": [
+        "T14",
+        "T15",
+        "T16"
+      ]
+    }
+  }
+}
