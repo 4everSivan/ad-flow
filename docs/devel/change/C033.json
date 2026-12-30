@@ -1,0 +1,116 @@
+{
+  "workflow": 2,
+  "$schema": "adflow-change-card-v1",
+  "id": "C033",
+  "title": "统一重构初始化人类阅读文档模板提升可读性",
+  "version": "v1.13.0",
+  "created": "2026-12-30",
+  "type": "Refactor",
+  "status": "closed",
+  "branch": "main",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "dc8576c315cf0f972bce335429e283644784e22d21ce9e780cfcbc1810552edb",
+      "run_id": "local-20261230-135808",
+      "checks": "54cfabbb9deb254dd7f657a16fd315c01f355c5f06ccce5f954b4640d4b73104",
+      "head": "bb67f2faa29322aa0d0a494c52429ea871c4d1be"
+    },
+    "next_action": "等待用户复核重构后的模板并确认验收 C033",
+    "blockers": [],
+    "unverified": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "main",
+      "head": "bb67f2faa29322aa0d0a494c52429ea871c4d1be",
+      "snapshot": "dc8576c315cf0f972bce335429e283644784e22d21ce9e780cfcbc1810552edb"
+    },
+    "accepted": "d149c6411be8487a9a46bccfd6e8b12a145cc9b832c732016fe5716280b7f817"
+  },
+  "target": {
+    "module": "初始化文档模板",
+    "design_doc": "docs/devel/design/03-研发协作与交接.md",
+    "design_topic": "AgentWorkflow",
+    "design_version": {
+      "commit": "b5bf14dfcc5d9d5d380d1be51dedc9ab353de2bb",
+      "date": "2026-12-30"
+    }
+  },
+  "why": "初始化生成的 15 份面向人类阅读的 Markdown 模板因人机混写与历史压缩导致语句不通顺、段落密集，需按统一模板方案重构以提升可读性，同时完整保留 24 文件契约与所有治理规则。",
+  "not_doing": [
+    "不改变 24 个治理文件清单与 12 个校验器文件契约",
+    "不修改 C032 引入的 CHANGELOG 编写规范核心条款与测试断言",
+    "不改变 AGENTS.md 的指令语义与校验器 CLI 行为"
+  ],
+  "changes": [
+    {
+      "scope": "初始化目录 README 与指南/待办模板（15 份）",
+      "before": "部分模板存在电报体压缩长句、人机规则混排、防御性条款穿插主流程，导致人类阅读困难",
+      "after": "按方案 A 统一重构为自然流畅、分段清晰的中文表达，去掉冗余注释性描述，保留全部治理语义、链接、锚点与校验词元",
+      "impact": "所有新初始化及后续升级的下游项目文档"
+    },
+    {
+      "scope": "指令层字符预算测试",
+      "before": "tools/test_agent_surface.py 中日常文档字符上限紧卡在 15287 / 4055，逼出压缩句式",
+      "after": "在保持单一出处约束的前提下，按自然可读表达同步校准字符上限并附理由说明",
+      "impact": "tools/test_agent_surface.py 回归测试"
+    }
+  ],
+  "design": {
+    "modified": false
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261230-135808",
+    "user_quote": "确认",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261230-135808",
+    "checks": [
+      {
+        "item": "全量校验与测试套件 tools/check.sh",
+        "true_if": "tools/check.sh 全部通过，退出码为 0（含包校验、指令层测试、校验器与升级测试）",
+        "false_if": "任意子脚本或单元测试失败",
+        "evidence": "bash tools/check.sh -> ran 369/369 tests in 191.3s with 3 jobs, failures=0, skipped=0; version 1.12.0: consistent; package: consistent; exit code 0",
+        "result": true
+      },
+      {
+        "item": "本仓库流程与治理校验",
+        "true_if": "scripts/adflow-verify --json 退出码为 0，无新增违规或告警",
+        "false_if": "退出码非 0 或出现断链、锚点缺失等告警",
+        "evidence": "scripts/adflow-verify --json --compact -> exit_code: 0, errors: 0, warnings: 0, advisories: 0",
+        "result": true
+      },
+      {
+        "item": "人类可读性与契约完整性复核",
+        "true_if": "15 份模板语句流畅、无括号式元注释，且保留全部锚点、链接、CHANGELOG 规范与单一出处词元",
+        "false_if": "存在残留元注释、语义丢失或测试契约破坏",
+        "evidence": "15 份初始化 Markdown 模板已按方案 A 统一重构；test_agent_surface (15/15)、test_check_package (22/22) 与 test_downstream (10/10，含 v1.4.0-v1.12.0 向下升级合并) 全部通过",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "design_pinned": false,
+    "commit": "c6aea92a83a59bb9336d3926ed65df4b64034b12",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "closed",
+    "at": "2026-12-30",
+    "rejections": 0,
+    "digest": "ba97a5216346817ff5b3246e07a8fa05c026c1512450529322a13274bd7617c9"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.12.0",
+    "ran_at": "2026-12-30",
+    "exit_code": 0,
+    "from_status": "verified",
+    "target_status": "closed",
+    "signed_quote": "确认",
+    "signed_rejection_count": 0,
+    "input_digest": "f2bdd684a494a70ce81d5c93feb109d7d45b27ae642d9ff31d59fcb0e4fe69d5",
+    "snapshot": "9012a0dc16141a3eaeb1c13558e40ece48cb94320c7c01af0edb7cd5888ea02e"
+  }
+}

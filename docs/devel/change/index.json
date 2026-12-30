@@ -45,7 +45,7 @@
       "topic": "ArchiveCardQuery"
     },
     "C033": {
-      "status": "in_progress",
+      "status": "closed",
       "title": "统一重构初始化人类阅读文档模板提升可读性",
       "version": "v1.13.0",
       "branch": "main",
