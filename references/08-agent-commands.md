@@ -18,7 +18,7 @@ Run everything from the target project root with the installed `scripts/adflow-v
 | Card checkpoint | `--card ID --receipt` | Forward the fact rows verbatim, even on failure; fill only 未覆盖 and 需要你 |
 | Trial observation | `--warn-only` | Downgrades ERROR to WARN; never passing evidence |
 
-For explicitly scoped batch receipts use `--card T01,T02 --receipt`. See [scheduling and acceptance](../templates/docs/devel-README.md.tpl) for the requires, integration and rejection inputs. Record separate handoffs and confirmations per card.
+For explicitly scoped batch receipts use `--card T01,T02 --receipt`. See [scheduling and acceptance](../templates/docs/devel-README.md.tpl) for the requires, integration and rejection inputs. Record separate handoffs and confirmations per card. Bind the tested combination before requesting confirmation. A new integration run retires the previous confirmation. Retrying the same binding keeps it.
 
 ## Writes
 

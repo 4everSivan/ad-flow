@@ -535,6 +535,13 @@ def update_card(ctx, args):
             else:
                 if previous:
                     note["retired_integrations"] = retired + [str(previous.get("run_id")).strip()]
+                # 旧签收只覆盖原交付组合。原样重试不改变确认，换组合或流水必须重新确认。
+                proof = proof_of(card, track)
+                if any(proof.get(k) for k in ("signoff_run_id", "signoff", "user_quote")):
+                    note.setdefault("prior_signoffs", []).append({
+                        "integration": previous.get("run_id"), "signoff_run_id": proof.get("signoff_run_id"),
+                        "signoff": proof.get("signoff"), "user_quote": proof.get("user_quote")})
+                    proof.update(signoff_run_id="", signoff="", user_quote="")
                 note["integration"] = dict(info, head=git["head"], **binding)
         for key, value in fields.items():
             if key == "next_action":
