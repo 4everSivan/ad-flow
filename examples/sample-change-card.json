@@ -1,4 +1,5 @@
 {
+  "workflow": 2,
   "$schema": "adflow-change-card-v1",
   "id": "C001",
   "title": "修复日K引导入库元组缺code导致klines表永空",
@@ -105,7 +106,7 @@
     "status": "closed",
     "at": "2026-09-23",
     "rejections": 0,
-    "digest": "5a9c40000dd977d782b8b16f89a22f471a820258131fa7490b9f1372c02795f7"
+    "digest": "d951d17afbb653d368b99078e61fe912bf088319f5e3e598b591de98fcece521"
   },
   "gate": {
     "tool": "adflow-verify",

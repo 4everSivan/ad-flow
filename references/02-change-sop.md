@@ -1,12 +1,12 @@
 # 02 - 变更流标准操作规程 (Change SOP)
 
-适用于缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）。本文给出顺序和每一步的判断依据；字段含义与状态定义见[变更卡池](../templates/docs/change/README.md.tpl)，建卡、绑定实测、同步、取消与重新关联提交的写入规则见[写入与交接](../templates/docs/README.md.tpl#5-写入与交接)。
+适用于缺陷修复（BugFix）、功能回调（Rollback）、参数调整（Param）与代码重构（Refactor）。在 `--batch` 中用 `fields.type` 指明变更原因，非 `BugFix` 省略缺陷专用字段。增强须说明规则前后差异，未改规则时写明原因，涉及改规则时同时设 `fields.rule_change`。本文给出顺序和每一步的判断依据；字段含义与状态定义见[变更卡池](../templates/docs/change/README.md.tpl)，建卡、绑定实测、同步、取消与重新关联提交的写入规则见[写入与交接](../templates/docs/README.md.tpl#5-写入与交接)。
 
 ---
 
 ## 阶段一：选择流程并建卡
 
-1. **选择流程**：
+1. **选择流程**：先核实问题。改变规则、重构有取舍时按[讨论入口](../templates/docs/task/README.md.tpl#grill-me)完成讨论，按设计中心说明用批量输入标记。共同目的、可同验同退且风险一致的小改动可合并，仍逐项说明。
 
    | 情形 | 流程 |
    |---|---|
@@ -17,11 +17,11 @@
 2. **只读计划**：运行 `scripts/adflow-verify --scaffold new-card --plan --track change --design-topic <主题> --title <标题> --card-version <批次> --branch <分支> [--todo <待办行文本>] --json`。
 3. **落盘**：`executable` 为 true 时核对卡号、设计、目标文件与待办原文，保留原输入，将 `--plan` 换成 `--apply PLAN_ID`，以 `applied` 核实；为 false 时处理 `missing` 与 `blocked_by` 后重新计划。不手抄模板、不手写登记，待办行由工具在登记成功后移出。
 4. **补全内容**：
-   - `target.module`；设计文档、主题与设计版本已由计划写入，设计有未提交的修改时版本留空，先提交设计再填；设计只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
+   - `target.module`；设计文档、主题与设计版本已由计划写入，先提交涉及的设计再建卡；设计只能指向 `00-系统总体设计.md` 或 `01~99-[模块].md`，不能指向 README；
    - `why`（为什么改）、`changes`（前后差异与影响）与 `not_doing`（不做什么）；
    - 缺陷另填 `symptom`（现象与来源）、`reproduce`（复现步骤、实际与期望结果）、`root_cause`（根因与确认方式）和 `regression_test`；其他类型删去这四项；
    - `implements`（规则编号）与 `related`（相关卡），没有则删去；
-   - `verification.checks` 各项的 `true_if` 与 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
+   - `verification.checks` 各项的 `true_if` 与可选 `false_if`。先定义通过与失败的条件，再动手实现；此时 `evidence` 为空，`result` 为 `null`。
 
 ---
 
@@ -51,7 +51,7 @@
 
 1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`。提交后将提交号写入 `sync.commit`。
 2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再 `--to closed --record`、`--to closed --sync`，取回执并提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
-3. **合入前检查**：请求授权前重取回执，「收口后改动」列出的文件不在本卡验收范围，须另行验收。取得合入授权后，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
+3. **合入前检查**：合入前重取回执，「收口后改动」列出的文件不在本卡验收范围，须另行验收。人工验收即授权本地合入，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
 4. **合入后**：
 
    | 合入方式 | 处理 |

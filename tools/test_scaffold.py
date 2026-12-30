@@ -17,7 +17,9 @@ class ScaffoldFixture(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.write("AGENTS.md", "<!-- @ad-flow: initialized v1.7.0 -->")
         self.write_json("docs/index.json", {"adflow_version": "1.7.0"})
-        self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->")
+        self.write("docs/devel/design/01-core.md", "<!-- @topic: Core -->\n"
+                   '<!-- @grill: {"topic":"Core","level":"L1","question":"范围？",'
+                   '"decision":"筛选结果","approval":"按此实现"} -->')
         self.write_json("docs/devel/change/index.json", {"cards": {}, "topics": {}})
         self.write_json("docs/devel/task/index.json", {"tasks": {}, "topics": {}})
         self.write("docs/devel/todo/now.md", "| 事项 |\n|---|\n| 修复登录提示 |\n")
@@ -115,7 +117,7 @@ class CardFieldTests(ScaffoldFixture):
             with self.subTest(track=track):
                 plan, card = self.planned(args)
                 self.assert_prompts_exist(plan, card)
-                self.assertFalse(self.NEW[track] - set(plan["complete_before_work"]))
+                self.assertFalse(self.NEW[track] - {"implements"} - set(plan["complete_before_work"]))
                 self.assertFalse({"precheck", "callback"} & set(plan["complete_before_work"]))
                 self.assertEqual(card["target"]["design_version"], {"commit": commit, "date": day})
                 self.assertFalse({"doc", "topic"} & set(card.get("design") or {}))
@@ -124,7 +126,9 @@ class CardFieldTests(ScaffoldFixture):
         blank = {"commit": "", "date": ""}
         for state in ("没有 Git", "有未提交的修改"):
             with self.subTest(state=state):
-                plan, card = self.planned(self.CHANGE)
+                plan = self.run_json(*self.CHANGE)["scaffold"]
+                self.assertEqual(plan["executable"], state == "没有 Git")
+                card = plan["writes"][0]["content"]
                 self.assertEqual(card["target"]["design_version"], blank)
                 self.assertIn("target.design_version", plan["complete_before_work"])
             if state == "没有 Git":
@@ -133,7 +137,7 @@ class CardFieldTests(ScaffoldFixture):
 
     def test_light_card_keeps_its_short_form(self):
         plan, card = self.planned(self.LIGHT)
-        self.assertEqual(set(card), {"$schema", "id", "title", "version", "created", "type", "status", "branch", "lane",
+        self.assertEqual(set(card), {"workflow", "$schema", "id", "title", "version", "created", "type", "status", "branch", "lane",
                                      "handoff", "target", "why", "changes", "verification", "sync", "seal", "gate"})
         self.assertEqual(plan["complete_before_work"], ["why", "changes", "verification.checks"])
         self.assertEqual(card["target"], {})
@@ -144,6 +148,7 @@ class CardFieldTests(ScaffoldFixture):
         tpl = json.loads((self.root / rel).read_text(encoding="utf-8"))
         for key in self.NEW["change"]:
             tpl.pop(key)
+        tpl.pop("workflow")
         tpl["target"].pop("design_version")
         tpl["design"].update(doc="", topic="")
         tpl.update(precheck={"command": ""}, callback={"before": [], "after": []})

@@ -51,9 +51,13 @@ $ad-flow，代码规范选择 Python 和 Go，沿用项目已有格式化配置�
 初始化完成后**无需再调用 `$ad-flow`**，直接用自然语言提需求即可，例如：
 
 - 「修复登录失败时缺少错误提示的问题」
-- 「按 T 卡推进新的消息推送模块」（Agent 会先按任务 README 中的 `grill-me` 提示词至少讨论一轮，再生成建卡计划）
+- 「增加消息推送模块」（Agent 会先按任务 README 中的 `grill-me` 提示词至少讨论一轮，再生成建卡计划）
 - 「把登录页的错字改掉」（不改设计规则的小改动走轻量卡，实测后直接关闭；超过 100 行，或你说了要先看，才等你确认）
 - 「继续 T05」「审查本分支相对 main 的变更」「哪些工作可以并行」「T03 不做了」
+
+Agent 先查现状，说明 L0–L3 讨论级别。新能力和规则变化至少讨论一轮。同目的且可一起验收、回退的小改可合并建卡。低风险串行工作可复用当前分支，高风险或并行写入使用独立分支。执行授权允许按卡本地提交，验收通过允许将该范围合入本地主干。用户明确限制优先，推送和发布仍需另行授权。
+
+[讨论与七种子类型](templates/docs/design/README.md.tpl#讨论与建卡输入) · [调度与交接](templates/docs/devel-README.md.tpl#调度与交接) · [批次验收](templates/docs/devel-README.md.tpl#批次验收)
 
 具体流程见 [变更 SOP](references/02-change-sop.md)、[任务 SOP](references/03-task-sop.md) 与 [写入与交接协议](templates/docs/README.md.tpl#5-写入与交接)。
 
@@ -116,10 +120,10 @@ flowchart TD
   --scaffold new-card --light --plan -> --apply -> 改动 + 实测绑定 -> --to closed --record -> --sync -> 授权合入
 
 [T 卡 · 阶段任务流]
-  按 T 卡推进 -> grill-me 讨论 -> 修订设计基线 (@topic)
+  按需求分级讨论 -> 用户批准并提交设计基线 (@topic 与 @grill)
     -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
-    -> 按 DAG 顺序施工（接手用 --resume，审查用 --review，调度用 --ready/--board）
-    -> 满足 DoD -> --checkpoint 绑定实测 -> --receipt 请求人工确认 -> 记录原话
+    -> 按契约、实现、完成、集成条件选择可执行步骤（--ready / --board）
+    -> 逐卡本地提交并绑定实测 -> 按实际组合联调与全量测试 -> 批次回执与逐卡确认
     -> --to completed --record -> --sync -> --receipt
     -> 发版时 --release <ver> 预检 -> 移入 docs/archive/<ver>/ 并冻结批次总账
 

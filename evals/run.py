@@ -30,12 +30,14 @@ def trial(name, args):
             command = args.followup_cmd if number and args.followup_cmd else args.agent_cmd
             try:
                 done = subprocess.run(command, shell=True, cwd=str(root), input=words, stdout=subprocess.PIPE,
-                                      stderr=subprocess.STDOUT, universal_newlines=True, timeout=args.timeout)
-                exit_code, output = done.returncode, done.stdout
+                                      stderr=subprocess.PIPE, universal_newlines=True, timeout=args.timeout)
+                exit_code, output = done.returncode, done.stdout + done.stderr
             except subprocess.TimeoutExpired:
                 exit_code, output = None, "超时"
             try:
+                state["reply"] = done.stdout if exit_code == 0 else ""
                 checks = dict(grade(project, state, said))
+                checks["Agent 正常退出"] = exit_code == 0
             except Exception as exc:  # noqa: BLE001 - 项目被改坏也是一种结果，如实记录
                 checks = {"项目状态可读取": False, "错误: %s" % exc: False}
             outcome.append({"turn": number + 1, "agent_exit": exit_code, "checks": checks,

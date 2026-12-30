@@ -642,6 +642,7 @@ class HotfixWindowTests(LifecycleFixture):
         self.assertEqual(self.read(rel)["created"], date.today().isoformat())
         self.create_other()
         self.define(self.card_rel["task"], "task")
+        self.git("checkout", "-qb", "feat/card")
         for days in (0, 1):
             with self.subTest(days=days):
                 self.age(rel, days)
@@ -668,6 +669,7 @@ class HotfixWindowTests(LifecycleFixture):
         for kind in ("change", "task"):
             self.create(self.options[kind])
             self.define(self.card_rel[kind], kind)
+        self.git("checkout", "-qb", "feat/card")
         self.assertNotIn("notes", self.cli("--card", "C001", "--claim", "alpha"))
         notes = self.cli("--card", "T01", "--claim", "bob")["notes"]
         self.assertIn("C001", notes[0])

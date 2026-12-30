@@ -2,7 +2,7 @@
   "$schema": "adflow-devel-index-v1",
   "project": "ad-flow",
   "created": "2026-11-17",
-  "last_change": "2026-12-23",
+  "last_change": "2026-12-30",
   "status": "active",
   "subsystems": [
     {
@@ -61,7 +61,7 @@
         {
           "file": "docs/devel/design/09-研发全流程优化.md",
           "topic": "WorkflowOptimization",
-          "status": "draft",
+          "status": "baseline",
           "title": "研发全流程优化"
         }
       ]
