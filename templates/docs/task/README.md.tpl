@@ -66,8 +66,8 @@ T 卡把已批准设计拆成可执行、可验收的能力单元，用 `depends
 以 `T01` 为例，命令均在项目根目录运行：
 
 ```bash
-scripts/adflow-verify --card T01 --to completed --record  # 预检；Exit 0 且核对后，同参数换成 --sync
-scripts/adflow-verify --card T01 --receipt                # 同步后取回执，按 AGENTS.md 二.3 转交
+scripts/adflow-verify --card T01 --to completed --sync    # 内置预检、同步状态并直接返回回执（也可先 --record 仅写 gate）
+scripts/adflow-verify --card T01 --receipt                # 可选：随时只读重取回执（多卡用逗号分隔），按 AGENTS.md 二.3 转交
 ```
 
 预检通过不证明能力已交付，`ADVISORY`（如 `TASK_SIGNOFF_MISSING`、`TASKS_NOT_ALL_DONE`）也不代替业务判断。失败时按 [共同校验规则](../../README.md#4-校验与收口) 补证或修复，不手改 gate、验收条件或依赖来绕过失败。

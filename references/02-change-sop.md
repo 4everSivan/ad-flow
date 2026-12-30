@@ -38,10 +38,10 @@
 ## 阶段三：取证与人工确认
 
 1. **逐项取证**：把真实输出填入 `checks[].evidence`，对照事先写好的条件给出 `result`。命中 `false_if` 时如实记为 `false`：能修的先修；现在无法满足、需用户决定是否接受的项（如缺少目标设备）写明 `gap`，规则见[实测与确认](../templates/docs/README.md.tpl#实测与确认)；用户不接受则转入异常流。
-2. **绑定实测**：记录脱敏流水号 `run_id`（CI 纯数字编号或 `local-YYYYMMDD-HHMMSS`），随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现。之后实现、条件或证据有变化，须重测并使用新流水号。
-3. **呈报**：运行 `scripts/adflow-verify --card Cxxx --receipt`，原样转交事实行，只填「未覆盖」「需要你」，并请求确认。
+2. **绑定实测**：记录脱敏流水号 `run_id`（CI 纯数字编号或 `local-YYYYMMDD-HHMMSS`），随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现并直接取得回执。之后实现、条件或证据有变化，须重测并使用新流水号。
+3. **呈报**：将 `--checkpoint` 返回的回执（或单独运行 `scripts/adflow-verify --card Cxxx --receipt`）原样转交事实行，只填「未覆盖」「需要你」，并请求确认。
 4. **记录确认**：用户明确同意后，把原话写入 `user_quote`，不要求字数或措辞；填写 `signoff`（`用户名 (AI代签)`）与本轮对应的 `signoff_run_id`。没有确认就保持当前状态，不得编造。一次确认可覆盖多张卡：请求时列明卡号与各卡的已知缺口，再把同一原话记入所列各卡。
-5. **同步 `verified`**：先 `--to verified --record`，Exit 0 且核对验收证据后 `--to verified --sync`，再取回执。工具只核对结构与绑定关系，不证明业务正确。
+5. **同步 `verified`**：运行 `--to verified --sync`（内置目标预检，Exit 0 且无缺口时原子写入 `gate`、状态并返回回执；也可先单独 `--record` 预检）。工具只核对结构与绑定关系，不证明业务正确。
 
 ---
 
@@ -50,7 +50,7 @@
 主干随时可能前进，合入后再关闭会使收口基准失配。因此先关闭、后合入，与 T 卡一致。
 
 1. **回写与提交**：`design.modified` 为 true 时把 `rule_diff.after` 写入设计正文对应小节；在 `CHANGELOG.md` 的 `[Unreleased]` 追加与本卡互链的条目；如实更新 `sync.design_pinned`。提交后将提交号写入 `sync.commit`。
-2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再 `--to closed --record`、`--to closed --sync`，取回执并提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
+2. **同步 `closed`**：先用 `--resume` 核对 `closure_matches=true`，再运行 `--to closed --sync`（内置关闭预检并直接返回回执），提交卡片与总账。提交树与收口基准不一致时提示 `COMMIT_EVIDENCE_GAP`，同步拒绝。
 3. **合入前检查**：合入前重取回执，「收口后改动」列出的文件不在本卡验收范围，须另行验收。人工验收即授权本地合入，在主干上执行 `git merge --no-commit --no-ff <分支>`，运行 `scripts/adflow-verify`。Exit 0 时提交合并，否则 `git merge --abort` 并修复。浅克隆会报 `COMMIT_SHALLOW_UNVERIFIED`，先取回完整历史再判断。
 4. **合入后**：
 

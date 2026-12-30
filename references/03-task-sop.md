@@ -31,9 +31,9 @@
 
 1. **领取与核对**：以 `--card Txx --claim NAME` 领取，并行开发每卡使用独立 git worktree；先核对能力是否已存在，已存在时记录证据并跳过编码，仍须验收。
 2. **实现**：优先实现数据结构与业务规则内核，避免过早耦合数据库与网络框架。旧卡仍有 `precheck` 或 `callback` 时，按卡上内容在授权范围内执行。
-3. **逐项验收**：运行测试，对照 `true_if` / `false_if` 填写 `evidence` 与 `result`，如实更新 `tasks[].done`。记录流水号 `run_id`，随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现。之后有变化须重测并使用新流水号。
-4. **人工确认**：运行 `--receipt` 呈报并请求确认。用户明确同意后，把原话写入 `acceptance.user_quote`，填写 `signoff` 与 `signoff_run_id`。测试输出不能代替确认，也不得编造。
-5. **完成**：按[批次验收](../templates/docs/devel-README.md.tpl)先本地提交并取证，核对 `sync.commit`（提交树须与实测快照一致），再 `--to completed --record`，Exit 0 且核对验收证据后 `--to completed --sync`，取回执并提交卡片与总账。
+3. **逐项验收**：运行测试，对照 `true_if` / `false_if` 填写 `evidence` 与 `result`，如实更新 `tasks[].done`。记录流水号 `run_id`，随即以 `--checkpoint FILE` 的同值 `evidence_run_id` 绑定当前实现并直接取得回执。之后有变化须重测并使用新流水号。
+4. **人工确认**：转交回执（多卡批次可用 `--card T01,T02 --receipt`）并请求确认。用户明确同意后，把原话写入 `acceptance.user_quote`，填写 `signoff` 与 `signoff_run_id`。测试输出不能代替确认，也不得编造。
+5. **完成**：按[批次验收](../templates/docs/devel-README.md.tpl)先本地提交并取证，核对 `sync.commit`（提交树须与实测快照一致），再运行 `--to completed --sync`（内置目标预检并直接返回回执；也可先单独 `--record` 预检），提交卡片与总账。
 6. **合入**：完成后仅将验收通过的范围合入本地主干，检查方式与 squash、rebase 的处理同[变更 SOP 阶段四](02-change-sop.md#阶段四在本卡分支收口再合入)。
 
 浅克隆下提交历史可能不可见，会报 `COMMIT_SHALLOW_UNVERIFIED`（Exit 6）。先 `git fetch --unshallow` 或取回该提交后重跑，不得改填更近的提交。修复只针对具体发现，最多 3 轮；同一阻断连续两次或需要新的授权、事实时停止并汇报。

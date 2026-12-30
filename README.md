@@ -112,19 +112,19 @@ flowchart TD
 [C 卡 · 变更修复流]
   明确需求/待办 -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 补全 复现 / 根因 / 不做什么 / 验收条件 -> 复核校验
-    -> 施工 + 测试 -> --checkpoint 绑定实测 -> 收集证据与人工确认原话 -> --to verified --record -> --sync -> --receipt
-    -> 在本卡分支回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --record -> --sync -> --receipt
-    -> 授权合入；squash / rebase 合入后用 --relink 关联主干上的提交
+    -> 施工 + 测试 -> --checkpoint 绑定实测（直接返回回执） -> 收集证据与人工确认原话 -> --to verified --sync（内置预检并返回回执）
+    -> 在本卡分支回写基线与 CHANGELOG -> 核对 closure_matches -> --to closed --sync（内置预检并返回回执）
+    -> 验收即授权本地合入；squash / rebase 合入后用 --relink 关联主干上的提交
 
 [C 卡 · 轻量流]  不改设计规则、非故障抢修、一项实测即可验收
-  --scaffold new-card --light --plan -> --apply -> 改动 + 实测绑定 -> --to closed --record -> --sync -> 授权合入
+  --scaffold new-card --light --plan -> --apply -> --claim -> 改动 + --checkpoint 实测绑定 -> --to closed --sync（直接返回回执）
 
 [T 卡 · 阶段任务流]
   按需求分级讨论 -> 用户批准并提交设计基线 (@topic 与 @grill)
     -> --scaffold new-card --plan -> --apply PLAN_ID 写卡并删待办
     -> 按契约、实现、完成、集成条件选择可执行步骤（--ready / --board）
     -> 逐卡本地提交并绑定实测 -> 按实际组合联调与全量测试 -> 批次回执与逐卡确认
-    -> --to completed --record -> --sync -> --receipt
+    -> --to completed --sync（内置预检并返回回执）
     -> 发版时 --release <ver> 预检 -> 移入 docs/archive/<ver>/ 并冻结批次总账
 
 [不再推进]  用户决定后 --card ID --cancel 理由 --confirm-quote "原话"，保留卡号，不阻断发布
@@ -208,11 +208,11 @@ scripts/adflow-verify --topic MarketService                         # 现行 + �
 scripts/adflow-verify --topic MarketService --scope active          # 仅现行活跃卡，不触碰 archive/
 scripts/adflow-verify --topic MarketService --scope history         # 仅批次总账，不读归档正文
 
-# 6. 单卡协作、预检回写、状态同步与节点回执
-scripts/adflow-verify --card T05 --claim alice --json               # 领取 / --unclaim 交还 / --checkpoint FILE 保存交接
-scripts/adflow-verify --card C001 --to verified --record --json     # 预检并回写该卡 gate（已领取卡加 --actor NAME）
-scripts/adflow-verify --card C001 --to verified --sync --json       # 按匹配的成功预检同步卡与总账状态
-scripts/adflow-verify --card C001 --receipt                         # 输出固定格式 Markdown 节点回执
+# 6. 单卡协作、状态同步与节点回执
+scripts/adflow-verify --card T05 --claim alice --json               # 领取 / --unclaim 交还 / --checkpoint FILE 绑定实测并返回回执
+scripts/adflow-verify --card C001 --to verified --sync --json       # 内置预检、原子回写 gate/状态/封记并返回回执（已领取卡加 --actor NAME）
+scripts/adflow-verify --card C001 --to verified --record --json     # 可选：仅执行目标预检并回写该卡 gate
+scripts/adflow-verify --card C001 --receipt                         # 可选：只读输出固定格式 Markdown 节点回执（支持逗号多卡）
 scripts/adflow-verify --card C001 --relink 3f2a91c --json           # squash/rebase 合入后关联主干上的提交
 scripts/adflow-verify --card T03 --cancel "需求撤回" --confirm-quote "这个不做了" --json
 
@@ -230,8 +230,8 @@ scripts/adflow-verify --release v0.1.0 --json                       # 归档与�
 | 定位与审查 | `--context ID`、`--resume ID`、`--review ID [--base REF]`、`--board`、`--ready` | 只读；不修改任何业务状态 |
 | 路由查询 | `--next-id change\|task`、`--topic NAME [--scope active\|history]` | 只读独占查询；`--next-id` 覆盖现行、归档与本机其他分支/工作树 |
 | 建卡与写入 | `--scaffold new-card --plan \| --apply PLAN_ID [--light] [--batch FILE]`、`--recover DIGEST [--rollback]` | 显式写入走 POSIX 协作锁，仅协调同工作树写入者，不替代合入前复核；恢复先重验原操作前提 |
-| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--record\|--sync]`、`--cancel REASON`、`--relink COMMIT`、`--receipt` | `--record` 仅回写该卡 `gate`（全项目照常检查）；验收同步要求实测与当前快照、验收项一致且 `signoff_run_id` 对应当前流水，改动后用新流水重测并重新确认。完成与关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对验收基准。终态只由 `--sync` 与 `--cancel` 写入，手改会报 `SEAL_BROKEN`。`--sync` 不代签、合入或发布 |
-| 发版预检 | `--release VERSION` | 核对本批次活跃卡均达终态；多分支合入前建议先 `git merge --no-commit --no-ff` 再跑校验 |
+| 单卡流转 | `--card ID` + `--claim/--unclaim/--checkpoint/--actor`、`--to STATE [--sync\|--record]`、`--cancel REASON`、`--relink COMMIT`、`--receipt` | `--sync` 内置目标预检并原子回写 `gate`、状态与封记后直接返回回执（`--record` 可单独仅写 `gate`）；`--checkpoint` 绑定实测后也直接返回回执。验收同步要求实测与当前快照、验收项一致且 `signoff_run_id` 对应当前流水，改动后用新流水重测并重新确认。完成与关闭的 `sync.commit` 须为包含实测实现的提交号。C 卡关闭前核对验收基准。终态只由 `--sync` 与 `--cancel` 写入，手改会报 `SEAL_BROKEN`。`--sync` 不代签、合入或发布 |
+| 发版预检 | `--release VERSION` | 核对本批次活跃卡均达终态，并在存在上一版本 Tag 时以只读非阻断方式列出未建卡提交（`uncarded_commits`）；多分支合入前建议先 `git merge --no-commit --no-ff` 再跑校验 |
 
 | 退出码 / 级别 | 含义 |
 |---|---|

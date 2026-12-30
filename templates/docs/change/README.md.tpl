@@ -49,7 +49,7 @@ C 卡承载缺陷修复、功能回调、参数或契约调整及重构，记录
 
 微型和轻量 C 不改设计、非抢修，一项实测即可验证。轻量用 `--light` 建卡，例如文案、注释或依赖的补丁版本，省去设计挂接与单独签收。拿不准时用标准 C 卡。
 
-轻量卡只记 `why`、`changes`（改动前后）、一项 `verification.checks`、`run_id` 与 `sync.commit`。流程为建卡、领取、实现并提交、实测后用 `--checkpoint` 绑定、`--to closed --record`、`--to closed --sync`、回执，不经过 `verified`。用户要求先看结果时，绑定后停下来呈报回执，确认后再关闭。CHANGELOG 如需登记，在实测前写好。合入仍须授权。
+轻量卡只记 `why`、`changes`（改动前后）、一项 `verification.checks`、`run_id` 与 `sync.commit`。流程为建卡、领取、实现并提交、实测后用 `--checkpoint` 绑定、`--to closed --sync`（内置预检并返回回执），不经过 `verified`。用户要求先看结果时，绑定后停下来呈报回执，确认后再关闭。CHANGELOG 如需登记，在实测前写好。分支上自动关闭不额外授予合入权限，主干直写推送另须授权。
 
 关闭时工具按领取以来本卡的提交核对范围，越界报 `LIGHT_SCOPE`：改动了设计正文就取消本卡另建标准 C 卡；超过 100 行（不计 CHANGELOG 与锁文件，同分支未签收的轻量卡合并计算）须请用户看过回执后确认。凡有确认，都记录 `user_quote`、`signoff` 与 `signoff_run_id`。
 
@@ -68,9 +68,9 @@ C 卡承载缺陷修复、功能回调、参数或契约调整及重构，记录
 以 `C001` 为例，命令均在项目根目录运行：
 
 ```bash
-scripts/adflow-verify --card C001 --to verified --record  # 预检；Exit 0 且核对后，同参数换成 --sync
-scripts/adflow-verify --card C001 --to closed --record    # 回填 sync.commit 后预检；同样换成 --sync
-scripts/adflow-verify --card C001 --receipt               # 每次同步后取回执，按 AGENTS.md 二.3 转交
+scripts/adflow-verify --card C001 --to verified --sync    # 内置预检、同步并返回回执（可先 --record）
+scripts/adflow-verify --card C001 --to closed --sync      # 核对 sync.commit 与 closure_matches 后收口
+scripts/adflow-verify --card C001 --receipt               # 可选：只读重取回执
 ```
 
 结构通过仍需人工核对业务证据。失败处理沿用 [共同校验规则](../../README.md#4-校验与收口)，不手改 gate 消除失败。
