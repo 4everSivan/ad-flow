@@ -118,6 +118,42 @@ class PackageBaselineTests(unittest.TestCase):
             "existing patterns and conventions.",
             init)
 
+    def test_changelog_standard_in_templates(self):
+        archive = (REPO / "templates" / "docs" / "archive-README.md.tpl").read_text(encoding="utf-8")
+        self.assertIn("## 7. CHANGELOG 编写规范", archive)
+        for token in (
+            "### 7.1 基础标准",
+            "### 7.2 分类与顺序",
+            "### 7.3 单条写作模板与硬约束",
+            "### 7.4 禁止写入的内容（已归档在卡片 JSON 中）",
+            "### 7.5 正反例对照",
+            "### 7.6 写入后自检",
+            "Keep a Changelog 1.1.0",
+            "Semantic Versioning 2.0.0",
+            "`### Added`",
+            "`### Changed`",
+            "`### Deprecated`",
+            "`### Removed`",
+            "`### Fixed`",
+            "`### Security`",
+        ):
+            self.assertIn(token, archive)
+        for private_script in ("release-notes.sh", "generate-update-manifest.mjs", "check-release-pipeline.mjs"):
+            self.assertNotIn(private_script, archive)
+
+        changelog = (REPO / "templates" / "docs" / "changelog.md.tpl").read_text(encoding="utf-8")
+        self.assertIn("Keep a Changelog 1.1.0", changelog)
+        self.assertIn("Semantic Versioning 2.0.0", changelog)
+        self.assertIn("docs/archive/README.md#7-changelog-编写规范", changelog)
+        self.assertIn("## [Unreleased]\n", changelog)
+        self.assertNotIn("## [Unreleased] - 待发布", changelog)
+        self.assertNotIn("\n### Added\n", changelog)
+
+        change_readme = (REPO / "templates" / "docs" / "change" / "README.md.tpl").read_text(encoding="utf-8")
+        self.assertIn("../../archive/README.md#7-changelog-编写规范", change_readme)
+        sop = (REPO / "references" / "07-release-archive-sop.md").read_text(encoding="utf-8")
+        self.assertIn("7. CHANGELOG 编写规范", sop)
+
 
 class MappingNegativeTests(unittest.TestCase):
     def problems(self, mutate):

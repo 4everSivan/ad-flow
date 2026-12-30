@@ -61,7 +61,7 @@ C 卡承载缺陷修复、功能回调、参数或契约调整及重构，记录
 2. **重现与修复**：按 `reproduce` 重现问题。若已修复，保存证据并跳过重复编码，仍执行后续核验；否则修复并补针对性回归。旧卡的 `precheck` 照旧执行。
 3. **实测与确认**：逐项比对验收条件，记录命令、实际输出及 `local-YYYYMMDD-HHMMSS` 或纯数字 `run_id`，随即绑定实测。取回执呈报并请求确认，人工明确确认后摘录真实 `user_quote`、`signoff` 与 `signoff_run_id`，填写总结果 `result`，不得用测试输出代替确认。
 4. **同步 `verified`**：预检 Exit 0 且核对验收后同步，再取回执。
-5. **回写与提交**：仍在本卡分支上，设计规则变化时回写正文，更新根目录 CHANGELOG 的 `[Unreleased]` 条目及总账主题关联，如实更新 `sync.design_pinned`。`sync.commit` 保留实测实现提交。
+5. **回写与提交**：仍在本卡分支上，设计规则变化时回写正文，按[规范](../../archive/README.md#7-changelog-编写规范)更新根目录 CHANGELOG 的 `[Unreleased]` 条目及总账主题关联，如实更新 `sync.design_pinned`。`sync.commit` 保留实测实现提交。
 6. **同步 `closed`**：用 `--resume` 核对 `closure_matches=true` 后预检并同步，再取回执。`sync.tag` 收口时留空，发版归档时填写（见 [归档库](../../archive/README.md)）。
 7. **合入**：提交已关闭的卡片与总账，验收通过范围在合并结果上全量验证后合入（见 [AGENTS.md](../../../AGENTS.md) 五.1）。
 

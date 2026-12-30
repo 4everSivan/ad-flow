@@ -47,7 +47,7 @@ scripts/adflow-verify --release <version> --json
 ```
 
 2. **移动终态卡片**：将核定的 C/T 卡移动到对应轨道目录，核对文件数量与内容完整性，不覆盖现有文件。
-3. **写入批次总账、更新现行总账并定稿 CHANGELOG**：新建 `docs/archive/<version>/index.json`，声明 `"$schema": "adflow-archive-batch-v1"` 并填写 `release`、`archived_at`；把本批次卡片的登记条目原样移入其 `cards` / `tasks`，`file` 改为实际归档路径（如 `docs/archive/<version>/task/T01.json`），把各卡在现行 `topics` 中的归属移入清单同名主题。随后从现行总账删除这些登记与主题引用，保留 `topics[*].design_doc`，完成后登记第 2 节「归档批次清单」表。根目录 CHANGELOG 的 `[Unreleased]` 改为 `[<version>] - <发布日期>` 并新建空的 `[Unreleased]`，本批次卡片链接改指归档路径；项目使用 `sync.tag` 时为本批次 C 卡填写即将打出的 Tag 名。
+3. **写入批次总账、更新现行总账并定稿 CHANGELOG**：新建 `docs/archive/<version>/index.json`，声明 `"$schema": "adflow-archive-batch-v1"` 并填写 `release`、`archived_at`；把本批次卡片的登记条目原样移入其 `cards` / `tasks`，`file` 改为实际归档路径（如 `docs/archive/<version>/task/T01.json`），把各卡在现行 `topics` 中的归属移入清单同名主题。随后从现行总账删除这些登记与主题引用，保留 `topics[*].design_doc`，完成后登记第 2 节「归档批次清单」表。根目录 CHANGELOG 按第 7 节「CHANGELOG 编写规范」定稿：将 `[Unreleased]` 改为 `[<version>] - <发布日期>` 并新建空的 `[Unreleased]`，本批次卡片链接改指归档路径，更新文末对比链接；项目使用 `sync.tag` 时为本批次 C 卡填写即将打出的 Tag 名。
 4. **复核、提交并打 Tag**：再次运行普通校验，以 `scripts/adflow-verify --topic <主题>` 从设计主题定位归档卡，核对路径、卡号、状态与依赖可达，且没有新增 `ARCHIVE_UNREGISTERED`；确认本次归档未改变设计正文或除 `sync.tag` 外的卡片内容。归档区出现非终态卡将被判 `ARCHIVE_NON_TERMINAL` 确定性违规（Exit 4），必须移回活跃区或先完成收口，禁止以改状态方式静默"补票"。Exit 0 后提交本次归档、总账与 CHANGELOG 变更，在发布已获授权时于该提交上打 Tag；推送另需授权。
 
 ```bash
@@ -87,3 +87,59 @@ git tag -a <version> -m "Release <version>"
 3. **删除现行登记**：从现行总账删除已迁移的条目与主题引用，保留 `topics[*].design_doc`、`milestones` 与全部活跃登记；
 4. **等价复核**：重跑第 1 步命令——除 `LEDGER_ARCHIVED_ENTRIES` 消失外，发现清单与退出码不变，`--next-id` 结果不变，各主题 `--topic` 结果不变，且无新增 `ARCHIVE_UNREGISTERED`。任一不等即停止并恢复本次改动，不放宽检查；
 5. **（推荐）治理建卡**：本次瘦身按正常变更流建一张 C 卡走完 `verified`→`closed`，并在 CHANGELOG 记录。
+
+## 7. CHANGELOG 编写规范
+
+### 7.1 基础标准
+
+- **格式与版本**：严格遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 与 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
+- **读者定位**：面向用户与维护者快速扫读，而不是研发实现报告或测试验收纪要。
+- **版本块头**：未发布区固定为 `## [Unreleased]`；已发布版本固定为 `## [X.Y.Z] - YYYY-MM-DD`，不使用 `---` 分隔线。
+- **底部对比链接**：文件末尾维护 `[Unreleased]` 及全部版本的仓库 Compare / Tag 参考链接；历史非常规 tag（如 `v0.1`）在标题使用 `0.1.0`、底部链接指向真实 tag。
+
+### 7.2 分类与顺序
+
+每个版本仅使用标准 6 类，并严格按以下顺序排列，**空分类一律省略**，禁止自创小节（如「已知限制」「其他」）：
+
+1. `### Added`（新增用户可见能力）
+2. `### Changed`（已有功能、交互、性能或流程的调整；破坏性变更需在标题注明「（破坏性变更）」）
+3. `### Deprecated`（即将废弃的能力）
+4. `### Removed`（正式移除的功能或平台）
+5. `### Fixed`（缺陷修复与稳定性加固）
+6. `### Security`（安全漏洞修复或权限加固）
+
+### 7.3 单条写作模板与硬约束
+
+每条必须严格遵循单一扁平结构：
+
+```markdown
+- **<变更了什么功能>**：<为什么改 / 解决了什么问题或带来什么效果>（[Cxxx](docs/devel/change/Cxxx.json)）。
+```
+
+- **一句话原则**：每条只写 **1 句**，常规条目正文控制在 **30–70 字**（不含链接），重大特性不超过 **100 字**。
+- **禁止嵌套列表**：不允许使用缩进子要点（`  - `）。
+- **必须保留加粗标题**：`- **标题**：` 结构便于快速扫读及项目发布脚本自动提取更新摘要，标题需简短、无技术缩写堆砌。
+- **卡号与路径**：
+  - 涉及的已闭环卡号统一放在句末中文括号内，以中文顿号分隔并附仓库相对路径链接，如 `（[T56](docs/devel/task/T56.json)、[T57](docs/devel/task/T57.json)）`。
+  - 归档发版时，对应批次的卡号链接同步改指向 `docs/archive/<version>/...`。
+- **同类项合并**：同一版本内的纯内部工程项（代码拆分、死代码清理、测试迁移、文档同步）合并为 **1–2 条** 概括说明，末尾集中挂载全部相关卡号，不与核心用户功能逐条平铺。
+
+### 7.4 禁止写入的内容（已归档在卡片 JSON 中）
+
+- 内部类名、函数名、私有字段名、数据库或存储 schema 版本号（除非直接影响用户配置或数据迁移）。
+- 设计文档编号与规则号（如 `design/03 规则 36`）。
+- 具体像素值、色值、动画毫秒数、贝塞尔曲线参数等界面实现细节。
+- 单元测试/验证用例数量、具体排查过程、环境验收缺口说明（已知缺口按收口规则单独呈报）。
+
+### 7.5 正反例对照
+
+- **反例（禁止）**：
+  - `**重构用量统计卡片（[C034](docs/devel/change/C034.json)）**：按 design/03 规则 12，主题统一无框图标，顶栏加 1pt 分隔线并改为 ThreeColumnLayout（15pt/11pt），从 local.db 回填字段，轮询退避改为 5s→10s→20s→30s，补 18 个单测……`
+- **正例（推荐）**：
+  - `**重构用量统计卡片与本地刷新退避**：统一各主题图标样式并改以速率列表呈现，同时为本地刷新启用更短的重试退避以加快恢复（[C034](docs/devel/change/C034.json)）。`
+
+### 7.6 写入后自检
+
+1. 所有条目均为单层 `- **标题**：说明（链接）。` 格式，无嵌套、无空分类、顺序符合标准。
+2. 所有已闭环卡号均已出现且 Markdown 链接零断链（`scripts/adflow-verify` 退出码 0）。
+3. 发版前通过项目自有的发布说明与流水线校验脚本（如有）；同步托管平台 Release（如 GitHub Release）时，将相对路径 `docs/...` 转为对应仓库的完整链接并在末尾附 `**Full Changelog**` 对比链接。

@@ -61,7 +61,7 @@ mv docs/devel/change/C001.json docs/archive/<version>/change/
 ```
 随后从现行 `change/index.json` 与 `task/index.json` 删除这些登记及 `topics[*].changes` / `.tasks` 中的对应卡号，保留 `topics[*].design_doc`。现行总账因此每次发版都会变小，冻结路由只写这一次。
 
-同一步定稿 CHANGELOG：将 `## [Unreleased]` 改为 `## [<version>] - <发布日期>` 并在其上新建空的 `## [Unreleased]`；本批次卡片链接改指归档路径。项目使用 `sync.tag` 时，为本批次 C 卡填写即将打出的 Tag 名——这是归档卡唯一允许写入的字段，与归档移动在同一提交中完成。
+同一步定稿 CHANGELOG（写法与自检遵循归档 README「7. CHANGELOG 编写规范」）：将 `## [Unreleased]` 改为 `## [<version>] - <发布日期>` 并在其上新建空的 `## [Unreleased]`；本批次卡片链接改指归档路径，更新文末对比链接。项目使用 `sync.tag` 时，为本批次 C 卡填写即将打出的 Tag 名——这是归档卡唯一允许写入的字段，与归档移动在同一提交中完成。
 
 任务卡同样移动至 `docs/archive/<version>/task/`，登记写入同一份批次总账的 `tasks`。后续任务据批次总账只读解析已完成依赖，校验器核对文件存在、卡号及状态一致；卡号不复用，新卡号以 `scripts/adflow-verify --next-id` 覆盖全部批次计算。归档卡不按当前业务规则重验或回写 `gate`。旧项目在现行总账中保留归档登记仍有效，瘦身按归档 README「现行总账瘦身」由人工授权执行。
 
