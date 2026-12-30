@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **模板新增 CHANGELOG 编写规范**：在归档库模板补充 Keep a Changelog 1.1.0 格式、分类顺序、单层加粗条目约束与发版自检，并同步对齐初始化模板与归档 SOP（[C032](docs/devel/change/C032.json)）。
+
 ## [1.12.0] - 2026-12-30
 
 ### Added

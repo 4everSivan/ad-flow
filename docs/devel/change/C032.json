@@ -1,0 +1,115 @@
+{
+  "workflow": 2,
+  "$schema": "adflow-change-card-v1",
+  "id": "C032",
+  "title": "模板增加 CHANGELOG 编写规范",
+  "version": "v1.13.0",
+  "created": "2026-12-30",
+  "type": "Enhancement",
+  "status": "closed",
+  "branch": "main",
+  "is_hotfix": false,
+  "handoff": {
+    "tested": {
+      "snapshot": "b0fdc92cc5f3d3406d62c18a68a1b925c94497e99337f223a82a459d51c9a790",
+      "run_id": "local-20261230-134217",
+      "checks": "ecef62ceadc7dc71d5145ea109162a7531d338b1bb91eae035544656b99b388e",
+      "head": "ea1c60f5e044d44706f3788842d2a6014b67d3ae"
+    },
+    "next_action": "呈报回执，等待用户验收确认后同步 verified、回写本仓 CHANGELOG 并收口 C032",
+    "blockers": [],
+    "unverified": [
+      "本机未安装 PyYAML，跳过 test_workflow_yaml_matches_machine_blocks（CI 环境会覆盖）",
+      "未在真实下游项目上执行 --upgrade 演练（已通过 test_upgrade 与 test_check_package 隔离夹具覆盖）"
+    ],
+    "ruled_out": [],
+    "pending_decisions": [],
+    "checkpoint": {
+      "branch": "main",
+      "head": "ea1c60f5e044d44706f3788842d2a6014b67d3ae",
+      "snapshot": "b0fdc92cc5f3d3406d62c18a68a1b925c94497e99337f223a82a459d51c9a790"
+    },
+    "accepted": "1cd7d9723bbf7602d519a75fa5f550a5927765370f483c8efd329d48e231879d"
+  },
+  "target": {
+    "module": "归档与变更日志模板",
+    "design_doc": "docs/devel/design/01-归档与卡片查询.md",
+    "design_topic": "ArchiveCardQuery",
+    "design_version": {
+      "commit": "f9ea50368e4c271921c3720500937e5bf8ec0b39",
+      "date": "2026-12-22"
+    }
+  },
+  "why": "当前模板仅有精简的 CHANGELOG.md 初始骨架，缺少结构化的 CHANGELOG 编写规范（版本格式、6 类顺序、单层加粗条目模板、禁止写入的实现细节、同类项合并及发布前自检）。经 L1 讨论确认，将泛化后的中文规范写入 templates/docs/archive-README.md.tpl（支持 --upgrade 自动同步且保持 24+12 治理文件契约），同步对齐 templates/docs/changelog.md.tpl、templates/docs/change/README.md.tpl 索引链接及发版归档 SOP。",
+  "not_doing": [
+    "不新增治理文件（保持 24 个治理文件 + 12 个校验器文件契约不变）。",
+    "不修改 docs/standards/coding.json 及其语言档案。",
+    "不在 adflow-verify 中新增 CHANGELOG 格式机器校验规则或诊断码。",
+    "不在通用模板中硬编码特定下游项目的私有脚本名或私有业务示例。"
+  ],
+  "changes": [
+    {
+      "scope": "归档规范模板、CHANGELOG 模板、变更卡池说明与发版归档 SOP",
+      "before": "templates/docs/archive-README.md.tpl 仅说明归档时定稿 CHANGELOG 的日期与链接切换，无 CHANGELOG 编写规范；templates/docs/changelog.md.tpl 引用 Keep a Changelog 1.0.0、包含「## [Unreleased] - 待发布」与空分类小节及非加粗示例；templates/docs/change/README.md.tpl 与 references/07-release-archive-sop.md 未链接该规范。",
+      "after": "templates/docs/archive-README.md.tpl 新增「7. CHANGELOG 编写规范」（中文，与其余治理模板一致），涵盖基础标准（Keep a Changelog 1.1.0 + SemVer 2.0.0）、6 类顺序与省空分类、单层加粗一句话模板与卡号路径/同类项合并、禁止写入的实现细节、通用正反例对照与写入后自检；templates/docs/changelog.md.tpl 同步升级为 1.1.0、`## [Unreleased]`、去空分类与符合规范的注释示例；templates/docs/change/README.md.tpl 与 references/07-release-archive-sop.md 增加规范链接；补充回归测试。",
+      "impact": "新初始化与升级到新版的项目在 docs/archive/README.md 获得完整的 CHANGELOG 编写规范，新建项目的 CHANGELOG.md 初始模板开箱即符合规范；既有项目的 CHANGELOG.md 与 24+12 安装契约保持不变。"
+    }
+  ],
+  "design": {
+    "modified": false
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261230-134217",
+    "user_quote": "确认验收",
+    "signoff": "4everSivan (AI代签)",
+    "signoff_run_id": "local-20261230-134217",
+    "checks": [
+      {
+        "item": "全量测试与包契约检查",
+        "true_if": "tools/check.sh 退出码为 0，全部测试通过且包含本卡新增的 CHANGELOG 规范模板回归测试，daily 必读篇幅不超过 15287 字符，安装文件保持 24+12",
+        "false_if": "任一测试失败、报错、跳过，或包契约/篇幅上限/链接解析检查失败",
+        "evidence": "tools/check.sh Exit 0；ran 369/369 tests in 122.9s with 6 jobs, failures=0, skipped=1（仅本机未装 PyYAML 跳过 test_workflow_yaml_matches_machine_blocks）；version 1.12.0: consistent；package: consistent；含 test_changelog_standard_in_templates 与 test_install_graph_is_24_plus_12；daily 必读三件套总长 15268 / 15287 字符。",
+        "result": true
+      },
+      {
+        "item": "模板内容与规范一致性",
+        "true_if": "templates/docs/archive-README.md.tpl 包含「CHANGELOG 编写规范」完整 6 小节且已泛化私有脚本与业务示例；templates/docs/changelog.md.tpl 对齐 Keep a Changelog 1.1.0、`## [Unreleased]`、无空分类与规范注释示例；templates/docs/change/README.md.tpl 与 references/07-release-archive-sop.md 正确链接到该规范",
+        "false_if": "规范小节缺失、仍残留特定项目私有脚本名（release-notes.sh / generate-update-manifest.mjs / check-release-pipeline.mjs）或私有业务示例，或链接锚点失效",
+        "evidence": "test_changelog_standard_in_templates 与 test_installed_links_resolve_in_the_target_layout 均通过：archive-README.md.tpl 含 7.1–7.6 完整 6 小节且无私有脚本名；changelog.md.tpl 对齐 Keep a Changelog 1.1.0、SemVer 2.0.0、`## [Unreleased]`、无空分类并链接至 docs/archive/README.md#7-changelog-编写规范；change/README.md.tpl 与 07-release-archive-sop.md 已互链且锚点解析通过。",
+        "result": true
+      },
+      {
+        "item": "校验器与既有模板行为不变",
+        "true_if": "scripts/ 与 templates/coding-standards/ 未做改动，CHANGELOG 注释忽略回归用例（test_changelog_link_ignores_template_comment_and_longer_ids）继续通过",
+        "false_if": "误改校验器或既有代码规范档案，或破坏现有 CHANGELOG 链接检测行为",
+        "evidence": "git diff --stat 确认 scripts/ 与 templates/coding-standards/ 无任何变更；全量 369/369 通过含 test_changelog_link_ignores_template_comment_and_longer_ids。",
+        "result": true
+      }
+    ]
+  },
+  "sync": {
+    "design_pinned": false,
+    "commit": "f96cd411b4cc66ba0a8a0b6250f556fb05c5b335",
+    "tag": ""
+  },
+  "seal": {
+    "contract": 1,
+    "status": "closed",
+    "at": "2026-12-30",
+    "rejections": 0,
+    "digest": "405ce6c4532c78fea77ea3d60b58e47e2fa9d9a684204aa27d7a46e9eb3a9351"
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.12.0",
+    "ran_at": "2026-12-30",
+    "exit_code": 0,
+    "from_status": "verified",
+    "target_status": "closed",
+    "signed_quote": "确认验收",
+    "signed_rejection_count": 0,
+    "input_digest": "69b003d1c822d86f0f8a6e6f73e0f1fb3761ee5b98c2d210b9a5fc8a86286ee2",
+    "snapshot": "9604d4338b346f5a95585ea359cd9b6f6f763a4112751c628ac133d7241e7a56"
+  }
+}
